@@ -323,6 +323,9 @@ checkNowEl?.addEventListener('click', async () => {
     const result = await window.usagiaSettings.checkUpdates();
     if (result.available && result.latest) {
       setStatus(`¡Nueva versión ${result.latest.version} disponible!`, 'ok');
+    } else if (result.pendingBuild) {
+      // La release ya está, pero el binario de este sistema se compila después.
+      setStatus(`La v${result.pendingBuild} aún no tiene versión para este sistema`, 'ok');
     } else if (result.error) {
       setStatus(`Error: ${result.error}`, 'error');
     } else {

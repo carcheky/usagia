@@ -8,6 +8,9 @@
  *   - `stable`: solo versiones estables (sin `-beta.NNNN`).
  *   - `beta`: versiones estables y betas.
  *
+ * Además, una versión solo cuenta como "disponible" cuando su release ya trae
+ * el binario del sistema que corre la app (ver `releaseHasPlatformAsset`).
+ *
  * La comparación sigue semver: 1.0.0 < 1.0.1 < 1.1.0 < 2.0.0.
  * Las betas de la misma base son menores que la estable: 1.0.0-beta.1 < 1.0.0.
  * Entre betas de la misma base, gana el número mayor: beta.9 < beta.10.
@@ -229,6 +232,27 @@ function assetFor(release, ctx = {}) {
 }
 
 /**
+ * ¿La release ya trae un binario para el sistema que la ejecuta?
+ *
+ * El pipeline publica la release ANTES de compilar (`release` -> `build-*`),
+ * así que durante esos minutos el tag existe sin los adjuntos. Windows
+ * publica `.exe` (instalador y portable) y Linux `.AppImage`/`.deb`; macOS no
+ * tiene binario publicado, así que ahí nunca hay nada que ofrecer.
+ *
+ * @param {object} release - release de GitHub (con `assets`)
+ * @param {{platform?: string}} ctx
+ * @returns {boolean}
+ */
+function releaseHasPlatformAsset(release, ctx = {}) {
+  const platform = ctx.platform || process.platform;
+  const assets = Array.isArray(release?.assets) ? release.assets : [];
+  const names = assets.map((asset) => String(asset?.name || ''));
+  if (platform === 'win32') return names.some((name) => /\.exe$/i.test(name));
+  if (platform === 'linux') return names.some((name) => /\.(?:AppImage|deb)$/i.test(name));
+  return false;
+}
+
+/**
  * Porcentaje de descarga, acotado a 0-100 y entero.
  * @param {number} received - bytes descargados
  * @param {number} total - bytes totales (0 si no se sabe)
@@ -244,12 +268,20 @@ function downloadPercent(received, total) {
  * Comprueba si hay una versión nueva disponible.
  * @param {string} currentVersion - versión instalada (sin "v")
  * @param {'auto'|'stable'|'beta'} channel - canal de actualización
- * @returns {Promise<{available: boolean, latest: object|null, current: object|null, channel: string, error: string|null}>}
+ * @param {{platform?: string}} ctx - sistema (por defecto, el actual)
+ * @returns {Promise<{available: boolean, latest: object|null, current: object|null, channel: string, pendingBuild: string|null, error: string|null}>}
  */
-async function checkForUpdates(currentVersion, channel = 'auto') {
+async function checkForUpdates(currentVersion, channel = 'auto', ctx = {}) {
   const current = parseVersion(currentVersion);
   if (!current) {
-    return { available: false, latest: null, current: null, channel, error: 'versión local no válida' };
+    return {
+      available: false,
+      latest: null,
+      current: null,
+      channel,
+      pendingBuild: null,
+      error: 'versión local no válida',
+    };
   }
 
   const effective = effectiveChannel(currentVersion, channel);
@@ -260,11 +292,17 @@ async function checkForUpdates(currentVersion, channel = 'auto') {
     const latestRelease = findLatest(filtered);
 
     if (!latestRelease) {
-      return { available: false, latest: null, current, channel: effective, error: null };
+      return { available: false, latest: null, current, channel: effective, pendingBuild: null, error: null };
     }
 
     const latestV = parseVersion(latestRelease.tag_name);
-    const available = isNewer(latestV, current);
+    const newer = isNewer(latestV, current);
+    // La release se publica antes de compilar: hasta que el binario del
+    // sistema no está adjunto no hay actualización que ofrecer. Avisar antes
+    // deja un botón "Actualizar" que solo puede fallar (o, en Linux, que ni
+    // siquiera encuentra el instalador).
+    const built = releaseHasPlatformAsset(latestRelease, ctx);
+    const available = newer && built;
 
     return {
       available,
@@ -287,10 +325,13 @@ async function checkForUpdates(currentVersion, channel = 'auto') {
         : null,
       current,
       channel: effective,
+      // Versión publicada cuyo binario para este sistema aún no ha salido:
+      // sirve para que el registro y la configuración lo digan con nombre.
+      pendingBuild: newer && !built ? latestV.raw.replace(/^v/, '') : null,
       error: null,
     };
   } catch (err) {
-    return { available: false, latest: null, current, channel: effective, error: err.message };
+    return { available: false, latest: null, current, channel: effective, pendingBuild: null, error: err.message };
   }
 }
 
@@ -315,6 +356,7 @@ module.exports = {
   effectiveChannel,
   canAutoUpdate,
   assetFor,
+  releaseHasPlatformAsset,
   downloadPercent,
   filterByChannel,
   findLatest,

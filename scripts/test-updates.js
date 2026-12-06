@@ -180,11 +180,18 @@ t.check('detecta actualización disponible en canal stable', async () => {
   t.mockFetch(() => ({
     body: [
       { tag_name: 'v1.0.0', draft: false, prerelease: false, html_url: 'https://example.com/1.0.0', published_at: '2026-01-01' },
-      { tag_name: 'v1.0.1', draft: false, prerelease: false, html_url: 'https://example.com/1.0.1', published_at: '2026-01-02' },
+      {
+        tag_name: 'v1.0.1',
+        draft: false,
+        prerelease: false,
+        html_url: 'https://example.com/1.0.1',
+        published_at: '2026-01-02',
+        assets: [{ name: 'Usagia-Setup-1.0.1-win-x64.exe', size: 100, browser_download_url: 'https://x/setup' }],
+      },
     ],
   }));
 
-  const result = await updates.checkForUpdates('1.0.0', 'stable');
+  const result = await updates.checkForUpdates('1.0.0', 'stable', { platform: 'win32' });
   assert.strictEqual(result.available, true);
   assert.strictEqual(result.latest.version, '1.0.1');
   assert.strictEqual(result.latest.url, 'https://example.com/1.0.1');
@@ -207,11 +214,17 @@ t.check('detecta beta disponible en canal beta', async () => {
   t.mockFetch(() => ({
     body: [
       { tag_name: 'v1.0.0', draft: false, prerelease: false },
-      { tag_name: 'v1.0.1-beta.2', draft: false, prerelease: true, html_url: 'https://example.com/beta2' },
+      {
+        tag_name: 'v1.0.1-beta.2',
+        draft: false,
+        prerelease: true,
+        html_url: 'https://example.com/beta2',
+        assets: [{ name: 'Usagia-Setup-1.0.1-beta.2-win-x64.exe', size: 100, browser_download_url: 'https://x/setup' }],
+      },
     ],
   }));
 
-  const result = await updates.checkForUpdates('1.0.0', 'beta');
+  const result = await updates.checkForUpdates('1.0.0', 'beta', { platform: 'win32' });
   assert.strictEqual(result.available, true);
   assert.strictEqual(result.latest.version, '1.0.1-beta.2');
 });
@@ -249,11 +262,17 @@ t.check('en automático, una beta instalada ve las betas nuevas', async () => {
   t.mockFetch(() => ({
     body: [
       { tag_name: 'v1.0.0-beta.0010', draft: false, prerelease: true },
-      { tag_name: 'v1.0.0-beta.0011', draft: false, prerelease: true, html_url: 'https://example.com/beta11' },
+      {
+        tag_name: 'v1.0.0-beta.0011',
+        draft: false,
+        prerelease: true,
+        html_url: 'https://example.com/beta11',
+        assets: [{ name: 'Usagia-Setup-1.0.0-beta.0011-win-x64.exe', size: 100, browser_download_url: 'https://x/setup' }],
+      },
     ],
   }));
 
-  const result = await updates.checkForUpdates('1.0.0-beta.0010', 'auto');
+  const result = await updates.checkForUpdates('1.0.0-beta.0010', 'auto', { platform: 'win32' });
   assert.strictEqual(result.channel, 'beta');
   assert.strictEqual(result.available, true);
   assert.strictEqual(result.latest.version, '1.0.0-beta.0011');
@@ -270,6 +289,108 @@ t.check('en automático, una estable instalada NO ve las betas', async () => {
   const result = await updates.checkForUpdates('1.0.0', 'auto');
   assert.strictEqual(result.channel, 'stable');
   assert.strictEqual(result.available, false);
+});
+
+t.check('no avisa mientras la release aún no trae binario para este sistema', async () => {
+  // La release se crea en el pipeline ANTES de compilar: durante esos minutos
+  // el tag ya existe pero el instalador del sistema no está adjunto. Avisar
+  // ahí deja un botón "Actualizar" que solo puede fallar.
+  t.mockFetch(() => ({
+    body: [
+      { tag_name: 'v1.0.0', draft: false, prerelease: false },
+      { tag_name: 'v1.0.1', draft: false, prerelease: false, html_url: 'https://x/1.0.1', assets: [] },
+    ],
+  }));
+
+  const result = await updates.checkForUpdates('1.0.0', 'stable', { platform: 'win32' });
+  assert.strictEqual(result.available, false);
+  assert.strictEqual(result.latest, null);
+  assert.strictEqual(result.pendingBuild, '1.0.1');
+});
+
+t.check('tampoco avisa si el binario ya adjunto es de otro sistema', async () => {
+  t.mockFetch(() => ({
+    body: [
+      { tag_name: 'v1.0.0', draft: false, prerelease: false },
+      {
+        tag_name: 'v1.0.1',
+        draft: false,
+        prerelease: false,
+        assets: [
+          { name: 'Usagia-1.0.1-linux-x86_64.AppImage', size: 1, browser_download_url: 'https://x/a' },
+          { name: 'usagia_1.0.1_amd64.deb', size: 1, browser_download_url: 'https://x/d' },
+        ],
+      },
+    ],
+  }));
+
+  const result = await updates.checkForUpdates('1.0.0', 'stable', { platform: 'win32' });
+  assert.strictEqual(result.available, false);
+  assert.strictEqual(result.pendingBuild, '1.0.1');
+});
+
+t.check('en Linux el .deb ya cuenta como binario del sistema', async () => {
+  t.mockFetch(() => ({
+    body: [
+      { tag_name: 'v1.0.0', draft: false, prerelease: false },
+      {
+        tag_name: 'v1.0.1',
+        draft: false,
+        prerelease: false,
+        html_url: 'https://x/1.0.1',
+        assets: [{ name: 'usagia_1.0.1_amd64.deb', size: 1, browser_download_url: 'https://x/d' }],
+      },
+    ],
+  }));
+
+  const result = await updates.checkForUpdates('1.0.0', 'stable', { platform: 'linux' });
+  assert.strictEqual(result.available, true, 'la release tiene binario para Linux');
+  assert.strictEqual(result.pendingBuild, null);
+});
+
+t.check('en macOS no hay binario publicado: nunca se avisa', async () => {
+  t.mockFetch(() => ({
+    body: [
+      { tag_name: 'v1.0.0', draft: false, prerelease: false },
+      {
+        tag_name: 'v1.0.1',
+        draft: false,
+        prerelease: false,
+        assets: [{ name: 'Usagia-Setup-1.0.1-win-x64.exe', size: 1, browser_download_url: 'https://x/e' }],
+      },
+    ],
+  }));
+
+  const result = await updates.checkForUpdates('1.0.0', 'stable', { platform: 'darwin' });
+  assert.strictEqual(result.available, false);
+  assert.strictEqual(result.pendingBuild, '1.0.1');
+});
+
+/* --------------------------------------------- releaseHasPlatformAsset */
+
+t.section('releaseHasPlatformAsset (¿ya salió el binario del sistema?):');
+
+t.check('reconoce los binarios de cada sistema', () => {
+  const r = { assets: [
+    { name: 'Usagia-portable-1.0.1-win-x64.exe' },
+    { name: 'Usagia-Setup-1.0.1-win-x64.exe.blockmap' },
+    { name: 'Usagia-Setup-1.0.1-win-x64.exe' },
+    { name: 'Usagia-1.0.1-linux-x86_64.AppImage' },
+    { name: 'usagia_1.0.1_amd64.deb' },
+  ] };
+  assert.strictEqual(updates.releaseHasPlatformAsset(r, { platform: 'win32' }), true);
+  assert.strictEqual(updates.releaseHasPlatformAsset(r, { platform: 'linux' }), true);
+});
+
+t.check('un blockmap suelto no es un binario', () => {
+  const r = { assets: [{ name: 'Usagia-Setup-1.0.1-win-x64.exe.blockmap' }] };
+  assert.strictEqual(updates.releaseHasPlatformAsset(r, { platform: 'win32' }), false);
+});
+
+t.check('sin assets (release recién creada) no hay binario', () => {
+  assert.strictEqual(updates.releaseHasPlatformAsset({ assets: [] }, { platform: 'win32' }), false);
+  assert.strictEqual(updates.releaseHasPlatformAsset({}, { platform: 'linux' }), false);
+  assert.strictEqual(updates.releaseHasPlatformAsset(null, { platform: 'win32' }), false);
 });
 
 /* ------------------------------------------------------- canAutoUpdate */
