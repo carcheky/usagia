@@ -14,11 +14,11 @@ consume tokens de IA).
 |---|---|
 | 1. Convención de semántica (lo que más confunde) | 24 |
 | 2. Endpoints y credenciales | 61 |
-| 3. Valores verificados (2026-11-15 ~14:35) | 128 |
-| 4. Puntos abiertos (para el otro agente) | 356 |
-| 5. Comportamiento de la app | 407 |
-| 6. El paquete (asar): el fallo que no se veía en desarrollo | 668 |
-| 7. Guiones sueltos que ya funcionan | 710 |
+| 3. Valores verificados (2026-11-15 ~14:35) | 131 |
+| 4. Puntos abiertos (para el otro agente) | 359 |
+| 5. Comportamiento de la app | 410 |
+| 6. El paquete (asar): el fallo que no se veía en desarrollo | 680 |
+| 7. Guiones sueltos que ya funcionan | 722 |
 <!-- fin-índice -->
 
 ## 1. Convención de semántica (lo que más confunde)
@@ -113,8 +113,11 @@ límite de 30 s, binario por el PATH o `~/.local/bin`) y relee el fichero; **nun
 - **Con sesiones de Claude Code abiertas el token se renueva solo**, en ~1-2 s tras caducar
   (observado con ~19 procesos `claude` en marcha, sin lanzar nada): la caducidad de verdad
   solo ocurre cuando **ningún** Claude Code está en marcha (la noche), que es el caso que cubre
-  la app. Por eso la verificación con la app real no es limpia en una máquina con sesiones
-  abiertas: ver [STATUS.md](STATUS.md).
+  la app. Por eso la verificación con la app real hay que hacerla sin ninguno abierto.
+- **Verificado con la app real (2026-12-06), sin ningún proceso Claude Code vivo:** con el
+  token caducado la app lo renovó sola (`accessToken` y `refreshToken` rotados y guardados,
+  `expiresAt` +8 h); el control **sin** la app no lo renovó; `claude auth status` siguió en
+  `loggedIn: true`; la tarjeta enseñó cuota real (77 % / 66 %) con la fuente "Claude Code".
 - Los tokens de `claude setup-token` **no sirven**: les falta el scope `user:profile` y el
   endpoint de uso responde 403.
 - Repetir tras actualizar Claude Code: forzar `expiresAt` al pasado con ningún `claude` abierto
@@ -664,6 +667,15 @@ la tarjeta o *Configuración…* en el menú del icono) donde se gestionan las
   gráfica y puntero real; las pruebas de Node y Xvfb no lo cubren. Si Windows no lo
   quita, el plan de `design.md` es retrasar 150 ms la aparición del panel o cerrar el
   tooltip moviendo el puntero. Hasta que se mire, no darlo por hecho.
+
+### `softprops/action-gh-release` CREA la release si no la encuentra (2026-12-06)
+
+- Si la release del tag no existe cuando la acción adjunta los binarios, **la crea con sus
+  valores por defecto** (`prerelease: false`, `target_commitish` sin poner), pisando lo que había
+  puesto `scripts/release.js`. Por eso la `v1.0.0-beta.0023` salió como estable.
+- Por eso los assets se suben con la API (`scripts/upload-assets.js`), que falla si la release
+  no existe, es borrador, o su `prerelease`/`target` no cuadran. Detalle en
+  [STATUS.md](STATUS.md#lo-último-la-release-ya-no-se-crea-con-los-valores-por-defecto-2026-12-06).
 
 ## 6. El paquete (asar): el fallo que no se veía en desarrollo
 

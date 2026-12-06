@@ -30,5 +30,5 @@
 
 - [x] 3.1 Documentar en `STATUS.md` (con la fecha y el índice regenerado) y en `FINDINGS.md` lo que
   se descubra. Verificar: `npm test` (suite `test-docs.js`) en verde.
-- [ ] 3.2 Commit `fix:` con 1.x y 2.x (la prueba va en el mismo commit que el arreglo). Verificar:
+- [x] 3.2 Commit `fix:` con 1.x y 2.x (la prueba va en el mismo commit que el arreglo). Verificar:
   `git status --porcelain` limpio y `commitlint` aceptado.

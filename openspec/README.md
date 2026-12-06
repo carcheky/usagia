@@ -9,8 +9,8 @@ que instalar para leer o escribir una propuesta). El esquema activo es `spec-dri
 
 - **Para quién:** cualquier sesión o persona que vaya a cambiar el comportamiento de la app.
 - **Responde a:** dónde se especifica un cambio antes de tocar `src/`.
-- **Verificado:** 2026-11-16 (estructura con CLI; cambios vivos: *onboarding de cuentas* y
-  *carga selectiva de la documentación*).
+- **Verificado:** 2026-12-06 (estructura con CLI; único cambio vivo: *onboarding de cuentas*, de
+  otra sesión; el resto, archivado).
 - **No cubre:** la documentación del proyecto (eso vive en [`docs/`](../docs/README.md)), el
   estado del proyecto ([`STATUS.md`](../STATUS.md)) ni los hechos medidos
   ([`FINDINGS.md`](../FINDINGS.md)).
@@ -55,10 +55,10 @@ openspec archive <id>             # fusiona el delta en specs/ y mueve el cambio
 | Cambio | Qué | Estado |
 |---|---|---|
 | [2026-11-16-onboarding-cuentas](changes/2026-11-16-onboarding-cuentas/proposal.md) | Conectar las cuentas sin adivinar | Propuesta (otra sesión) |
-| [2026-12-06-claude-renovar-token](changes/2026-12-06-claude-renovar-token/proposal.md) | Renovar el token caducado de Claude con `claude -p "/usage"` | Implementado en `fix/claude-renovar-token`; falta verificar con la app real y archivar |
-| [2026-12-06-panel-refresco-intensidad](changes/2026-12-06-panel-refresco-intensidad/proposal.md) | Panel de uso: refresco a 30 s, cierre a 6 s, datos viejos primero, %/h y tooltip fuera de en medio | Implementado; falta verificar el tooltip con Windows real (4.3) y archivar |
-| [2026-12-06-boton-instalar-actualizacion](changes/2026-12-06-boton-instalar-actualizacion/proposal.md) | El botón de instalar solo sale si hay una actualización lista | Implementado; falta archivar |
-| [2026-11-16-docs-carga-selectiva](changes/archive/2026-11-16-docs-carga-selectiva/proposal.md) | La documentación, con índice y carga selectiva; `STATUS.md` partido | Implementado, pendiente de archivar |
+| [2026-12-06-claude-renovar-token](changes/archive/2026-12-06-claude-renovar-token/proposal.md) | Renovar el token caducado de Claude con `claude -p "/usage"` | **Archivado** (2026-12-06); verificado con la app real; spec `claude-credenciales` |
+| [2026-12-06-panel-refresco-intensidad](changes/archive/2026-12-06-panel-refresco-intensidad/proposal.md) | Panel de uso: refresco a 30 s, cierre a 6 s, datos viejos primero, %/h y tooltip fuera de en medio | **Archivado** (2026-12-06) con la 4.3 **sin verificar en Windows real**; spec `panel-uso` |
+| [2026-12-06-boton-instalar-actualizacion](changes/archive/2026-12-06-boton-instalar-actualizacion/proposal.md) | El botón de instalar solo sale si hay una actualización lista | **Archivado** (2026-12-06); spec `ajustes-actualizaciones` |
+| [2026-11-16-docs-carga-selectiva](changes/archive/2026-11-16-docs-carga-selectiva/proposal.md) | La documentación, con índice y carga selectiva; `STATUS.md` partido | Archivado; spec `documentacion` |
 
 ## Qué NO es este directorio
 

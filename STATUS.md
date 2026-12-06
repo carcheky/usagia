@@ -1,8 +1,8 @@
 # Estado de Usagia
 
 > **Última actualización:** 2026-12-06 (Europe/Madrid).
-> **Quién escribe este fichero ahora mismo:** sesión release-preview.
-> Ver [Lo último: el botón de instalar solo sale si hay algo listo (2026-12-06)](#lo-último-el-botón-de-instalar-solo-sale-si-hay-algo-listo-2026-12-06).
+> **Quién escribe este fichero ahora mismo:** sesión cierre-openspec.
+> Ver [Lo último: los tres cambios de la ronda, archivados (2026-12-06)](#lo-último-los-tres-cambios-de-la-ronda-archivados-2026-12-06).
 > **Ojo: hay otra sesión activa** en este repo (la del *onboarding* de cuentas, con su
 > propuesta en `openspec/changes/2026-11-16-onboarding-cuentas/`): **no se ha tocado nada
 > suyo**. Este fichero se ha **fusionado**, no reescrito.
@@ -18,40 +18,49 @@
 <!-- índice-de-secciones: generado con `node scripts/docs-metrics.js --index <fichero>` -->
 | Sección | Línea |
 |---|---|
-| Lo último: el botón de instalar solo sale si hay algo listo (2026-12-06) | 56 |
-| Lo último: el hover tiene un solo ajuste (2026-12-06) | 87 |
-| Lo último: el preview de la tarjeta ya enseña los datos (2026-12-06) | 130 |
-| Lo último: la release ya no se crea con los valores por defecto (2026-12-06) | 158 |
-| Lo último: renovar el token caducado de Claude (2026-12-06) | 186 |
-| Lo último: panel de uso: refresco a 30 s, cierre a 6 s, %/h y tooltip (2026-12-06) | 199 |
-| Lo último: refresco y animación al abrir la tarjeta (2026-12-06) | 217 |
-| Lo último: no se avisa de una versión sin binario para el sistema (2026-12-06) | 251 |
-| Lo último: la nota del reparto semanal ya no confunde consumo con cuota (2026-12-06) | 271 |
-| Lo último: botón de refrescar en el pie de la tarjeta (2026-12-06) | 293 |
-| Lo último: enlaces al uso y tokens en la tarjeta (2026-12-06) | 310 |
-| Lo último: Claude sin cuota en el equipo PCCK (2026-12-06) | 348 |
-| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 357 |
-| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 371 |
-| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 399 |
-| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 419 |
-| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 460 |
-| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 499 |
-| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 532 |
-| Resumen en una línea | 554 |
-| Sesiones activas en este repo (2026-11-16 18:45) | 565 |
-| Versiones | 632 |
-| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 664 |
-| Qué funciona (verificado) | 684 |
-| Pendiente / siguiente | 703 |
-| Puntos abiertos y riesgos conocidos | 737 |
-| Límites del entorno de DSH al medir (no son fallos de la app) | 761 |
-| Reparto entre sesiones (acuerdo) | 788 |
-| Cómo mantener este fichero | 810 |
-| Decisiones que son del usuario | 823 |
-| Notas para quien siga | 830 |
-| Retomar (en 5 minutos) | 837 |
-| Actualización automática desde la app (2026-11-16 18:45) | 859 |
+| Lo último: los tres cambios de la ronda, archivados (2026-12-06) | 57 |
+| Lo último: el botón de instalar solo sale si hay algo listo (2026-12-06) | 65 |
+| Lo último: el hover tiene un solo ajuste (2026-12-06) | 96 |
+| Lo último: el preview de la tarjeta ya enseña los datos (2026-12-06) | 140 |
+| Lo último: la release ya no se crea con los valores por defecto (2026-12-06) | 168 |
+| Lo último: renovar el token caducado de Claude (2026-12-06) | 196 |
+| Lo último: panel de uso: refresco a 30 s, cierre a 6 s, %/h y tooltip (2026-12-06) | 210 |
+| Lo último: refresco y animación al abrir la tarjeta (2026-12-06) | 228 |
+| Lo último: no se avisa de una versión sin binario para el sistema (2026-12-06) | 262 |
+| Lo último: la nota del reparto semanal ya no confunde consumo con cuota (2026-12-06) | 282 |
+| Lo último: botón de refrescar en el pie de la tarjeta (2026-12-06) | 304 |
+| Lo último: enlaces al uso y tokens en la tarjeta (2026-12-06) | 321 |
+| Lo último: Claude sin cuota en el equipo PCCK (2026-12-06) | 359 |
+| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 368 |
+| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 382 |
+| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 410 |
+| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 430 |
+| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 471 |
+| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 510 |
+| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 543 |
+| Resumen en una línea | 565 |
+| Sesiones activas en este repo (2026-11-16 18:45) | 576 |
+| Versiones | 644 |
+| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 676 |
+| Qué funciona (verificado) | 696 |
+| Pendiente / siguiente | 715 |
+| Puntos abiertos y riesgos conocidos | 749 |
+| Límites del entorno de DSH al medir (no son fallos de la app) | 773 |
+| Reparto entre sesiones (acuerdo) | 800 |
+| Cómo mantener este fichero | 822 |
+| Decisiones que son del usuario | 835 |
+| Notas para quien siga | 842 |
+| Retomar (en 5 minutos) | 849 |
+| Actualización automática desde la app (2026-11-16 18:45) | 871 |
 <!-- fin-índice -->
+
+## Lo último: los tres cambios de la ronda, archivados (2026-12-06)
+
+`claude-renovar-token`, `panel-refresco-intensidad` y `boton-instalar-actualizacion` están en
+`openspec/changes/archive/` y sus deltas fusionados en `openspec/specs/` (`claude-credenciales`,
+`panel-uso`, `ajustes-actualizaciones`). El de onboarding de cuentas sigue vivo y no se ha tocado.
+Lo único sin verificar: la tarea 4.3 del panel (tooltip en Windows real), archivada sin ella por
+decisión del usuario. Tabla en [openspec/README.md](openspec/README.md#cambios-vivos).
 
 ## Lo último: el botón de instalar solo sale si hay algo listo (2026-12-06)
 
@@ -63,7 +72,7 @@ proceso principal (`updateState` en `src/main/main.js`, con fases `idle` | `avai
 `downloading` | `ready` | `installing` | `error`).
 
 **El arreglo** (cambio de OpenSpec
-[2026-12-06-boton-instalar-actualizacion](openspec/changes/2026-12-06-boton-instalar-actualizacion/proposal.md),
+[2026-12-06-boton-instalar-actualizacion](openspec/changes/archive/2026-12-06-boton-instalar-actualizacion/proposal.md),
 capacidad `ajustes-actualizaciones`):
 
 - El estado llega a la ventana en el `snapshot()` (`settings.register({ updateState })`), saneado:
@@ -125,7 +134,8 @@ configuración: enseña el `hoverMode` guardado, no manda la casilla eliminada y
 
 **Lo que queda:** la tarea **4.3** del cambio de OpenSpec (la verificación a mano con la app real
 en Windows: que el tooltip no aparezca encima del panel y que el modo `tooltip` se comporte como
-debe) sigue **pendiente**: aquí no hay tooltip nativo que ver. La **4.2** vuelve a estar hecha.
+debe) **no se hizo** y el cambio se archivó sin ella: las sesiones automáticas no tienen display ni
+ratón real. La **4.2** está hecha (`1beb18c`).
 
 ## Lo último: el preview de la tarjeta ya enseña los datos (2026-12-06)
 
@@ -185,20 +195,21 @@ re-subida de un asset). `npm test` y `npm run lint` en verde.
 
 ## Lo último: renovar el token caducado de Claude (2026-12-06)
 
-- **Cambio:** [2026-12-06-claude-renovar-token](openspec/changes/2026-12-06-claude-renovar-token/proposal.md),
+- **Cambio:** [2026-12-06-claude-renovar-token](openspec/changes/archive/2026-12-06-claude-renovar-token/proposal.md),
   rama `fix/claude-renovar-token`. Si el token de `~/.claude` está caducado y no hay token manual,
   la app ejecuta `claude -p "/usage"` una vez (límite 30 s, enfriamiento global 10 min, binario
   por el PATH o `~/.local/bin`), relee el fichero y sigue con el token nuevo. La nota de la
   tarjeta dice el motivo si no se pudo (no instalado / tiempo agotado / sin efecto).
 - **Pruebas:** `test-local.js` (`claude-cli`) y `test-providers.js` (renovación, enfriamiento,
   dos cuentas a la vez). Detalles medidos en [FINDINGS.md](FINDINGS.md).
-- **Pendiente (tarea 3.3):** la verificación con la app real **no concluyó**: con ~19 procesos
-  `claude` abiertos el token se renueva solo en 1-2 s, antes de que la app actúe. Repetirla sin
-  ningún Claude Code abierto. Hasta entonces el cambio **no se ha archivado** (tarea 3.4).
+- **Verificado con la app real (tarea 3.3, 2026-12-06):** con el token caducado y sin ningún
+  proceso Claude Code vivo, la app lo renovó sola y la tarjeta enseñó cuota real (77 % / 66 %,
+  fuente "Claude Code"). Medición en [FINDINGS.md](FINDINGS.md) §2. **Archivado**
+  (spec `claude-credenciales`).
 
 ## Lo último: panel de uso: refresco a 30 s, cierre a 6 s, %/h y tooltip (2026-12-06)
 
-Cambio de OpenSpec [2026-12-06-panel-refresco-intensidad](openspec/changes/2026-12-06-panel-refresco-intensidad/proposal.md),
+Cambio de OpenSpec [2026-12-06-panel-refresco-intensidad](openspec/changes/archive/2026-12-06-panel-refresco-intensidad/proposal.md),
 rama `feat/panel-refresco-intensidad` (sin push; la caché de Claude **no** se toca).
 
 - **Umbral y cierre**: `freshness.STALE_MS` 60 → 30 s; `hoverCloseDelayMs` 400 → 6000 con migración
@@ -211,8 +222,8 @@ rama `feat/panel-refresco-intensidad` (sin push; la caché de Claude **no** se t
 - **`hoverMode`** `panel|tooltip` (ventana de configuración) y tooltip nativo vacío con el panel
   abierto (`tooltip.visibleText`).
 - **Sin verificar con Windows real**: que el tooltip ya pintado desaparezca al vaciarlo y el modo
-  `tooltip` con ratón real (tarea 4.3 sin marcar; detalle en `FINDINGS.md`). Por eso el cambio no
-  está archivado.
+  `tooltip` con ratón real (tarea 4.3 sin marcar; detalle en `FINDINGS.md`). El usuario decidió
+  **archivar el cambio sin esa verificación** (spec `panel-uso`): queda sin hacer, no hecha.
 
 ## Lo último: refresco y animación al abrir la tarjeta (2026-12-06)
 
@@ -586,6 +597,7 @@ ficheros aquí y fusiona en lugar de pisar.
 | `session-actualizaciones` (**esta**) | No avisar de una versión que aún no tiene binario para el sistema (ver *Lo último*). Nota: el árbol tenía a la vez los cambios a medias de otra sesión (frescura/animación), que no se tocaron | `src/main/updates.js` · `src/renderer/settings.js` · `scripts/test-updates.js` · `STATUS.md` |
 | `session-panel-refresco` (**esta**) | Panel de uso: refresco a 30 s, cierre a 6 s, datos viejos primero, %/h y `hoverMode` (ver *Lo último*) | `src/main/{freshness,main,config,settings,card,tooltip}.js` · `src/renderer/{card.js,card.html,rate.js,settings.*}` · `src/preload/preload.js` · `scripts/test-{renderer,local,accounts}.js` · `README.md` (interacción) · `FINDINGS.md` (tooltip) · `STATUS.md` |
 | `session-release-preview` (**esta**) | La release no se crea con los valores por defecto (assets con la API, no con la acción) y el preview enseña los datos (ver *Lo último*) | `.github/workflows/release.yml` · `scripts/upload-assets.js` · `scripts/test-upload-assets.js` · `src/main/{card-state,card,main}.js` · `scripts/test-local.js` · `STATUS.md` |
+| `session-cierre-openspec` (**esta**) | Cierre de OpenSpec de la ronda: archiva los tres cambios del 2026-12-06 y deja la documentación al día (ver *Lo último*). Solo documentación, no toca `src/` | `openspec/` · `STATUS.md` · `FINDINGS.md` |
 
 ### Buzón entre sesiones (2026-12-06)
 
