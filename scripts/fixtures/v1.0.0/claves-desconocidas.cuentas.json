@@ -1,0 +1,29 @@
+[
+  {
+    "id": "minimax:sin-id",
+    "provider": "minimax",
+    "label": "Sin id",
+    "enabled": true,
+    "credentials": {
+      "apiKey": "mm-key-0005"
+    }
+  },
+  {
+    "id": "dup",
+    "provider": "deepseek",
+    "label": "Uno",
+    "enabled": true,
+    "credentials": {
+      "apiKey": "sk-ds-1"
+    }
+  },
+  {
+    "id": "dup-2",
+    "provider": "deepseek",
+    "label": "Dos",
+    "enabled": true,
+    "credentials": {
+      "apiKey": "sk-ds-2"
+    }
+  }
+]

@@ -1,0 +1,11 @@
+[
+  {
+    "id": "minimax:minimax",
+    "provider": "minimax",
+    "label": "Minimax",
+    "enabled": true,
+    "credentials": {
+      "apiKey": "mm-key-0003"
+    }
+  }
+]

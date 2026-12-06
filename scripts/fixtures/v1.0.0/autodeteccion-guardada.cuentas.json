@@ -1,0 +1,30 @@
+[
+  {
+    "id": "minimax",
+    "provider": "minimax",
+    "label": "Minimax",
+    "enabled": true,
+    "credentials": {}
+  },
+  {
+    "id": "claude",
+    "provider": "claude",
+    "label": "Claude",
+    "enabled": true,
+    "credentials": {}
+  },
+  {
+    "id": "antigravity",
+    "provider": "antigravity",
+    "label": "Antigravity",
+    "enabled": true,
+    "credentials": {}
+  },
+  {
+    "id": "deepseek",
+    "provider": "deepseek",
+    "label": "DeepSeek",
+    "enabled": true,
+    "credentials": {}
+  }
+]
