@@ -17,7 +17,8 @@ Proveedores incluidos ahora mismo:
 
 Funciona en **Windows y Linux** (Electron). Al pasar el ratón por el icono sale
 el tooltip nativo del sistema (multilínea en Windows); un clic en el icono abre
-el panel y el siguiente clic lo cierra (ver [Interacción](#interacción)):
+el panel y el siguiente clic lo cierra; sin la chincheta 📌 se oculta solo a los
+10 s sin el ratón encima (ver [Interacción](#interacción)):
 
 - **Windows**: el panel se coloca junto al icono si está en la **zona visible**
   de la bandeja (en Windows 11 los iconos nuevos empiezan en "iconos ocultos":
@@ -91,7 +92,7 @@ de la tarjeta (o *Configuración…* en el menú del clic derecho). Ahí se pued
   hover saca el tooltip y el clic abre o cierra el panel. Un campo que dejes
   vacío no cambia el valor guardado.)
 - Activar el **modo debug**: guarda las respuestas de los proveedores y lo que
-  hace el panel (abrir, cerrar, chincheta, arrastre, posición) en `debug.log`
+  hace el panel (abrir, cerrar, ocultado a los 10 s, chincheta, arrastre, posición) en `debug.log`
   (en la carpeta de datos de la app), y comprueba actualizaciones al abrir el
   panel (como mucho una vez por minuto). Útil para diagnosticar problemas:
   actívalo, reproduce el problema y envía el archivo.
@@ -345,10 +346,11 @@ en el binario (`--config.extraMetadata.version=`); en `package.json` queda
 | Gesto | Qué hace |
 |---|---|
 | **Pasar el ratón** por el icono | Solo el tooltip nativo del sistema (con el resumen de cada IA). Si los datos tienen más de 30 s, se refrescan al entrar. El hover **no** abre el panel y no hay ajuste para cambiarlo |
-| **Clic** en el icono | Abre el panel; el **siguiente clic** lo cierra (también si tiene la chincheta). **No se cierra solo**: ni al apartar el ratón, ni al perder el foco, ni al hacer clic fuera. Al abrirlo refresca los datos si tienen más de 30 s y el tooltip nativo se vacía mientras está abierto, para que no tape sus botones |
+| **Clic** en el icono | Abre el panel; el **siguiente clic** lo cierra (también si tiene la chincheta). Ni perder el foco ni un clic fuera lo cierran. Al abrirlo refresca los datos si tienen más de 30 s y el tooltip nativo se vacía mientras está abierto, para que no tape sus botones |
 | **Abrir el panel** | Enseña primero lo que se veía al cerrarlo la última vez y, a 1 s, anima barras y números hasta los datos actuales; junto a cada porcentaje que sube aparece el ritmo en `%/h` (si pasaron al menos 2 min). Un refresco que llegue a mitad no reinicia la animación |
+| **Apartar el ratón** (sin chincheta) | El panel se **oculta solo a los 10 s** con el ratón fuera del icono y del panel, aunque no hayas llegado a entrar en él. Si vuelves antes, no se oculta (y al salir otra vez cuenta 10 s de nuevo); mientras lo arrastras, tampoco. Con la chincheta no se oculta nunca solo |
 | **Arrastrar** el panel | Se mueve agarrándolo desde cualquier punto que no sea un botón. La posición se guarda en `config.json` (`panelPosition`) y se respeta al reabrirlo y tras reiniciar, con chincheta o sin ella; si esa pantalla ya no está (o cambia la resolución), se recoloca dentro de la pantalla visible |
-| **📌 Chincheta** (pie del panel) | Pulsada: el panel va **siempre encima** de las demás ventanas. Sin pulsar: al abrirlo sale arriba, pero otras ventanas pueden ponerse encima. No tiene nada que ver con cerrarlo. Se guarda en `config.json` (`pinned`) y sobrevive a reinicios |
+| **📌 Chincheta** (pie del panel) | Pulsada: el panel va **siempre encima** de las demás ventanas y **no se oculta solo** (solo lo cierra un clic en el icono). Sin pulsar: al abrirlo sale arriba, otras ventanas pueden ponerse encima y se oculta a los 10 s sin el ratón encima. Pulsarla con el panel abierto cancela esa cuenta; quitarla la rearma. Se guarda en `config.json` (`pinned`) y sobrevive a reinicios |
 | **⬇ Releases** (pie del panel) | Abre `https://github.com/carcheky/usagia/releases` en el navegador predeterminado |
 | **⚙** en la tarjeta | Abre la ventana de configuración (cuentas y ajustes). Está en el **pie**, junto a la pista |
 | **↻** en la tarjeta | **Clic**: refresca ya los datos, sin esperar al ciclo automático (sale medio segundo después, por si era el primer clic de un doble clic). Gira mientras consulta |

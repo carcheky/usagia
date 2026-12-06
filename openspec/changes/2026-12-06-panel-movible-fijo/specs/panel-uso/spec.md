@@ -4,9 +4,10 @@
 
 The system SHALL mostrar solo el tooltip nativo de la bandeja al pasar el ratón por el icono,
 SHALL abrir el panel con un clic sobre el icono y cerrarlo con el siguiente clic sobre el icono
-(tenga o no la chincheta), y SHALL NOT cerrar el panel por ninguna otra causa: ni al apartar el
-ratón, ni al pasar un tiempo, ni al perder el foco, ni al hacer clic fuera. SHALL vaciar el
-tooltip nativo mientras el panel esté visible y restaurarlo con los datos actuales al cerrarlo.
+(tenga o no la chincheta), y SHALL NOT cerrar el panel al perder el foco ni al hacer clic fuera;
+el único cierre automático es el ocultado sin chincheta (requisito «Ocultado automático sin
+chincheta»). SHALL vaciar el tooltip nativo mientras el panel esté visible y restaurarlo con los
+datos actuales al cerrarlo.
 
 #### Scenario: Pasar el ratón
 - **WHEN** el puntero está sobre el icono y el panel está cerrado
@@ -24,8 +25,8 @@ tooltip nativo mientras el panel esté visible y restaurarlo con los datos actua
 - **WHEN** el usuario hace clic en el icono y el panel está abierto, tenga o no la chincheta
 - **THEN** el panel se cierra
 
-#### Scenario: Apartar el ratón
-- **WHEN** el panel está abierto y el puntero se aparta del icono y del panel durante 10 minutos
+#### Scenario: Apartar el ratón con la chincheta
+- **WHEN** el panel está abierto con la chincheta y el puntero se aparta del icono y del panel durante 10 minutos
 - **THEN** el panel sigue abierto
 
 #### Scenario: Panel abierto
@@ -91,11 +92,11 @@ terminado, para que el panel no siga tapando los clics de lo que hay debajo.
 ### Requirement: Chincheta para tenerlo siempre encima
 
 The system SHALL ofrecer una chincheta 📌 en el pie del panel que, pulsada, ponga la ventana
-siempre encima (`setAlwaysOnTop(true, 'screen-saver')`) y, sin pulsar, la deje como una ventana
-normal (`alwaysOnTop` en `false`) que otras ventanas pueden tapar, aunque al abrirla SHALL salir
-arriba. La chincheta SHALL NOT tener que ver con cerrar el panel. SHALL guardar el estado en la
-clave `pinned` de la configuración, aplicarlo al crear la ventana y reflejarlo en el botón desde
-el arranque.
+siempre encima (`setAlwaysOnTop(true, 'screen-saver')`) y evite que el panel se oculte solo, y,
+sin pulsar, la deje como una ventana normal (`alwaysOnTop` en `false`) que otras ventanas pueden
+tapar y que se oculta sola (requisito «Ocultado automático sin chincheta»), aunque al abrirla
+SHALL salir arriba. SHALL guardar el estado en la clave `pinned` de la configuración, aplicarlo
+al crear la ventana y reflejarlo en el botón desde el arranque.
 
 #### Scenario: Pulsar la chincheta
 - **WHEN** el usuario pulsa la chincheta con el panel abierto
@@ -116,6 +117,35 @@ el arranque.
 #### Scenario: Valor no válido
 - **WHEN** `pinned` en el fichero no es un booleano
 - **THEN** se trata como `false`
+
+### Requirement: Ocultado automático sin chincheta
+
+Without the chincheta, the system SHALL ocultar el panel cuando el ratón lleve 10 segundos
+seguidos fuera del icono y del panel (constante `AUTO_HIDE_MS`, sin ajuste), también si el ratón
+no llegó a entrar en el panel tras abrirlo. SHALL cancelar la cuenta si el ratón vuelve al icono
+o al panel (al salir otra vez empieza de cero) y SHALL NOT contar mientras se arrastra el panel.
+Con la chincheta el panel SHALL NOT ocultarse solo; pulsarla con el panel abierto SHALL cancelar
+la cuenta y quitarla SHALL rearmarla desde cero. El pie del panel SHALL decirlo.
+
+#### Scenario: Apartar el ratón sin chincheta
+- **WHEN** el panel está abierto sin chincheta y el ratón pasa 10 s fuera del icono y del panel
+- **THEN** el panel se oculta
+
+#### Scenario: Volver antes de tiempo
+- **WHEN** el ratón sale, vuelve al panel antes de 10 s y luego sale otra vez
+- **THEN** el panel no se oculta hasta 10 s después de la última salida
+
+#### Scenario: Arrastrando
+- **WHEN** el usuario arrastra el panel y el puntero va por delante de la ventana durante más de 10 s
+- **THEN** el panel no se oculta mientras dura el arrastre
+
+#### Scenario: Fijar y desfijar con la cuenta en marcha
+- **WHEN** el usuario pulsa la chincheta con la cuenta en marcha y más tarde la quita
+- **THEN** el panel no se oculta mientras tiene la chincheta y se oculta 10 s después de quitarla si el ratón sigue fuera
+
+#### Scenario: Pie del panel
+- **WHEN** el panel está abierto sin chincheta
+- **THEN** el pie dice que se oculta solo a los 10 s
 
 ### Requirement: Acceso a las releases
 
@@ -187,5 +217,5 @@ o cerrar el panel, el bucle de fotogramas de la animación anterior SHALL cancel
 **Migration**: ninguna: `hoverMode` y `showOnHover` se descartan al leer la configuración; el comportamiento fijo es hover = tooltip, clic = abre o cierra.
 
 ### Requirement: Cierre diferido del panel
-**Reason**: el panel ya no se cierra solo: solo un clic en el icono lo cierra. El cierre diferido, su ajuste `hoverCloseDelayMs` y su control en la ventana de configuración desaparecen.
+**Reason**: lo sustituye «Ocultado automático sin chincheta»: 10 s fijos (sin ajuste) y solo sin chincheta, en lugar de 6 s configurables. El ajuste `hoverCloseDelayMs` y su control en la ventana de configuración desaparecen.
 **Migration**: `hoverCloseDelayMs` (y el indicador de migración `hoverCloseDelay6s`) se ignoran al leer la configuración y la clave desaparece del fichero en el siguiente guardado.

@@ -11,10 +11,12 @@
 - [x] 2.2 Implementar `src/main/panel-logic.js`, la clave `pinned`, los IPC `card:pin` y `card:releases` y los botones del pie con su estado visual. Verificar: `scripts/test-renderer.js` en verde.
 - [x] 2.3 Chincheta = solo «siempre encima»: `alwaysOnTop` sigue a `pinned` desde la creación de la ventana; sin chincheta el panel sale arriba al abrirlo (`moveTop`). Verificar: secuencias de `scripts/test-main.js` (pulsar → true, quitar → false, sobrevive a un reinicio).
 
-## 3. Sin cierre automático
+## 3. Cierre: con clic, y a los 10 s solo sin chincheta
 
 - [x] 3.1 Escribir en `scripts/test-main.js` «clic → apartar el ratón → 10 min → sigue abierto» y «clic → clic → cerrado». Verificar: la primera falla con el cierre diferido.
 - [x] 3.2 Quitar el cierre diferido (`debeCerrarPorInactividad`, `hideTimer`), `hoverCloseDelayMs` (se descarta al leer y al guardar) y su control de la ventana de configuración. Verificar: `node scripts/test.js` en verde.
+
+- [x] 3.3 Cambio de rumbo: sin chincheta el panel se oculta a los 10 s (`AUTO_HIDE_MS`, función pura `autoOcultar`) con el ratón fuera del icono y del panel; con chincheta no se cierra solo; fijar cancela y desfijar rearma; el arrastre no cuenta. Verificar: secuencias de `test-main.js` (clic → apartar → 10 s → cerrado; volver a los 9 s; fijar/desfijar; arrastre) y `autoOcultar` en `test-local.js`, en rojo y luego en verde.
 
 ## 4. Panel movible con posición guardada
 
