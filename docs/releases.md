@@ -114,3 +114,27 @@ y quiere la estable cambia el canal a `stable` en Configuración (se ofrece como
 cualquier actualización si es más nueva en semver) o la instala a mano. Antes
 existía una regla `sameCode` (la beta no saltaba a la estable de su mismo
 commit); con el canal por tipo ya no se alcanza y se eliminó.
+
+**Cambiar de canal instala la última de ese canal** (`updates.checkChannelSwitch`,
+`switchUpdateChannel` en `main.js`). Se dispara solo cuando `settings:save` cambia
+`updateChannel` **a `stable` o `beta`** (no en cada guardado; `auto` no instala nada):
+
+- Busca la **última release publicada del canal con binario del sistema** (una recién
+  creada sin adjuntos no vale; no se baja a una vieja por esperar a la nueva), la
+  **descarga y la deja lista** (`ready`), con las marcas `downgrade`/`channel` en el
+  estado. **No instala sola**: la ventana pregunta con «Instalar ahora» y, al cerrar, se
+  instala según `updateInstallOnQuit`.
+- Si es **más antigua** que la instalada es una **bajada** deliberada
+  (p. ej. `1.2.0-beta.0003` → `1.1.0`): el texto dice «Bajar a X (la última del canal
+  Estable)» y avisa de que una versión antigua puede no entender los ajustes nuevos
+  (`config.json` se conserva; lo nuevo se ignora).
+- Idempotente: si la última del canal ya es la instalada → «Ya tienes la última»; si ninguna
+  release del canal trae binario del sistema → mensaje (`noBinary`), sin error. Un fallo de
+  red no impide guardar el canal.
+- La oferta de bajada sigue en pie mientras ese canal esté elegido (la búsqueda normal de
+  cada 6 h no la borra).
+- **La bajada no la bloquea ningún paso**: `updates.js` la ofrece sin comparar «más
+  nueva», `installScript` lanza `/S --updated` sin mirar versiones y la plantilla NSIS de
+  electron-builder (`app-builder-lib` 26.18.1, `templates/nsis`) no tiene ninguna
+  comprobación de versión: desinstala la anterior e instala encima. Comprobado leyendo
+  la plantilla y por pruebas; **no** con un instalador real (ver `STATUS.md`).

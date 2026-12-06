@@ -87,8 +87,7 @@ ratón ahora tiene que hacer clic. Va en las notas (§7); no hay ajuste que lo d
   `/S --updated` al cerrar la app. No usa `latest.yml` ni electron-updater: lee la API de
   releases y elige el asset por nombre (`updates.assetFor`).
 - Quien lleve una **beta** con canal `auto` **seguirá en betas**: betas solo avisan de betas y
-  estables solo de estables, así que **no verá la 1.1.0**. Para pasar a la estable, elegir el
-  canal **Estable** en Configuración (se ofrece como cualquier actualización) o instalarla a mano
+  estables solo de estables, así que **no verá la 1.1.0**. Para pasar a la estable, elegir el canal **Estable** en Configuración: al guardar, la app descarga la última estable y pregunta antes de instalarla (si fuera más antigua que su beta sería una **bajada** y la ventana lo dice); o instalarla a mano
   (ver [releases.md](releases.md)). Hay que decirlo en las notas de la release.
 - **Portable**: no se autoactualiza (avisa con enlace a la release). El nombre lleva la
   versión, así que un acceso directo al portable viejo seguirá abriendo el viejo.
@@ -145,7 +144,7 @@ se instala encima de la que tienes y conserva tus cuentas, credenciales y ajuste
 
 ## Si usas una beta
 Seguirás en betas: las betas solo avisan de betas y las estables solo de estables. Para pasar
-a esta versión, elige el canal **Estable** en Configuración (o instálala a mano).
+a esta versión, elige el canal **Estable** en Configuración: al guardar, Usagia descarga la última\nestable y te pregunta antes de instalarla (o instálala a mano).
 
 ## Lo que cambia
 - **Pasar el ratón por el icono muestra el resumen; el panel se abre con un clic** y se
