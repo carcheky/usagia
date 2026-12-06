@@ -2,7 +2,7 @@
 
 > **Última actualización:** 2026-12-06 (Europe/Madrid).
 > **Quién escribe este fichero ahora mismo:** sesión release-preview.
-> Ver [Lo último: el preview de la tarjeta ya enseña los datos (2026-12-06)](#lo-último-el-preview-de-la-tarjeta-ya-enseña-los-datos-2026-12-06).
+> Ver [Lo último: las dos opciones del hover se contradicen (2026-12-06)](#lo-último-las-dos-opciones-del-hover-se-contradicen-2026-12-06).
 > **Ojo: hay otra sesión activa** en este repo (la del *onboarding* de cuentas, con su
 > propuesta en `openspec/changes/2026-11-16-onboarding-cuentas/`): **no se ha tocado nada
 > suyo**. Este fichero se ha **fusionado**, no reescrito.
@@ -18,38 +18,82 @@
 <!-- índice-de-secciones: generado con `node scripts/docs-metrics.js --index <fichero>` -->
 | Sección | Línea |
 |---|---|
-| Lo último: el preview de la tarjeta ya enseña los datos (2026-12-06) | 54 |
-| Lo último: la release ya no se crea con los valores por defecto (2026-12-06) | 82 |
-| Lo último: renovar el token caducado de Claude (2026-12-06) | 110 |
-| Lo último: panel de uso: refresco a 30 s, cierre a 6 s, %/h y tooltip (2026-12-06) | 123 |
-| Lo último: refresco y animación al abrir la tarjeta (2026-12-06) | 141 |
-| Lo último: no se avisa de una versión sin binario para el sistema (2026-12-06) | 175 |
-| Lo último: la nota del reparto semanal ya no confunde consumo con cuota (2026-12-06) | 195 |
-| Lo último: botón de refrescar en el pie de la tarjeta (2026-12-06) | 217 |
-| Lo último: enlaces al uso y tokens en la tarjeta (2026-12-06) | 234 |
-| Lo último: Claude sin cuota en el equipo PCCK (2026-12-06) | 272 |
-| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 281 |
-| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 295 |
-| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 323 |
-| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 343 |
-| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 384 |
-| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 423 |
-| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 456 |
-| Resumen en una línea | 478 |
-| Sesiones activas en este repo (2026-11-16 18:45) | 489 |
-| Versiones | 556 |
-| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 588 |
-| Qué funciona (verificado) | 608 |
-| Pendiente / siguiente | 627 |
-| Puntos abiertos y riesgos conocidos | 650 |
-| Límites del entorno de DSH al medir (no son fallos de la app) | 674 |
-| Reparto entre sesiones (acuerdo) | 701 |
-| Cómo mantener este fichero | 723 |
-| Decisiones que son del usuario | 736 |
-| Notas para quien siga | 743 |
-| Retomar (en 5 minutos) | 750 |
-| Actualización automática desde la app (2026-11-16 18:45) | 772 |
+| Lo último: las dos opciones del hover se contradicen (2026-12-06) | 55 |
+| Lo último: el preview de la tarjeta ya enseña los datos (2026-12-06) | 98 |
+| Lo último: la release ya no se crea con los valores por defecto (2026-12-06) | 126 |
+| Lo último: renovar el token caducado de Claude (2026-12-06) | 154 |
+| Lo último: panel de uso: refresco a 30 s, cierre a 6 s, %/h y tooltip (2026-12-06) | 167 |
+| Lo último: refresco y animación al abrir la tarjeta (2026-12-06) | 185 |
+| Lo último: no se avisa de una versión sin binario para el sistema (2026-12-06) | 219 |
+| Lo último: la nota del reparto semanal ya no confunde consumo con cuota (2026-12-06) | 239 |
+| Lo último: botón de refrescar en el pie de la tarjeta (2026-12-06) | 261 |
+| Lo último: enlaces al uso y tokens en la tarjeta (2026-12-06) | 278 |
+| Lo último: Claude sin cuota en el equipo PCCK (2026-12-06) | 316 |
+| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 325 |
+| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 339 |
+| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 367 |
+| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 387 |
+| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 428 |
+| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 467 |
+| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 500 |
+| Resumen en una línea | 522 |
+| Sesiones activas en este repo (2026-11-16 18:45) | 533 |
+| Versiones | 600 |
+| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 632 |
+| Qué funciona (verificado) | 652 |
+| Pendiente / siguiente | 671 |
+| Puntos abiertos y riesgos conocidos | 707 |
+| Límites del entorno de DSH al medir (no son fallos de la app) | 731 |
+| Reparto entre sesiones (acuerdo) | 758 |
+| Cómo mantener este fichero | 780 |
+| Decisiones que son del usuario | 793 |
+| Notas para quien siga | 800 |
+| Retomar (en 5 minutos) | 807 |
+| Actualización automática desde la app (2026-11-16 18:45) | 829 |
 <!-- fin-índice -->
+
+## Lo último: las dos opciones del hover se contradicen (2026-12-06)
+
+> Esto **corrige** lo que decía la sección
+> [Lo último: panel de uso: refresco a 30 s, cierre a 6 s, %/h y tooltip](#lo-último-panel-de-uso-refresco-a-30-s-cierre-a-6-s-y-h-y-tooltip-2026-12-06):
+> el `hoverMode` y el vaciado del tooltip **no** están cableados.
+
+**Los hechos** (verificados por la sesión del orquestador del panel de uso, con comandos
+y salidas propias):
+
+- El desplegable **"Al pasar el ratón por el icono"** (`hoverMode: 'panel' | 'tooltip'`) se
+  guarda y se sanea (`src/main/config.js`, `src/main/settings.js`, `src/renderer/settings.*`)
+  pero **ningún código de comportamiento lo lee**: no aparece en `src/main/main.js` ni en
+  `src/main/tooltip.js`. Es un **ajuste muerto**.
+- La casilla **"Mostrar la tarjeta al pasar el ratón por el icono de la bandeja"**
+  (`showOnHover`) **sí manda**: `src/main/main.js` (`handlePointer()`) corta el sondeo del
+  puntero si está desmarcada. Con `showOnHover=true` (defecto), el panel se abre al pasar
+  el ratón.
+- `tooltip.visibleText(text, panelVisible)` existe y tiene pruebas (`scripts/test-local.js`),
+  pero `src/main/main.js` **no la llama**: `updateTooltip()` hace `tray.setToolTip(text)`
+  sin condiciones. Lo mismo con `card.onVisibilityChange(fn)`: existe en `src/main/card.js`
+  y no se usa para el tooltip (hoy solo está registrado para el estado pendiente del
+  preview, commit `8151866`).
+- **Consecuencia:** se ve el panel **y** el tooltip a la vez, y elegir "Solo el tooltip del
+  sistema" **no cambia nada**. El tooltip nativo de Windows se pinta encima del panel y le
+  tapa el botón de refrescar, el de configuración y el aviso de actualización (se ve en la
+  captura del usuario).
+
+**La tarea 4.2 se reabre.** En
+[openspec/changes/2026-12-06-panel-refresco-intensidad/tasks.md](openspec/changes/2026-12-06-panel-refresco-intensidad/tasks.md)
+estaba marcada como hecha (`[x]`) y su texto dice "el vaciado del tooltip con el panel
+visible y el modo `tooltip` en el sondeo del puntero (`main.js`)": **eso no está hecho**. La
+casilla 4.2 vuelve a `[ ]` (la 4.3, que es la verificación a mano, sigue pendiente).
+
+**Además queda por decidir** qué pasa con el ajuste **"Cerrar la tarjeta tras (ms)"**
+(`hoverCloseDelayMs`) en modo `tooltip`, donde no hay tarjeta que cerrar.
+
+**Lo que tiene que decidir el usuario** (ver *Pendiente / siguiente*): (a) que mande
+`hoverMode` y desaparezca la casilla `showOnHover`, migrando a `tooltip` a quien la tenía
+desmarcada; o (b) que mande la casilla y `hoverMode='tooltip'` la fuerce desmarcada. En
+los dos casos hay que **cablear `tooltip.visibleText` y `card.onVisibilityChange` en
+`main.js`** y decidir qué pasa con `hoverCloseDelayMs` en modo `tooltip`. Hasta esa
+decisión **no se toca el código**.
 
 ## Lo último: el preview de la tarjeta ya enseña los datos (2026-12-06)
 
@@ -646,6 +690,19 @@ Verificado el 2026-11-16 20:50 sobre `4cdc332`: `npm test` → **12 suites en ve
    el respaldo de GPU antes de salir. Nueva suite `scripts/test-run.js`.
 8. ~~**BUG: falta la cuota semanal en algunos usuarios**~~: **NO ERA BUG**.
    Verificado con captura: sí le salía la semanal. Falsa alarma.
+9. **DECIDIR (usuario): las dos opciones del hover se contradicen.** El desplegable
+   `hoverMode` ("Al pasar el ratón por el icono": `panel`/`tooltip`) se guarda y se sanea pero
+   **no lo lee ningún código de comportamiento** (ajuste muerto), y la casilla `showOnHover`
+   **sí** manda (corta el sondeo del puntero): se ve el panel **y** el tooltip a la vez, y
+   "Solo el tooltip del sistema" no cambia nada. Además el tooltip nativo tapa los botones
+   del panel. Ver
+   [Lo último: las dos opciones del hover se contradicen](#lo-último-las-dos-opciones-del-hover-se-contradicen-2026-12-06).
+   **Opciones:** (a) manda `hoverMode` y desaparece la casilla `showOnHover`, migrando a
+   `tooltip` a quien la tenía desmarcada; (b) manda la casilla y `hoverMode='tooltip'` la
+   fuerza desmarcada. En los dos casos: cablear `tooltip.visibleText` y
+   `card.onVisibilityChange` en `main.js`, y decidir qué pasa con `hoverCloseDelayMs`
+   ("Cerrar la tarjeta tras (ms)") en modo `tooltip`, donde no hay tarjeta que cerrar. **La
+   tarea 4.2 del cambio de OpenSpec se reabre** (estaba marcada como hecha y no lo está).
 
 ## Puntos abiertos y riesgos conocidos
 
