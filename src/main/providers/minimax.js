@@ -93,9 +93,11 @@ module.exports = {
   id: 'minimax',
   label: 'Minimax',
   color: '#ff6a3d',
-  url: 'https://platform.minimaxi.com/user-center/payment/token-plan',
-  // Donde se crea la clave que se pega en Configuración.
-  keysUrl: 'https://platform.minimaxi.com/user-center/basic-information/interface-key',
+  // El plan es global (minimax.io): la cuenta china (minimaxi.com) no sirve.
+  url: 'https://platform.minimax.io/console/plan',
+  // La clave del M Plan (sk-cp-…) se copia de "Plan Details" en esa misma
+  // página, no de la lista de API keys de pago por uso.
+  keysUrl: 'https://platform.minimax.io/console/plan',
   credential: {
     label: 'Clave API',
     placeholder: 'sk-cp-…',

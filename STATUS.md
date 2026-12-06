@@ -19,28 +19,28 @@
 | Sección | Línea |
 |---|---|
 | Lo último: enlaces al uso y tokens en la tarjeta (2026-12-06) | 46 |
-| Lo último: Claude sin cuota en el equipo PCCK (2026-12-06) | 74 |
-| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 83 |
-| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 97 |
-| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 125 |
-| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 145 |
-| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 186 |
-| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 225 |
-| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 258 |
-| Resumen en una línea | 280 |
-| Sesiones activas en este repo (2026-11-16 18:45) | 291 |
-| Versiones | 340 |
-| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 372 |
-| Qué funciona (verificado) | 392 |
-| Pendiente / siguiente | 411 |
-| Puntos abiertos y riesgos conocidos | 434 |
-| Límites del entorno de DSH al medir (no son fallos de la app) | 458 |
-| Reparto entre sesiones (acuerdo) | 477 |
-| Cómo mantener este fichero | 499 |
-| Decisiones que son del usuario | 512 |
-| Notas para quien siga | 519 |
-| Retomar (en 5 minutos) | 526 |
-| Actualización automática desde la app (2026-11-16 18:45) | 541 |
+| Lo último: Claude sin cuota en el equipo PCCK (2026-12-06) | 80 |
+| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 89 |
+| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 103 |
+| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 131 |
+| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 151 |
+| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 192 |
+| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 231 |
+| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 264 |
+| Resumen en una línea | 286 |
+| Sesiones activas en este repo (2026-11-16 18:45) | 297 |
+| Versiones | 346 |
+| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 378 |
+| Qué funciona (verificado) | 398 |
+| Pendiente / siguiente | 417 |
+| Puntos abiertos y riesgos conocidos | 440 |
+| Límites del entorno de DSH al medir (no son fallos de la app) | 464 |
+| Reparto entre sesiones (acuerdo) | 483 |
+| Cómo mantener este fichero | 505 |
+| Decisiones que son del usuario | 518 |
+| Notas para quien siga | 525 |
+| Retomar (en 5 minutos) | 532 |
+| Actualización automática desde la app (2026-11-16 18:45) | 547 |
 <!-- fin-índice -->
 
 ## Lo último: enlaces al uso y tokens en la tarjeta (2026-12-06)
@@ -66,6 +66,11 @@ sus webs y añadir tokens".
 - **Pruebas**: `test-renderer.js` (nombre-botón y sin URL), `test-accounts.js`
   (`url`/`keysUrl` del catálogo) y `test-providers.js` (tokens junto a la
   cuota).
+- **Corrección**: la clave de Minimax es la del **M Plan** (`sk-cp-…`) y se
+  copia de *Plan Details* en `https://platform.minimax.io/console/plan` (sitio
+  global), no de la lista de API keys de pago por uso ni del sitio chino
+  `minimaxi.com`. `url` y `keysUrl` apuntan ahí; queda fijado en
+  `test-accounts.js` y en [FINDINGS.md](FINDINGS.md).
 - **Verificado**: `npm run lint` limpio. `npm test` → **12 suites en verde**;
   `test-updates.js` ahora elige el separador de la plataforma para su
   comprobación de rutas, así que también pasa en Linux/WSL (el job `verify`

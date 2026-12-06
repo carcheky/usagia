@@ -269,7 +269,19 @@ check('el catalogo expone los proveedores con su campo de credencial', () => {
   // Los que se autentican pegando una clave tienen, ademas, la pagina donde
   // se crea: es a donde lleva el boton "Obtener token" de Configuracion.
   const byId = Object.fromEntries(catalog.map((item) => [item.id, item]));
-  assert.ok(byId.minimax.keysUrl, 'Minimax tiene pagina de claves');
+  // La clave del M Plan esta en "Plan Details" del sitio GLOBAL
+  // (platform.minimax.io/console/plan), no en la lista de API keys del sitio
+  // chino (platform.minimaxi.com).
+  assert.strictEqual(
+    byId.minimax.keysUrl,
+    'https://platform.minimax.io/console/plan',
+    'Minimax lleva a Plan Details, donde se copia la clave sk-cp-'
+  );
+  assert.strictEqual(
+    byId.minimax.url,
+    'https://platform.minimax.io/console/plan',
+    'Minimax abre su pagina de plan global, no la del sitio chino'
+  );
   assert.ok(byId.deepseek.keysUrl, 'DeepSeek tiene pagina de claves');
   // Claude (OAuth de Claude Code) y Antigravity (sesion del IDE) no crean el
   // token en una web: sin keysUrl, el boton cae a su pagina de uso.

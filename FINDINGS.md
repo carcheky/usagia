@@ -14,11 +14,11 @@ consume tokens de IA).
 |---|---|
 | 1. Convención de semántica (lo que más confunde) | 24 |
 | 2. Endpoints y credenciales | 61 |
-| 3. Valores verificados (2026-11-15 ~14:35) | 95 |
-| 4. Puntos abiertos (para el otro agente) | 295 |
-| 5. Comportamiento de la app | 345 |
-| 6. El paquete (asar): el fallo que no se veía en desarrollo | 569 |
-| 7. Guiones sueltos que ya funcionan | 611 |
+| 3. Valores verificados (2026-11-15 ~14:35) | 101 |
+| 4. Puntos abiertos (para el otro agente) | 301 |
+| 5. Comportamiento de la app | 351 |
+| 6. El paquete (asar): el fallo que no se veía en desarrollo | 575 |
+| 7. Guiones sueltos que ya funcionan | 617 |
 <!-- fin-índice -->
 
 ## 1. Convención de semántica (lo que más confunde)
@@ -66,6 +66,12 @@ son lo que queda (comportamiento del API "remains"). La app usa solo los
 | Claude | `GET https://api.anthropic.com/api/oauth/usage` | `Bearer sk-ant-oat…` + `anthropic-beta: oauth-2025-04-20` (**solo OAuth**) | cache cifrada de Claude Desktop (`%APPDATA%\Claude\config.json` → `oauth:tokenCacheV2`, DPAPI + AES-256-GCM) |
 | Antigravity | `POST https://cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary` | `Bearer ya29…` (Google OAuth) | Administrador de credenciales de Windows, destino `gemini:antigravity` → `refresh_token` → `oauth2.googleapis.com/token` |
 | DeepSeek | `GET https://platform.deepseek.com/api/v0/users/get_user_summary` | cabecera `x-dsh-auth-token: <token>` (NO es `Bearer`) | grant OAuth `deepseek-account-platform/default` del harness |
+
+La clave **sk-cp-** de Minimax es la del **M Plan** y se copia de *Plan Details*
+en `https://platform.minimax.io/console/plan` (sitio global). No es la de la
+lista de API keys de pago por uso (`sk-api-…`) ni la del sitio chino
+(`platform.minimaxi.com`). Lo confirma la guía oficial de MiniMax: *"After
+subscribing, find your M Plan API key in Plan Details"*.
 
 **La credencial de Claude tiene que ser un token OAuth (`sk-ant-oat…`).** Una
 clave API (`sk-ant-api…`, la de `ANTHROPIC_API_KEY`) **no vale** para la cuota:
