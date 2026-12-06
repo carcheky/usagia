@@ -19,28 +19,28 @@
 | Sección | Línea |
 |---|---|
 | Lo último: enlaces al uso y tokens en la tarjeta (2026-12-06) | 46 |
-| Lo último: Claude sin cuota en el equipo PCCK (2026-12-06) | 81 |
-| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 90 |
-| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 104 |
-| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 132 |
-| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 152 |
-| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 193 |
-| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 232 |
-| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 265 |
-| Resumen en una línea | 287 |
-| Sesiones activas en este repo (2026-11-16 18:45) | 298 |
-| Versiones | 347 |
-| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 379 |
-| Qué funciona (verificado) | 399 |
-| Pendiente / siguiente | 418 |
-| Puntos abiertos y riesgos conocidos | 441 |
-| Límites del entorno de DSH al medir (no son fallos de la app) | 465 |
-| Reparto entre sesiones (acuerdo) | 484 |
-| Cómo mantener este fichero | 506 |
-| Decisiones que son del usuario | 519 |
-| Notas para quien siga | 526 |
-| Retomar (en 5 minutos) | 533 |
-| Actualización automática desde la app (2026-11-16 18:45) | 548 |
+| Lo último: Claude sin cuota en el equipo PCCK (2026-12-06) | 84 |
+| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 93 |
+| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 107 |
+| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 135 |
+| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 155 |
+| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 196 |
+| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 235 |
+| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 268 |
+| Resumen en una línea | 290 |
+| Sesiones activas en este repo (2026-11-16 18:45) | 301 |
+| Versiones | 350 |
+| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 382 |
+| Qué funciona (verificado) | 402 |
+| Pendiente / siguiente | 421 |
+| Puntos abiertos y riesgos conocidos | 444 |
+| Límites del entorno de DSH al medir (no son fallos de la app) | 468 |
+| Reparto entre sesiones (acuerdo) | 487 |
+| Cómo mantener este fichero | 509 |
+| Decisiones que son del usuario | 522 |
+| Notas para quien siga | 529 |
+| Retomar (en 5 minutos) | 536 |
+| Actualización automática desde la app (2026-11-16 18:45) | 551 |
 <!-- fin-índice -->
 
 ## Lo último: enlaces al uso y tokens en la tarjeta (2026-12-06)
@@ -72,6 +72,9 @@ sus webs y añadir tokens".
   `minimaxi.com`. `keysUrl` abre *Plan Details* (`/console/plan`) y `url`, la
   página de uso (`/console/usage`); queda fijado en `test-accounts.js` y en
   [FINDINGS.md](FINDINGS.md).
+- **Antigravity** no tiene página pública de uso: su enlace va a Google One
+  (`https://one.google.com/ai`), donde se gestiona la suscripción que da la
+  cuota.
 - **Verificado**: `npm run lint` limpio. `npm test` → **12 suites en verde**;
   `test-updates.js` ahora elige el separador de la plataforma para su
   comprobación de rutas, así que también pasa en Linux/WSL (el job `verify`

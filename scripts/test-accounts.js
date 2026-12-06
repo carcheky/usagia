@@ -287,6 +287,13 @@ check('el catalogo expone los proveedores con su campo de credencial', () => {
   // token en una web: sin keysUrl, el boton cae a su pagina de uso.
   assert.strictEqual(byId.claude.keysUrl, null);
   assert.strictEqual(byId.antigravity.keysUrl, null);
+  // Antigravity no publica cuota: su enlace es Google One, donde se gestiona
+  // la suscripción que le da la cuota (no la web de marketing del IDE).
+  assert.strictEqual(
+    byId.antigravity.url,
+    'https://one.google.com/ai',
+    'Antigravity enlaza a Google One'
+  );
 });
 
 fs.rmSync(fakeHome, { recursive: true, force: true });

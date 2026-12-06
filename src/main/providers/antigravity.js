@@ -208,7 +208,9 @@ module.exports = {
   id: 'antigravity',
   label: 'Antigravity',
   color: '#8b7cf6',
-  url: 'https://antigravity.google/',
+  // Antigravity no publica una página de uso/cuota: su cuota depende de la
+  // suscripción de Google (AI Pro/Ultra), que se gestiona en Google One.
+  url: 'https://one.google.com/ai',
   credential: {
     label: 'Credencial de Google',
     placeholder: '{"token": {...}}',
