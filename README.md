@@ -65,7 +65,8 @@ tienes en el sistema, en este orden:
    - **Claude**: el token OAuth de Claude Code
      (`~/.claude/.credentials.json` → `claudeAiOauth.accessToken`) y, en Windows,
      la caché cifrada de Claude Desktop
-     (`%APPDATA%\Claude\config.json` → `oauth:tokenCacheV2`, DPAPI + AES-256-GCM).
+     (`%APPDATA%\Claude\config.json` → `oauth:tokenCacheV2`, DPAPI + AES-256-GCM;
+      en la instalación MSIX, bajo `%LOCALAPPDATA%\Packages\Claude_*\LocalCache\Roaming`).
      La caché necesita **PowerShell 7** (`pwsh`), porque Windows PowerShell 5.1 no
      trae `AesGcm`.
 

@@ -18,28 +18,38 @@
 <!-- índice-de-secciones: generado con `node scripts/docs-metrics.js --index <fichero>` -->
 | Sección | Línea |
 |---|---|
-| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 44 |
-| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 58 |
-| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 86 |
-| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 106 |
-| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 147 |
-| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 186 |
-| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 219 |
-| Resumen en una línea | 241 |
-| Sesiones activas en este repo (2026-11-16 18:45) | 252 |
-| Versiones | 300 |
-| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 332 |
-| Qué funciona (verificado) | 352 |
-| Pendiente / siguiente | 371 |
-| Puntos abiertos y riesgos conocidos | 394 |
-| Límites del entorno de DSH al medir (no son fallos de la app) | 418 |
-| Reparto entre sesiones (acuerdo) | 437 |
-| Cómo mantener este fichero | 459 |
-| Decisiones que son del usuario | 472 |
-| Notas para quien siga | 479 |
-| Retomar (en 5 minutos) | 486 |
-| Actualización automática desde la app (2026-11-16 18:45) | 501 |
+| Lo último: Claude sin cuota en el equipo PCCK (2026-12-06) | 45 |
+| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 54 |
+| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 68 |
+| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 96 |
+| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 116 |
+| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 157 |
+| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 196 |
+| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 229 |
+| Resumen en una línea | 251 |
+| Sesiones activas en este repo (2026-11-16 18:45) | 262 |
+| Versiones | 310 |
+| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 342 |
+| Qué funciona (verificado) | 362 |
+| Pendiente / siguiente | 381 |
+| Puntos abiertos y riesgos conocidos | 404 |
+| Límites del entorno de DSH al medir (no son fallos de la app) | 428 |
+| Reparto entre sesiones (acuerdo) | 447 |
+| Cómo mantener este fichero | 469 |
+| Decisiones que son del usuario | 482 |
+| Notas para quien siga | 489 |
+| Retomar (en 5 minutos) | 496 |
+| Actualización automática desde la app (2026-11-16 18:45) | 511 |
 <!-- fin-índice -->
+
+## Lo último: Claude sin cuota en el equipo PCCK (2026-12-06)
+
+- **Causa:** el token de Claude Code (`~/.claude/.credentials.json`) estaba caducado y el
+  respaldo de Claude Desktop buscaba `config.json` en `%APPDATA%`, no en la carpeta MSIX.
+- **Arreglo (`fix:` en `beta`):** `claude.desktopDir()` localiza la instalación MSIX y la nota
+  avisa de que el token ha caducado. Con prueba en `test-providers.js`.
+- **Límite:** la caché de Desktop de PCCK no tiene grant `claude_code`
+  ([FINDINGS.md](FINDINGS.md)): allí solo vale el token de la CLI.
 
 ## Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00)
 

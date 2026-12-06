@@ -24,6 +24,9 @@
 //  - Un 429: los 10 minutos de siempre. Es el caso en el que insistir gasta
 //    justo el margen que hay.
 
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
 const { fetchJson, pct100, tone, sortMetrics, formatTokens } = require('../http');
 const creds = require('../credentials');
 const ps = require('../local/ps');
@@ -128,6 +131,38 @@ function isExpired(expiresAt) {
   const ms = Number(expiresAt);
   if (!Number.isFinite(ms) || ms <= 0) return false;
   return ms <= Date.now();
+}
+
+/**
+ * Carpeta de datos de Claude Desktop, o null si no se encuentra.
+ *
+ * Instalado como paquete MSIX, Windows redirige su %APPDATA%\Claude a
+ * %LOCALAPPDATA%\Packages\Claude_<id>\LocalCache\Roaming\Claude. La carpeta
+ * clasica puede existir igualmente sin config.json, asi que se busca el
+ * fichero y no la carpeta.
+ */
+function desktopDir(env = process.env) {
+  const roaming = env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming');
+  const local = env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
+  const packages = path.join(local, 'Packages');
+  let msix = [];
+  try {
+    msix = fs
+      .readdirSync(packages)
+      .filter((name) => /^Claude_/i.test(name))
+      .map((name) => path.join(packages, name, 'LocalCache', 'Roaming', 'Claude'));
+  } catch {
+    // Sin carpeta Packages: solo queda la instalacion clasica.
+  }
+  const dirs = [path.join(roaming, 'Claude'), ...msix];
+  return dirs.find((dir) => fs.existsSync(path.join(dir, 'config.json'))) || null;
+}
+
+/** Argumentos del script segun donde este instalado Claude Desktop. */
+function desktopArgs() {
+  const dir = desktopDir();
+  if (!dir) return [];
+  return ['-ConfigPath', path.join(dir, 'config.json'), '-LocalStatePath', path.join(dir, 'Local State')];
 }
 
 /**
@@ -280,7 +315,7 @@ async function remoteUsage(ctx, credential) {
   // a mano se va por HTTP, que es mas rápido y no depende de PowerShell.
   const useScript = process.platform === 'win32' && credential.kind === 'desktop';
   if (useScript) {
-    const result = await ps.runScript(SCRIPT, ['-Json']);
+    const result = await ps.runScript(SCRIPT, ['-Json', ...desktopArgs()]);
     if (!result.ok) {
       const detail = firstLine(result.stderr);
       // El script avisa con "HTTP 401" cuando el token que ha elegido esta
@@ -390,6 +425,11 @@ async function fetchUsage(ctx) {
     // es "warning" y no "ok": si la fila saliera en verde, alguien leeria
     // "todo correcto" sin saber que la cuota real no se pudo consultar.
     warnings.unshift(`cuota remota no disponible: ${remote.error}`);
+    // El motivo de fondo suele ser este, y el error del respaldo no lo dice.
+    const cli = creds.claudeCodeToken();
+    if (cli && isExpired(cli.expiresAt)) {
+      warnings.unshift('token de Claude Code caducado: ejecuta `claude` para renovarlo');
+    }
     const local = localUsage();
     if (!local) {
       result = { status: 'unconfigured', summary: 'sin cuota', metrics: [], note: warnings.join(' · ') };
@@ -432,4 +472,5 @@ module.exports = {
   parseUsage,
   isOauthToken,
   isExpired,
+  desktopDir,
 };

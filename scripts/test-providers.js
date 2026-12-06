@@ -367,6 +367,27 @@ t.check('si TODOS los candidatos fallan de autenticacion, se intenta Claude Desk
   assert.ok(r.note.includes('harness DSH: revoked'), r.note);
 });
 
+t.check('Claude Desktop instalado como MSIX: se encuentra su config.json redirigido', async () => {
+  const base = path.join(home, 'msix');
+  const env = { APPDATA: path.join(base, 'Roaming'), LOCALAPPDATA: path.join(base, 'Local') };
+  const classic = path.join(env.APPDATA, 'Claude');
+  const msix = path.join(env.LOCALAPPDATA, 'Packages', 'Claude_abc123', 'LocalCache', 'Roaming', 'Claude');
+  assert.strictEqual(claude.desktopDir(env), null, 'sin instalacion no hay carpeta');
+  // La carpeta clasica puede existir SIN config.json (solo `vm_bundles`).
+  t.writeFile(path.join(classic, 'vm_bundles', 'x'), '');
+  t.writeFile(path.join(msix, 'config.json'), {});
+  assert.strictEqual(claude.desktopDir(env), msix);
+  t.writeFile(path.join(classic, 'config.json'), {});
+  assert.strictEqual(claude.desktopDir(env), classic, 'la instalacion clasica manda');
+});
+
+t.check('con el token de la CLI caducado y sin cache de Desktop, la nota dice como renovarlo', async () => {
+  claudeCli('sk-ant-oat01-caducado', PAST);
+  t.mockFetch(() => ({ status: 401, body: { error: { message: 'revoked' } } }));
+  const r = await claude.fetchUsage(ctx('claude'));
+  assert.ok(r.note.includes('token de Claude Code caducado'), r.note);
+});
+
 t.check('la clave API pegada se IGNORA y la nota lo dice', async () => {
   claudeCli('sk-ant-oat01-cli', FUTURE);
   const calls = t.mockFetch(() => ({ body: claudeBody }));

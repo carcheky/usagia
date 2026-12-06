@@ -14,11 +14,11 @@ consume tokens de IA).
 |---|---|
 | 1. Convención de semántica (lo que más confunde) | 24 |
 | 2. Endpoints y credenciales | 61 |
-| 3. Valores verificados (2026-11-15 ~14:35) | 85 |
-| 4. Puntos abiertos (para el otro agente) | 285 |
-| 5. Comportamiento de la app | 335 |
-| 6. El paquete (asar): el fallo que no se veía en desarrollo | 559 |
-| 7. Guiones sueltos que ya funcionan | 601 |
+| 3. Valores verificados (2026-11-15 ~14:35) | 95 |
+| 4. Puntos abiertos (para el otro agente) | 295 |
+| 5. Comportamiento de la app | 345 |
+| 6. El paquete (asar): el fallo que no se veía en desarrollo | 569 |
+| 7. Guiones sueltos que ya funcionan | 611 |
 <!-- fin-índice -->
 
 ## 1. Convención de semántica (lo que más confunde)
@@ -77,6 +77,16 @@ descarta y avisa en la nota de la tarjeta. Fuentes de token OAuth, en orden:
 2. `~/.claude/.credentials.json` → `claudeAiOauth.accessToken` (Claude Code).
 3. La caché cifrada de Claude Desktop, que solo se puede leer en Windows y con
    el script de PowerShell (`scripts/get-claude-usage.ps1`).
+
+Medido el 2026-12-06 (equipo PCCK):
+
+- Con Claude Desktop instalado como **MSIX**, su `config.json` y `Local State` no
+  están en `%APPDATA%\Claude` sino en
+  `%LOCALAPPDATA%\Packages\Claude_<id>\LocalCache\Roaming\Claude`. La carpeta
+  clásica puede existir igualmente, solo con `vm_bundles`.
+- La caché de Desktop **puede no tener ningún grant `claude_code`**: ahí la
+  única fuente local es el token de Claude Code, que dura unas 8 h y no se
+  renueva hasta que se vuelve a usar `claude`.
 
 Además, DeepSeek expone `/api/v0/usage/amount?month&year` (tokens por modelo) y
 `/api/v0/usage/cost?month&year` (coste). Si algún día hay una API key `sk-` de
