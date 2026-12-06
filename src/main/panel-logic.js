@@ -6,9 +6,11 @@
  *
  * Comportamiento fijo:
  *   - pasar el raton por el icono -> solo el tooltip nativo del sistema;
- *   - clic en el icono -> abre el panel; el siguiente clic lo cierra. NO hay
- *     ningun cierre automatico (ni diferido, ni por foco, ni por clic fuera);
- *   - chincheta (`pinned`) -> siempre encima (alwaysOnTop) o no. Nada mas;
+ *   - clic en el icono -> abre el panel; el siguiente clic lo cierra;
+ *   - sin chincheta, el panel se oculta solo a los AUTO_HIDE_MS (10 s) con el
+ *     raton fuera del icono y del panel (y sin arrastrarlo). Con chincheta no
+ *     se cierra solo nunca. Ni el foco ni un clic fuera lo cierran;
+ *   - chincheta (`pinned`) -> siempre encima (alwaysOnTop) y sin ocultarse solo;
  *   - posicion: la que deje el usuario al arrastrarlo (`panelPosition`), que
  *     se respeta al reabrir y al reiniciar, ajustada a una pantalla que exista.
  */
@@ -29,6 +31,36 @@ function isReleasesUrl(url) {
 /** `pinned` siempre es booleano: cualquier otra cosa vale `false`. */
 function normalizePinned(value) {
   return value === true;
+}
+
+/** Sin chincheta, el panel se oculta solo tras 10 s sin el raton encima. */
+const AUTO_HIDE_MS = 10000;
+
+/**
+ * Ocultado automatico del panel sin chincheta, como reductor puro: el
+ * proceso principal lo llama en cada sondeo del puntero (150 ms) con lo que
+ * ve y con el `awaySince` que le devolvio la vez anterior.
+ *
+ * Cuenta desde que el raton no esta ni sobre el icono ni sobre el panel
+ * (aunque no haya llegado a entrar en el panel tras abrirlo). Con el panel
+ * cerrado, con chincheta, arrastrandolo o con el raton encima de nuevo, no
+ * cuenta y la cuenta se cancela (al volver a salir empieza de cero).
+ *
+ * @param {object} e
+ * @param {boolean} e.visible panel a la vista
+ * @param {boolean} e.pinned chincheta
+ * @param {boolean} e.dragging se esta arrastrando
+ * @param {boolean} e.overIcon raton sobre el icono
+ * @param {boolean} e.overCard raton sobre el panel
+ * @param {number|null} e.awaySince desde cuando esta fuera (null = no cuenta)
+ * @param {number} e.now reloj
+ * @param {number} [e.delayMs] retraso (AUTO_HIDE_MS)
+ * @returns {{awaySince: number|null, ocultar: boolean}}
+ */
+function autoOcultar({ visible, pinned, dragging, overIcon, overCard, awaySince, now, delayMs = AUTO_HIDE_MS }) {
+  if (!visible || pinned || dragging || overIcon || overCard) return { awaySince: null, ocultar: false };
+  const since = Number.isFinite(awaySince) ? awaySince : now;
+  return { awaySince: since, ocultar: now - since >= delayMs };
 }
 
 /**
@@ -125,6 +157,8 @@ module.exports = {
   RELEASES_URL,
   isReleasesUrl,
   normalizePinned,
+  AUTO_HIDE_MS,
+  autoOcultar,
   DRAG_IDLE_MS,
   arrastreVigente,
   dragPosition,

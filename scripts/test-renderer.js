@@ -668,9 +668,12 @@ t.check('el pie: "actualizando…" mientras refresca, "hace N s" despues, y la p
   assert.strictEqual(world.byId.updated.textContent, 'hace 3 h');
   world.render(basePayload([], { updatedAt: 0 }));
   assert.strictEqual(world.byId.updated.textContent, 'sin datos');
-  assert.ok(world.byId.hint.textContent.startsWith('Actualización automática'));
+  // Sin chincheta el pie avisa de que se oculta solo (y a los cuantos segundos).
+  assert.strictEqual(world.byId.hint.textContent, 'Se oculta solo a los 10 s · 📌 para fijarlo');
+  world.render(basePayload([], { autoHideSeconds: 15 }));
+  assert.strictEqual(world.byId.hint.textContent, 'Se oculta solo a los 15 s · 📌 para fijarlo');
   world.render(basePayload([], { pinned: true }));
-  assert.ok(world.byId.hint.textContent.startsWith('Fijado'));
+  assert.strictEqual(world.byId.hint.textContent, 'Fijado · siempre encima · clic en el icono para cerrar');
 });
 
 t.check('«Releases» y «Fijar»: en el pie, junto a refrescar y configuracion, y sin mandar nada del renderer', () => {
@@ -697,10 +700,10 @@ t.check('«Fijar»: el boton refleja el estado que manda el proceso principal', 
   const world = loadCard();
   world.render(basePayload([], { pinned: false }));
   assert.ok(!world.byId.pin.classList.contains('active'));
-  assert.strictEqual(world.byId.pin.title, 'Fijar (siempre encima)');
+  assert.strictEqual(world.byId.pin.title, 'Fijar: siempre encima y sin ocultarse solo a los 10 s');
   world.render(basePayload([], { pinned: true }));
   assert.ok(world.byId.pin.classList.contains('active'), 'activo cuando esta fijado');
-  assert.ok(/^Fijado/.test(world.byId.pin.title));
+  assert.strictEqual(world.byId.pin.title, 'Fijado (siempre encima, no se oculta solo): pulsa para soltar');
   world.render(basePayload([], { pinned: false }));
   assert.ok(!world.byId.pin.classList.contains('active'), 'vuelve a inactivo');
 });
@@ -1517,6 +1520,8 @@ t.check('el HTML del bloque General: modelo clic/chincheta, sin cierre diferido 
   assert.ok(!/Cerrar la tarjeta tras|cierre autom/i.test(html), 'ni su etiqueta ni su explicacion');
   assert.ok(/tooltip/i.test(html), 'se explica el tooltip del sistema');
   assert.ok(/clic en el icono/i.test(html) && /siempre encima/i.test(html), 'clic abre/cierra; chincheta = siempre encima');
+  assert.ok(/se oculta solo a los 10 s/i.test(html), 'sin chincheta se oculta a los 10 s');
+  assert.ok(!/no se cierra solo/i.test(html), 'ya no dice que nunca se cierra solo');
   assert.ok(/Actualizar cada/.test(html), 'sigue el ajuste de refresco');
   assert.ok(/Modo debug[^<]*actualizaciones al abrir el panel/.test(html), 'debug dice que comprueba actualizaciones al abrir');
 });

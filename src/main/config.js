@@ -13,9 +13,10 @@ const DEFAULTS = {
   // chincheta, para que el boton salga marcado al arrancar.
   fastRefresh: false,
   fastRefreshSeconds: 30,
-  // Chincheta del panel: true = siempre encima (alwaysOnTop). No tiene nada
-  // que ver con cerrarlo: el panel solo se abre y se cierra con un clic en el
-  // icono, nunca solo. El raton no tiene ajustes: hover = tooltip del sistema
+  // Chincheta del panel: true = siempre encima (alwaysOnTop) y no se oculta
+  // solo (solo lo cierra un clic en el icono); false = se oculta solo a los
+  // 10 s sin el raton encima (panelLogic.AUTO_HIDE_MS, sin ajuste). El raton
+  // no tiene ajustes: hover = tooltip del sistema
   // (`hoverMode`, `showOnHover` y `hoverCloseDelayMs` desaparecen, ver
   // normalize()).
   pinned: false,

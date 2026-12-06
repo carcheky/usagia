@@ -654,7 +654,27 @@ t.check('settings: un campo vacio no entra en el parche (ni 0 ni un defecto sile
   assert.deepStrictEqual(settings.generalPatch({ refreshSeconds: '90' }), { refreshSeconds: 90 });
 });
 
-t.check('no hay cierre diferido: panel-logic ya no lo exporta', () => {
+t.check('autoOcultar: sin chincheta se oculta a los AUTO_HIDE_MS (10 s) con el raton fuera del icono y del panel', () => {
+  assert.strictEqual(panelLogic.AUTO_HIDE_MS, 10000);
+  const base = { visible: true, pinned: false, dragging: false, overIcon: false, overCard: false };
+  // Primer instante fuera: empieza a contar, no se oculta.
+  assert.deepStrictEqual(panelLogic.autoOcultar({ ...base, awaySince: null, now: 1000 }), { awaySince: 1000, ocultar: false });
+  // Sigue fuera: la cuenta no se reinicia.
+  assert.deepStrictEqual(panelLogic.autoOcultar({ ...base, awaySince: 1000, now: 10999 }), { awaySince: 1000, ocultar: false });
+  // A los 10 s justos: se oculta.
+  assert.deepStrictEqual(panelLogic.autoOcultar({ ...base, awaySince: 1000, now: 11000 }), { awaySince: 1000, ocultar: true });
+});
+
+t.check('autoOcultar: chincheta, arrastre, raton en el icono o en el panel, o panel cerrado -> no cuenta (y se cancela)', () => {
+  const armed = { visible: true, pinned: false, dragging: false, overIcon: false, overCard: false, awaySince: 1000, now: 60000 };
+  for (const cambio of [{ pinned: true }, { dragging: true }, { overIcon: true }, { overCard: true }, { visible: false }]) {
+    assert.deepStrictEqual(panelLogic.autoOcultar({ ...armed, ...cambio }), { awaySince: null, ocultar: false }, JSON.stringify(cambio));
+  }
+  // Un retraso propio (las pruebas, o un ajuste futuro).
+  assert.strictEqual(panelLogic.autoOcultar({ ...armed, awaySince: 1000, now: 1500, delayMs: 500 }).ocultar, true);
+});
+
+t.check('el cierre diferido viejo (debeCerrarPorInactividad, debeRecolocar) no vuelve', () => {
   assert.strictEqual(panelLogic.debeCerrarPorInactividad, undefined);
   assert.strictEqual(panelLogic.debeRecolocar, undefined);
 });

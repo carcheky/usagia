@@ -772,15 +772,21 @@ function renderChrome(payload) {
   if (hintEl) {
     // Los botones (refrescar, releases, fijar y configuracion) van al pie, al
     // lado de esta pista: no hace falta nombrarlos en el texto.
+    // Sin chincheta el panel se oculta solo a los N s sin el raton encima;
+    // con ella solo lo cierra un clic en el icono.
+    const autoHide = Number(payload.autoHideSeconds) || 10;
     hintEl.textContent = payload.pinned
       ? 'Fijado · siempre encima · clic en el icono para cerrar'
-      : 'Actualización automática · arrastra para mover';
+      : `Se oculta solo a los ${autoHide} s · 📌 para fijarlo`;
   }
   if (pinEl) {
     const on = Boolean(payload.pinned);
+    const autoHide = Number(payload.autoHideSeconds) || 10;
     pinEl.classList.toggle('active', on);
     pinEl.setAttribute?.('aria-pressed', on ? 'true' : 'false');
-    pinEl.title = on ? 'Fijado (siempre encima): pulsa para soltar' : 'Fijar (siempre encima)';
+    pinEl.title = on
+      ? 'Fijado (siempre encima, no se oculta solo): pulsa para soltar'
+      : `Fijar: siempre encima y sin ocultarse solo a los ${autoHide} s`;
   }
   reportSize();
 }

@@ -1,8 +1,9 @@
 'use strict';
 
 // Panel flotante que se abre y se cierra con un clic en el icono de la bandeja
-// (el hover solo saca el tooltip nativo). No se cierra solo nunca. La
-// chincheta decide si va siempre encima; la posicion la decide el usuario al
+// (el hover solo saca el tooltip nativo). Sin chincheta, el proceso principal
+// lo oculta a los 10 s sin el raton encima (panelLogic.autoOcultar); con ella
+// va siempre encima y no se oculta solo. La posicion la decide el usuario al
 // arrastrarlo (y se guarda), o, sin posicion guardada, va junto al icono.
 
 const { BrowserWindow, screen } = require('electron');
@@ -285,8 +286,9 @@ function applyAlwaysOnTop() {
 }
 
 /**
- * Chincheta: pulsada = siempre encima; sin pulsar = ventana normal, que otras
- * pueden tapar. No tiene nada que ver con cerrar el panel.
+ * Chincheta: pulsada = siempre encima (y el proceso principal no lo oculta
+ * solo); sin pulsar = ventana normal, que otras pueden tapar y que se oculta a
+ * los 10 s sin el raton encima.
  */
 function setPinned(value) {
   pinned = logic.normalizePinned(value);

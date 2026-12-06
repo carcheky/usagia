@@ -659,6 +659,9 @@ function placeNextToIcon() {
 /* ------------------------------------------------------------------- hover */
 
 let warnedHidden = false;
+// Desde cuando esta el raton fuera del icono y del panel (ocultado
+// automatico sin chincheta), o null si no cuenta.
+let autoHideSince = null;
 let lastAnchorTrace = '';
 let anchorFallback = false;
 
@@ -721,10 +724,11 @@ function notifyHiddenIcon() {
 }
 
 /**
- * Sondeo del puntero (cada 150 ms). Solo hace dos cosas: volver la tarjeta
- * interactiva cuando el raton esta encima (si no, es click-through) y dejar
- * los datos al dia cuando el raton entra en el icono (para el tooltip). NO
- * abre ni cierra el panel: eso solo lo hace un clic en el icono.
+ * Sondeo del puntero (cada 150 ms): vuelve la tarjeta interactiva cuando el
+ * raton esta encima (si no, es click-through), deja los datos al dia cuando
+ * el raton entra en el icono (para el tooltip) y, SIN chincheta, oculta el
+ * panel a los 10 s sin el raton encima (panelLogic.autoOcultar). No lo abre
+ * nunca: eso solo lo hace un clic en el icono.
  */
 function handlePointer() {
   const point = screen.getCursorScreenPoint();
@@ -748,6 +752,32 @@ function handlePointer() {
   // lo unico que se hace es dejar los datos al dia para que su texto sea
   // correcto cuando el raton entra en el icono.
   if (overIcon && !card.isVisible()) refreshIfStale();
+
+  // Ocultado automatico sin chincheta: 10 s con el raton fuera del icono y
+  // del panel (y sin arrastrarlo). Fijar lo cancela al momento (pinned) y
+  // desfijar lo rearma desde cero en el siguiente sondeo.
+  const step = panelLogic.autoOcultar({
+    visible: card.isVisible(),
+    pinned: Boolean(config.load().pinned),
+    dragging: card.isDragging(),
+    overIcon,
+    overCard,
+    awaySince: autoHideSince,
+    now: Date.now(),
+  });
+  if (step.awaySince !== null && autoHideSince === null) {
+    panelTrace('autocierre-armado', { ms: panelLogic.AUTO_HIDE_MS, puntero: point });
+  } else if (step.awaySince === null && autoHideSince !== null && card.isVisible()) {
+    panelTrace('autocierre-cancelado', {
+      motivo: config.load().pinned ? 'chincheta' : card.isDragging() ? 'arrastre' : 'raton-encima',
+    });
+  }
+  autoHideSince = step.awaySince;
+  if (step.ocultar) {
+    autoHideSince = null;
+    panelTrace('cerrado-por-inactividad', { ms: panelLogic.AUTO_HIDE_MS });
+    card.hide();
+  }
 }
 
 /* ------------------------------------------------------------------ tarjeta */
@@ -791,11 +821,13 @@ function broadcast(force = false) {
   const payload = {
     updatedAt: state.updatedAt,
     refreshing: state.refreshing,
+    // Sin chincheta el panel se oculta solo a los N s: lo dice el pie.
+    autoHideSeconds: Math.round(panelLogic.AUTO_HIDE_MS / 1000),
     // Refresco rapido (doble clic en ↻): el boton se marca y su tooltip dice
     // el intervalo.
     fastRefresh: Boolean(config.load().fastRefresh),
     fastRefreshSeconds: config.load().fastRefreshSeconds,
-    // «Fijar»: siempre encima y sin cierre automatico (persistente).
+    // Chincheta: siempre encima y sin ocultarse solo (persistente).
     pinned: Boolean(config.load().pinned),
     // El tope de la tarjeta: lo aplica el renderer como max-height, para
     // que la tarjeta CREZCA sola hasta ese limite (y solo entonces

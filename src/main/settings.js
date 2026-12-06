@@ -176,8 +176,9 @@ function generalPatch(raw) {
   const fast = positiveNumber(general.fastRefreshSeconds);
   if (fast !== null) patch.fastRefreshSeconds = Math.max(config.MIN_FAST_REFRESH_SECONDS, Math.round(fast));
   // OJO: `showOnHover`, `hoverMode` y `hoverCloseDelayMs` ya no existen (el
-  // raton no tiene ajustes y el panel no se cierra solo). Si alguien los
-  // manda, se ignoran. `pinned` y `panelPosition` tampoco pasan por aqui: los
+  // raton no tiene ajustes y el ocultado automatico sin chincheta tiene un
+  // retraso fijo, panelLogic.AUTO_HIDE_MS). Si alguien los manda, se
+  // ignoran. `pinned` y `panelPosition` tampoco pasan por aqui: los
   // cambian la chincheta y el arrastre del panel.
   if (typeof general.debug === 'boolean') {
     patch.debug = general.debug;

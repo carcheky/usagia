@@ -299,13 +299,72 @@ const okReleases = async () => ({ ok: true, status: 200, text: async () => JSON.
 
 t.section('panel: clic abre, clic cierra, y nada lo cierra solo:');
 
-t.check('clic -> apartar el raton -> 10 min -> sigue abierto (no hay cierre automatico)', async () => {
+t.check('sin chincheta: clic -> apartar el raton (sin entrar nunca en el panel) -> 10 s -> cerrado', async () => {
   const h = await boot();
   await click(h);
   assert.strictEqual(h.visible(), true, 'el clic lo abre');
   h.setCursor(AWAY);
+  await advance(9700);
+  assert.strictEqual(h.visible(), true, 'antes de 10 s sigue abierto');
+  await advance(600);
+  assert.strictEqual(h.visible(), false, 'a los 10 s se oculta solo');
+});
+
+t.check('sin chincheta: apartar 9 s -> volver al panel -> no se cierra; al irse otra vez cuenta 10 s de nuevo', async () => {
+  const h = await boot();
+  await click(h);
+  h.setCursor(AWAY);
+  await advance(9000);
+  h.setCursor(cardPoint(h));
+  await advance(30000);
+  assert.strictEqual(h.visible(), true, 'con el raton encima no se cierra');
+  h.setCursor(AWAY);
+  await advance(9700);
+  assert.strictEqual(h.visible(), true, 'la cuenta empieza de cero');
+  await advance(600);
+  assert.strictEqual(h.visible(), false);
+});
+
+t.check('sin chincheta: el raton sobre el icono tampoco deja que se cierre', async () => {
+  const h = await boot();
+  await click(h);
+  await advance(60000);
+  assert.strictEqual(h.visible(), true);
+});
+
+t.check('fijar con el cierre pendiente lo cancela; desfijar con el panel abierto lo rearma (10 s desde ahi)', async () => {
+  const h = await boot();
+  await click(h);
+  h.setCursor(AWAY);
+  await advance(8000);
+  h.ipc['card:pin']({});
   await advance(10 * 60 * 1000);
-  assert.strictEqual(h.visible(), true, '10 min con el raton lejos y sigue abierto');
+  assert.strictEqual(h.visible(), true, 'fijado: 10 min y sigue abierto');
+  h.ipc['card:pin']({});
+  await advance(9700);
+  assert.strictEqual(h.visible(), true, 'recien desfijado: cuenta desde cero');
+  await advance(600);
+  assert.strictEqual(h.visible(), false, 'a los 10 s de desfijarlo se oculta');
+});
+
+t.check('arrastrando no se cierra aunque el raton vaya por delante del panel; al soltar y apartarse, si', async () => {
+  const h = await boot();
+  await click(h);
+  const start = cardPoint(h);
+  h.setCursor(start);
+  await advance(150);
+  h.ipc['card:drag-start']({}, start);
+  for (let i = 1; i <= 15; i += 1) {
+    // El puntero fuera del panel (la ventana va un paso por detras).
+    h.setCursor({ x: 10, y: 10 + i });
+    h.ipc['card:drag-move']({}, { x: start.x - i, y: start.y - i });
+    await advance(1000);
+  }
+  assert.strictEqual(h.visible(), true, '15 s arrastrando y sigue abierto');
+  h.ipc['card:drag-end']({});
+  h.setCursor(AWAY);
+  await advance(10300);
+  assert.strictEqual(h.visible(), false, 'soltado y lejos: 10 s y se oculta');
 });
 
 t.check('clic -> clic -> cerrado', async () => {
@@ -648,7 +707,33 @@ t.check('abrir, fijar, mover, colocar junto al icono y cerrar quedan en debug.lo
   for (const name of ['ancla', 'abierto-con-clic', 'fijar', 'arrastre-inicio', 'arrastre-fin', 'posicion-guardada', 'colocar-junto-al-icono', 'cerrado-con-clic']) {
     assert.ok(events.includes(name), `falta ${name} en ${JSON.stringify(events)}`);
   }
-  assert.ok(!events.some((e) => /cierre/.test(e)), 'ya no hay trazas de cierre automatico');
+});
+
+t.check('el ocultado automatico deja rastro: armado, cancelado y cerrado-por-inactividad', async () => {
+  const h = await boot({ config: { ...BASE, debug: true } });
+  await click(h);
+  h.setCursor(AWAY);
+  await advance(3000);
+  h.setCursor(cardPoint(h));
+  await advance(300);
+  h.setCursor(AWAY);
+  await advance(10500);
+  assert.strictEqual(h.visible(), false);
+  const events = fs
+    .readFileSync(path.join(userData, 'debug.log'), 'utf8')
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => JSON.parse(line).panel)
+    .filter(Boolean);
+  for (const name of ['autocierre-armado', 'autocierre-cancelado', 'cerrado-por-inactividad']) {
+    assert.ok(events.includes(name), `falta ${name} en ${JSON.stringify(events)}`);
+  }
+});
+
+t.check('el panel le dice al pie si se oculta solo y a los cuantos segundos', async () => {
+  const h = await boot();
+  await click(h);
+  assert.strictEqual(h.lastState().autoHideSeconds, 10);
 });
 
 /* ---------------------------------------------------- refresco rapido */
