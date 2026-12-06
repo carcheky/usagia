@@ -1,0 +1,15 @@
+{
+  "refreshSeconds": 120,
+  "showOnHover": true,
+  "hoverCloseDelayMs": 400,
+  "locale": "es",
+  "accounts": [],
+  "providers": {
+    "claude": {
+      "enabled": false
+    }
+  },
+  "credentials": {
+    "minimax": "mm-key-global-0004"
+  }
+}

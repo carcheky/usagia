@@ -1,0 +1,19 @@
+{
+  "refreshSeconds": 60,
+  "showOnHover": false,
+  "hoverCloseDelayMs": 1500,
+  "locale": "es",
+  "accounts": [
+    {
+      "id": "minimax:minimax",
+      "provider": "minimax",
+      "label": "Minimax",
+      "enabled": true,
+      "credentials": {
+        "apiKey": "mm-key-0003"
+      }
+    }
+  ],
+  "providers": {},
+  "credentials": {}
+}

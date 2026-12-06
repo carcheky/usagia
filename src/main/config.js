@@ -233,6 +233,58 @@ function load() {
   return cache;
 }
 
+/** Sello de fecha local `AAAAMMDD-HHMMSS` para el nombre de la copia. */
+function stamp(date) {
+  const p = (n) => String(n).padStart(2, '0');
+  return (
+    `${date.getFullYear()}${p(date.getMonth() + 1)}${p(date.getDate())}-` +
+    `${p(date.getHours())}${p(date.getMinutes())}${p(date.getSeconds())}`
+  );
+}
+
+/**
+ * Si el config.json que hay en disco NO se puede leer (JSON cortado a media
+ * escritura, o algo que no es un objeto), lo copia a
+ * `config.ilegible-<fecha>.json` antes de que se escriba encima.
+ *
+ * Por que: al leerlo, la app arranca con los valores por defecto (no puede
+ * hacer otra cosa) y el siguiente guardado lo pisa. En v1.0.0 eso solo
+ * pasaba al pulsar "Guardar" en la configuracion; ahora guardan tambien la
+ * chincheta y el arrastre del panel, asi que un fichero roto se perdia (con
+ * las cuentas y sus credenciales) al primer gesto, sin aviso. Con la copia, lo
+ * que hubiera se puede recuperar a mano.
+ *
+ * Un fichero vacio o inexistente no tiene nada que perder: no se copia.
+ * @returns {string|null} ruta de la copia, o null si no hacia falta.
+ */
+function preserveUnreadable(file, now = new Date()) {
+  let text;
+  try {
+    text = fs.readFileSync(file, 'utf8');
+  } catch {
+    return null;
+  }
+  if (!text.trim()) return null;
+  try {
+    const parsed = JSON.parse(text);
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return null;
+  } catch {
+    /* ilegible: se copia */
+  }
+  let copy = path.join(path.dirname(file), `config.ilegible-${stamp(now)}.json`);
+  for (let n = 2; fs.existsSync(copy); n += 1) {
+    copy = path.join(path.dirname(file), `config.ilegible-${stamp(now)}-${n}.json`);
+  }
+  try {
+    fs.copyFileSync(file, copy);
+    console.error(`[usagia] config.json ilegible: copia en ${copy} antes de escribir encima`);
+    return copy;
+  } catch (err) {
+    // Sin copia no se escribe encima: lo que hubiera se perderia.
+    throw new Error(`config.json ilegible y no se pudo copiar (${err.message})`);
+  }
+}
+
 /**
  * Escribe la configuración en disco y actualiza la caché.
  * @throws si no se puede escribir: la caché NO se toca, para que la app no
@@ -242,6 +294,7 @@ function write(next) {
   const file = configPath();
   try {
     fs.mkdirSync(path.dirname(file), { recursive: true });
+    preserveUnreadable(file);
     fs.writeFileSync(file, JSON.stringify(next, null, 2), 'utf8');
   } catch (err) {
     console.error('[usagia] no se pudo guardar la configuración:', err.message);

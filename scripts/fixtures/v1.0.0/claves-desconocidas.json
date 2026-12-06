@@ -1,0 +1,39 @@
+{
+  "refreshSeconds": 120,
+  "showOnHover": true,
+  "hoverCloseDelayMs": 400,
+  "locale": "en",
+  "accounts": [
+    {
+      "provider": "minimax",
+      "label": "Sin id",
+      "credentials": {
+        "apiKey": "mm-key-0005"
+      }
+    },
+    {
+      "id": "x",
+      "provider": "gemini",
+      "label": "Gemini"
+    },
+    {
+      "id": "dup",
+      "provider": "deepseek",
+      "label": "Uno",
+      "credentials": {
+        "apiKey": "sk-ds-1"
+      }
+    },
+    {
+      "id": "dup",
+      "provider": "deepseek",
+      "label": "Dos",
+      "credentials": {
+        "apiKey": "sk-ds-2"
+      }
+    }
+  ],
+  "providers": {},
+  "credentials": {},
+  "tema": "oscuro"
+}

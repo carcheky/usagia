@@ -1,0 +1,27 @@
+{
+  "refreshSeconds": 300,
+  "showOnHover": true,
+  "hoverCloseDelayMs": 400,
+  "locale": "es",
+  "accounts": [
+    {
+      "id": "minimax:trabajo",
+      "provider": "minimax",
+      "label": "Trabajo",
+      "enabled": true,
+      "credentials": {
+        "apiKey": "mm-key-trabajo-0001"
+      }
+    },
+    {
+      "id": "minimax:personal",
+      "provider": "minimax",
+      "label": "Personal",
+      "enabled": true,
+      "credentials": {
+        "apiKey": "mm-key-personal-0002"
+      }
+    },
+    {
+      "id": "claude:claude",
+      "provider

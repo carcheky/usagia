@@ -1,0 +1,45 @@
+[
+  {
+    "id": "minimax:trabajo",
+    "provider": "minimax",
+    "label": "Trabajo",
+    "enabled": true,
+    "credentials": {
+      "apiKey": "mm-key-trabajo-0001"
+    }
+  },
+  {
+    "id": "minimax:personal",
+    "provider": "minimax",
+    "label": "Personal",
+    "enabled": true,
+    "credentials": {
+      "apiKey": "mm-key-personal-0002"
+    }
+  },
+  {
+    "id": "claude:claude",
+    "provider": "claude",
+    "label": "Claude",
+    "enabled": true,
+    "credentials": {
+      "apiKey": "sk-ant-oat01-fixture-token"
+    }
+  },
+  {
+    "id": "deepseek:deepseek",
+    "provider": "deepseek",
+    "label": "DeepSeek",
+    "enabled": false,
+    "credentials": {
+      "apiKey": "sk-deepseek-fixture"
+    }
+  },
+  {
+    "id": "antigravity:antigravity",
+    "provider": "antigravity",
+    "label": "Antigravity",
+    "enabled": true,
+    "credentials": {}
+  }
+]
