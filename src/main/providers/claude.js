@@ -560,6 +560,8 @@ module.exports = {
   id: 'claude',
   label: 'Claude',
   color: '#d97757',
+  // Expone ventanas de 5 h y semanal (metric.window): el tooltip puede elegir.
+  tooltipWindows: true,
   url: 'https://claude.ai/settings/usage',
   credential: {
     label: 'Token OAuth',

@@ -18,6 +18,9 @@ const applyUpdateEl = document.getElementById('applyUpdate');
 const updateStatusEl = document.getElementById('updateStatus');
 const versionInfoEl = document.getElementById('versionInfo');
 
+// Los valores de `tooltipWindow` (los mismos que tooltip.js; el renderer no puede require).
+const TOOLTIP_MODES = ['auto', '5h', 'weekly', 'both'];
+
 const state = {
   catalog: [],
   accounts: [],
@@ -221,6 +224,25 @@ function buildAccount(account) {
 
   row.appendChild(bottom);
 
+  // Que ventana ensena el tooltip del icono para esta cuenta. Solo existe en
+  // proveedores con ventanas de 5 h y semanal; el panel siempre las ensena todas.
+  const tipRow = el('div', 'tip-row');
+  const tipLabel = el('label', 'tip-label', 'Tooltip');
+  const tipSelect = el('select', 'tipwin');
+  tipSelect.setAttribute('aria-label', 'Ventana que muestra el tooltip del icono para esta cuenta');
+  for (const [value, text] of [['auto', 'Automático'], ['5h', '5 h'], ['weekly', 'Semanal'], ['both', 'Ambos']]) {
+    const option = el('option', '', text);
+    option.value = value;
+    tipSelect.appendChild(option);
+  }
+  tipSelect.value = TOOLTIP_MODES.includes(account.tooltipWindow) ? account.tooltipWindow : 'auto';
+  tipLabel.appendChild(tipSelect);
+  tipRow.appendChild(tipLabel);
+  tipRow.appendChild(
+    el('span', 'tip-hint', 'Automático = la ventana más gastada. Solo cambia el tooltip; el panel enseña todo.')
+  );
+  row.appendChild(tipRow);
+
   const hint = el('p', 'acc-hint');
   row.appendChild(hint);
 
@@ -233,6 +255,7 @@ function buildAccount(account) {
     label: account.label || '',
     enabled: account.enabled !== false,
     credentials: { apiKey: account.credentials?.apiKey || '' },
+    tooltipWindow: tipSelect.value,
   };
 
   let siteUrl = '';
@@ -245,6 +268,7 @@ function buildAccount(account) {
     cred.title = meta.credential.hint || '';
     hint.textContent = meta.credential.hint || '';
     select.value = data.provider;
+    tipRow.hidden = !meta.tooltipWindows;
     siteUrl = meta.keysUrl || meta.url || '';
     site.hidden = !siteUrl;
     site.textContent = meta.keysUrl ? 'Obtener token ↗' : 'Página del proveedor ↗';
@@ -266,6 +290,10 @@ function buildAccount(account) {
     refreshMoveButtons();
     note.textContent = '';
     note.className = 'acc-note';
+  });
+
+  tipSelect.addEventListener('change', () => {
+    data.tooltipWindow = tipSelect.value;
   });
 
   name.addEventListener('input', () => {
@@ -430,6 +458,7 @@ function collect() {
       label: data.label,
       enabled: data.enabled,
       credentials: { apiKey: data.credentials.apiKey },
+      tooltipWindow: data.tooltipWindow,
     });
   }
   return accounts;
@@ -444,6 +473,7 @@ document.getElementById('add').addEventListener('click', () => {
     label: '',
     enabled: true,
     credentials: { apiKey: '' },
+    tooltipWindow: 'auto',
   };
   state.accounts.push(account);
   const row = buildAccount(account);

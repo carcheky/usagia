@@ -208,6 +208,8 @@ module.exports = {
   id: 'antigravity',
   label: 'Antigravity',
   color: '#8b7cf6',
+  // Expone ventanas de 5 h y semanal (metric.window): el tooltip puede elegir.
+  tooltipWindows: true,
   // Antigravity no publica una página de uso/cuota: su cuota depende de la
   // suscripción de Google (AI Pro/Ultra), que se gestiona en Google One.
   url: 'https://one.google.com/ai',

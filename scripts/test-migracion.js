@@ -133,6 +133,18 @@ t.check('reordenar las cuentas de v1.0.0 y guardar conserva ids, nombres, interr
   assert.deepStrictEqual(porId(despues), porId(antes), 'cada cuenta sigue siendo la misma');
 });
 
+t.check('las cuentas de v1.0.0 (sin tooltipWindow) salen en auto, y guardar sin tocarlas sigue valiendo', () => {
+  for (const name of CON_FICHERO) {
+    install(name);
+    assert.ok(instances.list().every((a) => a.tooltipWindow === 'auto'), `${name}: auto`);
+  }
+  install('cuentas');
+  config.save({ pinned: true });
+  config.invalidate();
+  assert.ok(instances.list().every((a) => a.tooltipWindow === 'auto'));
+  assert.deepStrictEqual(essence(instances.list()), v1Accounts('cuentas'));
+});
+
 t.check('el guardado borra del fichero showOnHover y hoverCloseDelayMs', () => {
   install('sin-hover');
   config.save({ panelPosition: { x: 10, y: 20 } });

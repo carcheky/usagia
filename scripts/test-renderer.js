@@ -1756,4 +1756,57 @@ t.check('una cuenta nueva se añade al final y el que era ultimo ya puede bajar;
   assert.strictEqual(btn(world, 2, 'down').disabled, true);
 });
 
+/* ----------------------------------- ventana del tooltip por cuenta */
+
+t.section('ventana del tooltip por cuenta (ventana de configuracion):');
+
+const CAT2 = [
+  { ...CATALOG[0], tooltipWindows: true },
+  { id: 'deepseek', label: 'DeepSeek', color: '#00f', url: 'https://d', keysUrl: null, tooltipWindows: false, credential: { field: 'apiKey', label: 'k', placeholder: '', hint: '' } },
+];
+const ACC2 = [
+  { id: 'm1', provider: 'minimax', label: 'MM', enabled: true, credentials: { apiKey: 'k' }, tooltipWindow: 'weekly' },
+  { id: 'd1', provider: 'deepseek', label: 'DS', enabled: true, credentials: { apiKey: 'k' }, tooltipWindow: 'auto' },
+  { id: 'm2', provider: 'minimax', label: 'MM2', enabled: true, credentials: { apiKey: 'k' } },
+];
+const tipRow = (world, i) => world.byId.accounts.querySelectorAll('.account')[i].querySelector('.tip-row');
+const tipSel = (world, i) => world.byId.accounts.querySelectorAll('.account')[i].querySelector('.tipwin');
+
+t.check('el selector «Tooltip» solo sale en cuentas cuyo proveedor tiene ventanas de 5 h y semanal', async () => {
+  const world = loadSettings({ catalog: CAT2, accounts: ACC2 });
+  await settle();
+  assert.strictEqual(tipRow(world, 0).hidden, false);
+  assert.strictEqual(tipRow(world, 1).hidden, true, 'DeepSeek (saldo) no lo tiene');
+  assert.strictEqual(tipRow(world, 2).hidden, false);
+  assert.strictEqual(tipSel(world, 0).value, 'weekly', 'muestra lo guardado');
+  assert.strictEqual(tipSel(world, 2).value, 'auto', 'sin clave guardada = Automatico');
+  assert.ok(tipSel(world, 0).getAttribute('aria-label'), 'es accesible');
+  const opciones = tipSel(world, 0).children.map((o) => [o.value, o.textContent]);
+  assert.deepStrictEqual(opciones, [['auto', 'Automático'], ['5h', '5 h'], ['weekly', 'Semanal'], ['both', 'Ambos']]);
+});
+
+t.check('el valor elegido viaja al guardar, con su cuenta (tambien tras reordenar)', async () => {
+  const world = loadSettings({ catalog: CAT2, accounts: ACC2 });
+  await settle();
+  tipSel(world, 2).value = 'both';
+  tipSel(world, 2).listeners.change({});
+  btn(world, 2, 'up').listeners.click({});
+  await world.byId.save.listeners.click({});
+  await settle();
+  const enviado = JSON.parse(JSON.stringify(world.bridge.saved.accounts));
+  assert.deepStrictEqual(enviado.map((a) => [a.id, a.tooltipWindow]), [['m1', 'weekly'], ['m2', 'both'], ['d1', 'auto']]);
+});
+
+t.check('cambiar de proveedor muestra u oculta el selector', async () => {
+  const world = loadSettings({ catalog: CAT2, accounts: ACC2 });
+  await settle();
+  const sel = world.byId.accounts.querySelectorAll('.account')[0].querySelector('.prov');
+  sel.value = 'deepseek';
+  sel.listeners.change({});
+  assert.strictEqual(tipRow(world, 0).hidden, true);
+  sel.value = 'minimax';
+  sel.listeners.change({});
+  assert.strictEqual(tipRow(world, 0).hidden, false);
+});
+
 t.finish('OK: el renderer pasa');

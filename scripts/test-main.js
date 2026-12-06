@@ -990,4 +990,48 @@ t.check('reinicio simulado: el orden guardado sigue siendo el mismo', async () =
   assert.deepStrictEqual(menuOrder(h), ['Bbb', 'Ccc', 'Aaa']);
 });
 
+/* ------------------------------------- ventana del tooltip por cuenta */
+
+t.section('ventana del tooltip por cuenta (solo el tooltip nativo):');
+
+const mmBody = {
+  model_remains: [
+    { model_name: 'general', current_interval_remaining_percent: 90, current_weekly_remaining_percent: 30, remains_time: 3600000, weekly_remains_time: 86400000 },
+  ],
+};
+const mmFetch = async () => ({ ok: true, status: 200, text: async () => JSON.stringify(mmBody) });
+const VENTANA = {
+  updateCheck: false,
+  accounts: [
+    { id: 'm', provider: 'minimax', label: 'Mmm', credentials: { apiKey: 'km' } },
+    { id: 'n', provider: 'minimax', label: 'Nnn', credentials: { apiKey: 'kn' } },
+  ],
+};
+
+t.check('guardar la ventana por cuenta cambia el tooltip en caliente; el panel NO cambia; el reinicio la conserva', async () => {
+  let h = await boot({ config: VENTANA, fetch: mmFetch });
+  await advance(10);
+  assert.strictEqual(h.tray().tip, 'Usagia · Mmm: 70% sem\nNnn: 70% sem', 'auto = la ventana mas agotada');
+  await click(h);
+  const panelAntes = JSON.stringify(h.lastState().providers);
+  await click(h); // cerrar
+  const snap = await h.handles['settings:get']({});
+  assert.strictEqual(snap.catalog.find((c) => c.id === 'minimax').tooltipWindows, true);
+  const [m, n] = snap.accounts;
+  assert.strictEqual(m.tooltipWindow, 'auto');
+  const saved = await h.handles['settings:save']({}, { accounts: [{ ...m, tooltipWindow: '5h' }, { ...n, tooltipWindow: 'both' }], general: {} });
+  assert.strictEqual(saved.ok, true);
+  await flush();
+  // Sin esperar al refresco (el de antes ya termino, el nuevo usa el fetch de arriba).
+  assert.strictEqual(h.tray().tip, 'Usagia · Mmm: 10% 5 h\nNnn: 10% 5 h · 70% sem', h.tray().tip);
+  assert.deepStrictEqual(h.disk().accounts.map((a) => a.tooltipWindow), ['5h', 'both']);
+  await click(h);
+  assert.strictEqual(JSON.stringify(h.lastState().providers), panelAntes, 'el panel sigue igual');
+  assert.ok(!('tooltipWindow' in h.lastState().providers[0]), 'la tarjeta ni se entera');
+  await click(h);
+  h = await boot({ restart: true, fetch: mmFetch });
+  await advance(10);
+  assert.strictEqual(h.tray().tip, 'Usagia · Mmm: 10% 5 h\nNnn: 10% 5 h · 70% sem', 'tras reiniciar sigue igual');
+});
+
 t.finish('OK: el proceso principal hace lo que promete el panel', () => t.removeDir(home));

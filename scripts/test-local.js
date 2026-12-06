@@ -460,6 +460,16 @@ t.check('el orden de las cuentas que manda la ventana es el que se guarda, con l
   assert.deepStrictEqual(otro.map((a) => a.label), ['Claude', 'Nueva', 'DS', 'Trabajo']);
 });
 
+t.check('lo que manda la ventana conserva tooltipWindow (valido) y sanea el invalido a auto', () => {
+  const out = settings.sanitizeAccounts([
+    { id: 'p', provider: 'claude', label: 'P', tooltipWindow: 'both' },
+    { id: 'q', provider: 'minimax', label: 'Q', tooltipWindow: 'nada' },
+    { id: 'r', provider: 'deepseek', label: 'R' },
+  ]);
+  assert.deepStrictEqual(out.map((a) => a.tooltipWindow), ['both', 'auto', 'auto']);
+  assert.deepStrictEqual(settings.snapshot().catalog.map((c) => c.tooltipWindows), [true, true, true, false]);
+});
+
 t.check('guardar un orden y volver a leerlo (config.json y snapshot) lo conserva; una cuenta nueva va al final', () => {
   t.writeFile(config.configPath(), { accounts: [
     { id: 'a', provider: 'minimax', label: 'A' },

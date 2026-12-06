@@ -825,5 +825,78 @@ check('el tooltip respeta el orden de las cuentas (el de Configuracion), no el d
   assert.ok(texto.startsWith(`${tooltip.MARKER} · Minimax`), `la cabecera es la primera cuenta: ${texto}`);
 });
 
+/* ------------------------------------- ventana del tooltip por cuenta */
+
+console.log('tooltip: ventana por cuenta (tooltipWindow):');
+
+const win5 = (pct) => ({ label: 'ventana 5 h', window: '5h', pct, value: `${Math.round(pct * 100)}% usado` });
+const winW = (pct) => ({ label: 'semanal', window: 'weekly', pct, value: `${Math.round(pct * 100)}% usado` });
+const ambas = { status: 'ok', metrics: [win5(0.1), winW(0.74)] };
+
+check('auto es el comportamiento de siempre: la ventana mas agotada', () => {
+  assert.strictEqual(tooltip.tooltipLine(ambas), '74% sem');
+  assert.strictEqual(tooltip.tooltipLine(ambas, 'auto'), '74% sem');
+  assert.strictEqual(tooltip.tooltipLine(ambas, undefined), '74% sem');
+  assert.strictEqual(tooltip.tooltipLine(ambas, 'basura'), '74% sem', 'un valor invalido es auto');
+});
+
+check('5h y semanal eligen su ventana; ambos pone las dos en la misma linea', () => {
+  assert.strictEqual(tooltip.tooltipLine(ambas, '5h'), '10% 5 h');
+  assert.strictEqual(tooltip.tooltipLine(ambas, 'weekly'), '74% sem');
+  assert.strictEqual(tooltip.tooltipLine(ambas, 'both'), '10% 5 h · 74% sem');
+});
+
+check('si falta la ventana elegida, cae a lo que haya y lo marca con «—» (nunca queda vacio)', () => {
+  const soloSemanal = { status: 'ok', metrics: [winW(0.4)] };
+  assert.strictEqual(tooltip.tooltipLine(soloSemanal, '5h'), '— 5 h · 40% sem');
+  assert.strictEqual(tooltip.tooltipLine(soloSemanal, 'both'), '— 5 h · 40% sem');
+  assert.strictEqual(tooltip.tooltipLine(soloSemanal, 'weekly'), '40% sem');
+  const solo5 = { status: 'ok', metrics: [win5(0.2)] };
+  assert.strictEqual(tooltip.tooltipLine(solo5, 'weekly'), '— sem · 20% 5 h');
+});
+
+check('con varios grupos (Antigravity) se toma la peor de cada ventana; el extra con ambito no cuenta', () => {
+  const r = {
+    status: 'ok',
+    metrics: [
+      { label: 'Gemini · 5 h', window: '5h', pct: 0.3 },
+      { label: 'Claude/GPT · 5 h', window: '5h', pct: 0.6 },
+      { label: 'Gemini · semanal', window: 'weekly', pct: 0.2 },
+      { label: 'semanal Fable', window: 'weekly_scoped', pct: 1 },
+    ],
+  };
+  assert.strictEqual(tooltip.tooltipLine(r, 'both'), '60% 5 h · 20% sem');
+});
+
+check('una cuenta sin esas ventanas (saldo) o sin datos ignora la eleccion', () => {
+  const saldo = { status: 'ok', headline: '$33,64 · aguanta 12 meses', metrics: [{ label: 'saldo', value: '$33,64', pct: null }] };
+  for (const mode of ['5h', 'weekly', 'both']) {
+    assert.strictEqual(tooltip.tooltipLine(saldo, mode), '$33,64 · aguanta 12 meses');
+    assert.strictEqual(tooltip.tooltipLine({ status: 'error', metrics: [] }, mode), 'error');
+    assert.strictEqual(tooltip.tooltipLine({ status: 'unconfigured', metrics: [] }, mode), 'sin credencial');
+    assert.strictEqual(tooltip.tooltipLine(null, mode), null);
+  }
+});
+
+check('buildTooltip usa la ventana de cada cuenta y «ambos» no rompe el presupuesto ni el marcador', () => {
+  const texto = tooltip.buildTooltip(
+    [
+      { label: 'Claude', result: ambas, tooltipWindow: '5h' },
+      { label: 'Minimax', result: ambas, tooltipWindow: 'both' },
+      { label: 'Otra', result: ambas },
+    ],
+    tooltip.MARKER,
+    127
+  );
+  assert.strictEqual(texto, `${tooltip.MARKER} · Claude: 10% 5 h\nMinimax: 10% 5 h · 74% sem\nOtra: 74% sem`);
+  const muchos = tooltip.buildTooltip(
+    Array.from({ length: 8 }, (_, i) => ({ label: `Cuenta larga ${i}`, result: ambas, tooltipWindow: 'both' })),
+    tooltip.MARKER,
+    127
+  );
+  assert.ok(muchos.startsWith(tooltip.MARKER) && muchos.length <= 127, `${muchos.length}: ${muchos}`);
+  for (const linea of muchos.split('\n').slice(1)) assert.ok(/ 5 h · \d+% sem$/.test(linea), `linea partida: ${linea}`);
+});
+
 console.log(failures ? `\nFALLO: ${failures} prueba(s) fallida(s)` : '\nOK: todos los parsers pasan');
 process.exit(failures ? 1 : 0);

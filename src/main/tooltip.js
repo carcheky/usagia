@@ -46,8 +46,49 @@ function shortWindow(label) {
  * @param {object} result
  * @returns {string|null}
  */
-function tooltipLine(result) {
+function tooltipLine(result, mode = 'auto') {
   if (!result) return null;
+  const chosen = windowLine(result, mode);
+  if (chosen) return chosen;
+  return autoLine(result);
+}
+
+// Ventanas que se pueden elegir para el tooltip de una cuenta, con su nombre corto.
+const TOOLTIP_WINDOWS = { '5h': '5 h', weekly: 'sem' };
+const TOOLTIP_MODES = ['auto', '5h', 'weekly', 'both'];
+
+/** `tooltipWindow` saneado: lo que no sea un modo conocido es 'auto'. */
+function normalizeMode(mode) {
+  return TOOLTIP_MODES.includes(mode) ? mode : 'auto';
+}
+
+/** La metrica mas agotada de una ventana (la general; el extra con ambito no cuenta), o null. */
+function worstOf(result, window) {
+  const list = countingMetrics(result.metrics || []).filter(
+    (m) => m.window === window && typeof m.pct === 'number'
+  );
+  return list.length ? list.reduce((a, b) => (b.pct > a.pct ? b : a)) : null;
+}
+
+/**
+ * La linea cuando la cuenta ELIGE ventana (5 h, semanal o ambas), o null si
+ * hay que usar la de siempre (auto, otro estado, o ninguna de esas ventanas).
+ * Una ventana elegida que falta sale como «— 5 h», junto a lo que haya.
+ */
+function windowLine(result, rawMode) {
+  const mode = normalizeMode(rawMode);
+  if (mode === 'auto' || result.status !== 'ok' || result.headline) return null;
+  const found = { '5h': worstOf(result, '5h'), weekly: worstOf(result, 'weekly') };
+  if (!found['5h'] && !found.weekly) return null;
+  const part = (key) =>
+    found[key] ? `${Math.round(found[key].pct * 100)}% ${TOOLTIP_WINDOWS[key]}` : `— ${TOOLTIP_WINDOWS[key]}`;
+  if (mode === 'both') return `${part('5h')} · ${part('weekly')}`;
+  if (found[mode]) return part(mode);
+  return `${part(mode)} · ${autoLine(result)}`;
+}
+
+/** La linea de siempre: la ventana MAS AGOTADA (o el estado). */
+function autoLine(result) {
   if (result.status === 'unconfigured') return 'sin credencial';
   if (result.status === 'error') return 'error';
   if (result.status === 'warning') return 'cuota no disponible';
@@ -114,7 +155,7 @@ function buildTooltip(providers, marker = MARKER, max = TOOLTIP_MAX) {
   const entries = (providers || [])
     .map((provider) => ({
       label: provider.label,
-      text: tooltipLine(provider.result),
+      text: tooltipLine(provider.result, provider.tooltipWindow),
     }))
     .filter((entry) => entry.text);
 
@@ -147,4 +188,4 @@ function visibleText(text, panelVisible) {
   return panelVisible ? '' : text;
 }
 
-module.exports = { TOOLTIP_MAX, MARKER, shortWindow, tooltipLine, fitTooltip, buildTooltip, visibleText };
+module.exports = { TOOLTIP_MAX, MARKER, TOOLTIP_MODES, normalizeMode, shortWindow, tooltipLine, fitTooltip, buildTooltip, visibleText };

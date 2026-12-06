@@ -308,6 +308,50 @@ check('pinned se guarda y se lee, y un valor raro vuelve a false', () => {
   config.invalidate();
   assert.strictEqual(config.load().pinned, false);
 });
+check('tooltipWindow: por defecto auto; un valor invalido tambien; los validos se conservan', () => {
+  writeConfig({
+    accounts: [
+      { id: 'a', provider: 'claude', label: 'A' },
+      { id: 'b', provider: 'claude', label: 'B', tooltipWindow: '5h' },
+      { id: 'c', provider: 'minimax', label: 'C', tooltipWindow: 'weekly' },
+      { id: 'd', provider: 'minimax', label: 'D', tooltipWindow: 'both' },
+      { id: 'e', provider: 'minimax', label: 'E', tooltipWindow: 'basura' },
+      { id: 'f', provider: 'minimax', label: 'F', tooltipWindow: 7 },
+    ],
+  });
+  assert.deepStrictEqual(
+    instances.list().map((i) => i.tooltipWindow),
+    ['auto', '5h', 'weekly', 'both', 'auto', 'auto']
+  );
+  // La autodeteccion tambien es auto.
+  writeConfig({});
+  assert.ok(instances.list().every((i) => i.tooltipWindow === 'auto'));
+});
+
+check('tooltipWindow: guardar, leer y reordenar no pierde la clave', () => {
+  writeConfig({});
+  config.save({
+    accounts: [
+      { id: 'x1', provider: 'claude', label: 'Uno', tooltipWindow: 'both' },
+      { id: 'x2', provider: 'minimax', label: 'Dos', tooltipWindow: '5h' },
+    ],
+  });
+  config.invalidate();
+  const [uno, dos] = instances.list();
+  assert.deepStrictEqual([uno.tooltipWindow, dos.tooltipWindow], ['both', '5h']);
+  config.save({ accounts: [dos, uno] });
+  config.invalidate();
+  assert.deepStrictEqual(instances.list().map((i) => [i.id, i.tooltipWindow]), [['x2', '5h'], ['x1', 'both']]);
+  assert.deepStrictEqual(
+    JSON.parse(fs.readFileSync(config.configPath(), 'utf8')).accounts.map((a) => a.tooltipWindow),
+    ['5h', 'both']
+  );
+});
+
+check('el catalogo dice que proveedores tienen ventanas de 5 h y semanal (Claude, Minimax, Antigravity; no DeepSeek)', () => {
+  const byId = Object.fromEntries(instances.catalog().map((c) => [c.id, c.tooltipWindows]));
+  assert.deepStrictEqual(byId, { minimax: true, claude: true, antigravity: true, deepseek: false });
+});
 fs.rmSync(fakeHome, { recursive: true, force: true });
 
 console.log(failures ? `\nFALLO: ${failures} prueba(s) fallida(s)` : '\nOK: todas las pruebas pasan');

@@ -14,6 +14,7 @@
 
 const config = require('./config');
 const { providers } = require('./providers');
+const { normalizeMode } = require('./tooltip');
 
 /** Proveedor por id. */
 function providerById(id) {
@@ -27,6 +28,9 @@ function catalog() {
     label: p.label,
     color: p.color,
     url: p.url || null,
+    // ¿Tiene ventanas de 5 h y semanal? Solo entonces Configuracion ofrece
+    // elegir cual ensena el tooltip de la cuenta.
+    tooltipWindows: Boolean(p.tooltipWindows),
     // Página donde se crea/consulta la credencial (el "Obtener token" de
     // Configuración). Si el proveedor no la tiene (Claude es OAuth de Claude
     // Code; Antigravity, la sesión del IDE), el botón cae a su `url`.
@@ -129,6 +133,11 @@ function normalizeAccount(raw, used) {
     label,
     enabled: raw.enabled !== false,
     credentials: cleanCredentials(raw.credentials),
+    // Ventana que ensena el tooltip nativo de esta cuenta (solo el tooltip):
+    // 'auto' (la mas agotada, como siempre) | '5h' | 'weekly' | 'both'.
+    // Falta o no vale -> 'auto'. Se guarda con la cuenta, asi que reordenar o
+    // guardar desde Configuracion no la pierde.
+    tooltipWindow: normalizeMode(raw.tooltipWindow),
   };
 }
 
@@ -152,6 +161,7 @@ function list() {
     label: p.label,
     enabled: config.isProviderEnabled(p.id),
     credentials: {},
+    tooltipWindow: 'auto',
   }));
 }
 

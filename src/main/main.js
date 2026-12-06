@@ -574,6 +574,9 @@ function updateTooltip() {
     orderedResults().map(({ instance, result }) => ({
       label: instance.label,
       result,
+      // Que ventana (5 h, semanal, ambas) ensena el tooltip de esta cuenta.
+      // Solo el tooltip: la tarjeta y el menu no lo usan.
+      tooltipWindow: instance.tooltipWindow,
     })),
     MARKER,
     TOOLTIP_MAX
