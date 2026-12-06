@@ -157,7 +157,7 @@ Todo se guarda en `%APPDATA%\Usagia\config.json` (ruta exacta en
 {
   "refreshSeconds": 120,
   "hoverCloseDelayMs": 6000,
-  "hoverMode": "panel",
+  "pinned": false,
   "updateCheck": true,
   "updateChannel": "auto",
   "updateAutoDownload": true,
@@ -332,10 +332,13 @@ en el binario (`--config.extraMetadata.version=`); en `package.json` queda
 
 | Gesto | Qué hace |
 |---|---|
-| **Pasar el ratón** por el icono | Aparece la tarjeta; se oculta 6 s después de apartar el ratón (`hoverCloseDelayMs`). Si los datos tienen más de 30 s, se refrescan al abrirla |
-| **Pasar el ratón** con `hoverMode: "tooltip"` | El hover solo enseña el tooltip del sistema (y deja los datos al día si tienen más de 30 s); el panel se abre con clic. Con el valor por defecto (`"panel"`) el hover abre el panel y el tooltip del sistema se oculta mientras está abierto, para que no tape sus botones |
+| **Pasar el ratón** por el icono | Solo el tooltip nativo del sistema (con el resumen de cada IA). Si los datos tienen más de 30 s, se refrescan al entrar. El hover **no** abre el panel y no hay ajuste para cambiarlo |
+| **Clic** en el icono | Abre o cierra el panel (también si está fijado). Al abrirlo refresca los datos si tienen más de 30 s y el tooltip nativo se vacía mientras está abierto, para que no tape sus botones |
+| **Apartar el ratón** | El panel abierto sin fijar se cierra 6 s después de apartar el ratón del icono y del panel (`hoverCloseDelayMs`). Fijado, no se cierra solo |
 | **Abrir el panel** | Enseña primero lo que se veía al cerrarlo la última vez y, a 1 s, anima barras y números hasta los datos actuales; junto a cada porcentaje que sube aparece el ritmo en `%/h` (si pasaron al menos 2 min) |
-| **Clic** en el icono | Fija la tarjeta (toggle): se queda abierta hasta otro clic. También refresca si los datos tienen más de 30 s |
+| **Arrastrar** el panel | Se mueve agarrándolo desde cualquier punto que no sea un botón. Se recuerda mientras esté abierto o fijado; al cerrarlo y reabrirlo sin fijar vuelve junto al icono |
+| **📌 Fijar** (pie del panel) | Alterna «siempre encima»: el panel no se cierra al apartar el ratón ni al hacer clic fuera, y conserva el sitio donde lo dejaste. Se guarda en `config.json` (`pinned`) y sobrevive a reinicios |
+| **⬇ Releases** (pie del panel) | Abre `https://github.com/carcheky/usagia/releases` en el navegador predeterminado |
 | **⚙** en la tarjeta | Abre la ventana de configuración (cuentas y ajustes). Está en el **pie**, junto a la pista |
 | **↻** en la tarjeta | Refresca ya los datos, sin esperar al ciclo automático. Gira mientras consulta |
 | **Nombre del proveedor** en la tarjeta | Abre su **página de uso** en la web (lleva una flecha ↗) |

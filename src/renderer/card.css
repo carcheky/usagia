@@ -53,6 +53,8 @@ body {
 }
 
 .gear,
+.releases,
+.pin,
 .refresh {
   background: transparent;
   border: none;
@@ -66,9 +68,17 @@ body {
 }
 
 .gear:hover,
+.releases:hover,
+.pin:hover,
 .refresh:hover {
   color: var(--fg);
   background: rgba(255, 255, 255, 0.09);
+}
+
+/* «Fijar» activo: el boton se queda marcado mientras el panel esta fijado. */
+.pin.active {
+  color: var(--fg);
+  background: rgba(91, 141, 239, 0.28);
 }
 
 /* Mientras hay un refresco en marcha el boton gira y no se puede volver a

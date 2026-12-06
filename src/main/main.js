@@ -8,7 +8,7 @@ const config = require('./config');
 const card = require('./card');
 const cardState = require('./card-state');
 const hover = require('./hover');
-const hoverMode = require('./hover-mode');
+const panelLogic = require('./panel-logic');
 const instances = require('./instances');
 const settings = require('./settings');
 const availability = require('./availability');
@@ -79,8 +79,6 @@ function checkUpdatesOnPanelShown() {
   lastPanelUpdateCheckAt = now;
   checkForUpdates().catch((e) => console.log(`[usagia] comprobación al mostrar el panel: ${e.message}`));
 }
-let pinned = false;
-let suppressHover = false;
 let lastPointerLog = 0;
 
 /* ------------------------------------------------------------------ datos */
@@ -637,7 +635,7 @@ async function refreshAnchor() {
   if (hidden && !warnedHidden) {
     warnedHidden = true;
     console.log(
-      '[usagia] aviso: el icono está en "iconos ocultos" de Windows. Arrástralo a la zona visible de la bandeja para que la tarjeta salga al pasar el ratón.'
+      '[usagia] aviso: el icono está en "iconos ocultos" de Windows. Arrástralo a la zona visible de la bandeja para colocar bien el panel junto al icono.'
     );
     notifyHiddenIcon();
   }
@@ -670,7 +668,7 @@ function handlePointer() {
 
   // La tarjeta es click-through (no tapa la barra de tareas), pero en cuanto el
   // puntero esta encima se vuelve interactiva: asi se puede pulsar su boton
-  // de configuracion.
+  // de configuracion o arrastrarla.
   card.setInteractive(overCard);
 
   if (process.argv.includes('--verbose') && Date.now() - lastPointerLog > 1000) {
@@ -680,57 +678,42 @@ function handlePointer() {
     );
   }
 
-  // Con la tarjeta fijada permanece abierta aunque el raton se vaya.
-  if (pinned) {
-    if (hideTimer) {
-      clearTimeout(hideTimer);
-      hideTimer = null;
-    }
-    return;
-  }
+  // El hover NO abre el panel (solo se ve el tooltip nativo, que sale solo):
+  // lo unico que se hace es dejar los datos al dia para que su texto sea
+  // correcto cuando el raton entra en el icono.
+  if (overIcon && !card.isVisible()) refreshIfStale();
 
-  // Tras soltar la tarjeta con un clic, no vuelve a salir hasta que el raton
-  // abandone el icono.
-  if (suppressHover) {
-    if (!overIcon) suppressHover = false;
-    return;
-  }
-
-  // Que hace el raton lo decide `hoverMode` (el unico ajuste del raton):
-  // en modo 'panel' abre la tarjeta; en modo 'tooltip' no, pero deja los
-  // datos al dia para que el texto del tooltip del sistema sea correcto.
-  const accion = hoverMode.alPasarPorElIcono({
-    hoverMode: cfg.hoverMode,
+  // Cierre diferido: el panel abierto por clic se cierra cuando el raton se
+  // ha ido del icono y de la tarjeta. Fijado, arrastrandose o con el raton
+  // encima, no se cierra (y se cancela el cierre pendiente).
+  const dragging = card.isDragging();
+  const cerrar = panelLogic.debeCerrarPorInactividad({
+    pinned: Boolean(cfg.pinned),
+    visible: card.isVisible(),
     overIcon,
-    panelVisible: card.isVisible(),
-    pinned,
+    overCard,
+    dragging,
   });
-  if (accion.abrir) {
-    card.show();
-    console.log(`[usagia] tarjeta visible (ancla ${JSON.stringify(rect)})`);
-    broadcast();
-    checkUpdatesOnPanelShown();
-  }
-  if (accion.refrescar) {
-    // Si los datos son viejos, se refresca al vuelo.
-    refreshIfStale();
-  }
-
-  if (overIcon) {
+  if (!cerrar) {
     if (hideTimer) {
       clearTimeout(hideTimer);
       hideTimer = null;
     }
-  } else if (card.isVisible() && !overCard) {
-    if (!hideTimer) {
-      hideTimer = setTimeout(() => {
-        hideTimer = null;
-        const pt = screen.getCursorScreenPoint();
-        if (!hover.inside(pt, currentAnchor(), 6) && !hover.inside(pt, card.bounds(), 2)) {
-          card.hide();
-        }
-      }, Number.isFinite(cfg.hoverCloseDelayMs) ? cfg.hoverCloseDelayMs : 6000);
-    }
+    return;
+  }
+  if (!hideTimer) {
+    hideTimer = setTimeout(() => {
+      hideTimer = null;
+      const pt = screen.getCursorScreenPoint();
+      const again = panelLogic.debeCerrarPorInactividad({
+        pinned: Boolean(config.load().pinned),
+        visible: card.isVisible(),
+        overIcon: hover.inside(pt, currentAnchor(), 6),
+        overCard: hover.inside(pt, card.bounds(), 2),
+        dragging: card.isDragging(),
+      });
+      if (again) card.hide();
+    }, Number.isFinite(cfg.hoverCloseDelayMs) ? cfg.hoverCloseDelayMs : 6000);
   }
 }
 
@@ -775,7 +758,8 @@ function broadcast(force = false) {
   const payload = {
     updatedAt: state.updatedAt,
     refreshing: state.refreshing,
-    pinned,
+    // «Fijar»: siempre encima y sin cierre automatico (persistente).
+    pinned: Boolean(config.load().pinned),
     // El tope de la tarjeta: lo aplica el renderer como max-height, para
     // que la tarjeta CREZCA sola hasta ese limite (y solo entonces
     // aparezca el scroll).
@@ -821,20 +805,20 @@ function createTray() {
     if (now - lastClickAt < 400) return;
     lastClickAt = now;
 
-    // Clic: fija la tarjeta (toggle). Un segundo clic la suelta.
-    pinned = !pinned;
-    console.log(`[usagia] tarjeta ${pinned ? 'FIJADA' : 'suelta'}`);
-    if (pinned) {
-      refreshAnchor().finally(() => {
-        card.show();
-        broadcast();
-        refreshIfStale();
-        checkUpdatesOnPanelShown();
-      });
-    } else {
+    // Clic: abre o cierra el panel. Cierra tambien un panel fijado: es la
+    // forma explicita de quitarlo sin desfijarlo.
+    if (card.isVisible()) {
+      console.log('[usagia] panel cerrado con clic');
       card.hide();
-      suppressHover = true;
+      return;
     }
+    console.log('[usagia] panel abierto con clic');
+    refreshAnchor().finally(() => {
+      card.show();
+      broadcast();
+      refreshIfStale();
+      checkUpdatesOnPanelShown();
+    });
   });
   tray.on('right-click', () => tray.popUpContextMenu(buildMenu()));
   updateTooltip();
@@ -842,6 +826,7 @@ function createTray() {
 
 function createCard() {
   card.create(path.join(__dirname, '..', 'preload', 'preload.js'));
+  card.setPinned(config.load().pinned);
   // Al mostrarse la tarjeta, le llega el estado que se quedo pendiente: con
   // la tarjeta oculta no se repinta (3d6369b), pero al abrirla tiene que
   // ensenar los datos, no quedarse con los de antes.
@@ -1019,6 +1004,28 @@ app.whenReady().then(async () => {
     if (url && /^https?:\/\//.test(url)) shell.openExternal(url);
   });
   ipcMain.on('card:settings', () => settings.open());
+  // «Releases»: el renderer NO manda la URL (solo avisa del clic); el main
+  // abre la fija y la valida por si alguien cambia la constante.
+  ipcMain.on('card:releases', () => {
+    if (panelLogic.isReleasesUrl(panelLogic.RELEASES_URL)) shell.openExternal(panelLogic.RELEASES_URL);
+  });
+  // «Fijar»: alterna, guarda en la configuracion y lo aplica a la ventana. El
+  // valor lo decide el main (el renderer solo pide el cambio).
+  ipcMain.on('card:pin', () => {
+    const next = !panelLogic.normalizePinned(config.load().pinned);
+    try {
+      config.save({ pinned: next });
+    } catch (err) {
+      console.log(`[usagia] no se pudo guardar «fijar»: ${err.message}`);
+      return;
+    }
+    card.setPinned(next);
+    broadcast();
+  });
+  // Arrastre del panel desde cualquier punto (posiciones de pantalla en DIP).
+  ipcMain.on('card:drag-start', (_event, point) => card.startDrag(point));
+  ipcMain.on('card:drag-move', (_event, point) => card.moveDrag(point));
+  ipcMain.on('card:drag-end', () => card.endDrag());
   ipcMain.on('card:ready', () => broadcast(true));
   // Boton del aviso de la tarjeta: si ya esta bajada, instala; si no, baja.
   ipcMain.on('card:update', () => {

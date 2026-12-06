@@ -5,6 +5,8 @@ const updatedEl = document.getElementById('updated');
 const hintEl = document.getElementById('hint');
 const gearEl = document.getElementById('gear');
 const refreshEl = document.getElementById('refresh');
+const releasesEl = document.getElementById('releases');
+const pinEl = document.getElementById('pin');
 const updateBannerEl = document.getElementById('updateBanner');
 const updateTextEl = document.getElementById('updateText');
 const updateLinkEl = document.getElementById('updateLink');
@@ -66,6 +68,59 @@ refreshEl?.addEventListener('click', (event) => {
   event.stopPropagation();
   window.usagia?.refresh();
 });
+
+// «Releases»: abre la pagina de releases. El renderer NO manda ninguna URL: el
+// proceso principal usa la suya (y la valida).
+releasesEl?.addEventListener('click', (event) => {
+  event.stopPropagation();
+  window.usagia?.releases();
+});
+
+// «Fijar»: pide alternar. El estado (y el aspecto del boton) llega del
+// proceso principal en cada `state`, que es quien lo guarda.
+pinEl?.addEventListener('click', (event) => {
+  event.stopPropagation();
+  window.usagia?.pin();
+});
+
+// Arrastre del panel desde CUALQUIER punto que no sea un control. Es manual
+// (la ventana no tiene foco y es click-through fuera del raton): el renderer
+// manda la posicion del puntero en pantalla y el main mueve la ventana.
+const NO_DRAG_TAGS = ['BUTTON', 'A', 'INPUT', 'SELECT', 'TEXTAREA'];
+
+/** ¿Un pulsado en `target` empieza un arrastre? Nunca sobre un control. */
+function canStartDrag(target, event) {
+  if (event && event.button !== undefined && event.button !== 0) return false;
+  for (let node = target; node; node = node.parentElement) {
+    if (NO_DRAG_TAGS.includes(String(node.tagName).toUpperCase())) return false;
+    if (node.classList && node.classList.contains('no-drag')) return false;
+  }
+  // La barra de scroll de la tarjeta (si la hay) es para hacer scroll.
+  if (
+    target && target.classList && target.classList.contains('card') &&
+    typeof target.clientWidth === 'number' && typeof event?.offsetX === 'number' &&
+    event.offsetX > target.clientWidth
+  ) return false;
+  return true;
+}
+
+let dragging = false;
+document.addEventListener?.('mousedown', (event) => {
+  if (!canStartDrag(event.target, event)) return;
+  dragging = true;
+  window.usagia?.dragStart({ x: event.screenX, y: event.screenY });
+});
+window.addEventListener?.('mousemove', (event) => {
+  if (!dragging) return;
+  window.usagia?.dragMove({ x: event.screenX, y: event.screenY });
+});
+const stopDrag = () => {
+  if (!dragging) return;
+  dragging = false;
+  window.usagia?.dragEnd();
+};
+window.addEventListener?.('mouseup', stopDrag);
+window.addEventListener?.('blur', stopDrag);
 
 // Boton de descarga de la actualizacion. Si el binario se actualiza solo,
 // pide bajarla/instalarla; si no (portable, .deb), abre la release.
@@ -561,11 +616,17 @@ function render(payload, previous) {
     refreshEl.title = busy ? 'Actualizando…' : 'Actualizar ahora';
   }
   if (hintEl) {
-    // Los botones de refrescar y configuracion van al pie, al lado de esta
-    // pista: no hace falta nombrarlos en el texto.
+    // Los botones (refrescar, releases, fijar y configuracion) van al pie, al
+    // lado de esta pista: no hace falta nombrarlos en el texto.
     hintEl.textContent = payload.pinned
-      ? 'Fijado · pasa el ratón o haz clic en el icono para soltarlo'
-      : 'Actualización automática · pasa el ratón por el icono · clic para fijar';
+      ? 'Fijado · siempre encima · clic en el icono para cerrar'
+      : 'Actualización automática · arrastra para mover';
+  }
+  if (pinEl) {
+    const on = Boolean(payload.pinned);
+    pinEl.classList.toggle('active', on);
+    pinEl.setAttribute?.('aria-pressed', on ? 'true' : 'false');
+    pinEl.title = on ? 'Fijado (siempre encima): pulsa para soltar' : 'Fijar (siempre encima)';
   }
   reportSize();
 }

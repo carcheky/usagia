@@ -18,7 +18,7 @@ const summary = require(path.join(root, 'summary'));
 const jsonl = require(path.join(root, 'local', 'jsonl-tokens'));
 const scriptPath = require(path.join(root, 'local', 'script-path'));
 const hover = require(path.join(root, 'hover'));
-const hoverMode = require(path.join(root, 'hover-mode'));
+const panelLogic = require(path.join(root, 'panel-logic'));
 const freshness = require(path.join(root, 'freshness'));
 const cardState = require(path.join(root, 'card-state'));
 const config = require(path.join(root, 'config'));
@@ -263,10 +263,10 @@ t.check('los valores por defecto y la ruta del fichero', () => {
   config.invalidate();
   const cfg = config.load();
   assert.strictEqual(cfg.refreshSeconds, 120);
-  // La casilla "Mostrar la tarjeta al pasar el raton" desaparece: el raton lo
-  // decide `hoverMode`.
+  // El raton ya no tiene ajustes (hover = tooltip, clic = abre/cierra).
   assert.strictEqual(cfg.showOnHover, undefined);
-  assert.strictEqual(cfg.hoverMode, 'panel');
+  assert.strictEqual(cfg.hoverMode, undefined);
+  assert.strictEqual(cfg.pinned, false);
   assert.strictEqual(cfg.hoverCloseDelayMs, 6000);
   // Debug desactivado por defecto.
   assert.strictEqual(cfg.debug, false);
@@ -498,117 +498,129 @@ t.check('run(): sale con error -> reason error', async () => {
   assert.deepStrictEqual(r, { ok: false, reason: 'error' });
 });
 
-/* ------------------------------------------------- hoverMode y tooltip */
+/* ------------------------------------------------- raton fijo, fijar y arrastre */
 
-t.section('hoverMode y tooltip nativo con el panel abierto:');
+t.section('panel: hover = tooltip, clic = abre/cierra, fijar y arrastre:');
 
-t.check('hoverMode: por defecto "panel", solo acepta "panel" o "tooltip"', () => {
+t.check('config: hoverMode y showOnHover ya no existen y una config vieja se sanea sin romper', () => {
+  assert.ok(!('hoverMode' in config.DEFAULTS), 'el ajuste desaparece de los defectos');
+  t.writeFile(config.configPath(), { hoverMode: 'tooltip', showOnHover: false, refreshSeconds: 45 });
+  config.invalidate();
+  const cfg = config.load();
+  assert.strictEqual(cfg.hoverMode, undefined);
+  assert.strictEqual(cfg.showOnHover, undefined);
+  assert.strictEqual(cfg.refreshSeconds, 45, 'el resto se respeta');
+  // Un guardado posterior los quita tambien del fichero.
+  config.save({ debug: true });
+  const raw = JSON.parse(fs.readFileSync(config.configPath(), 'utf8'));
+  assert.ok(!('hoverMode' in raw) && !('showOnHover' in raw), 'desaparecen del fichero al guardar');
+  // El indicador de la migracion que ya no existe no rompe nada.
+  t.writeFile(config.configPath(), { migrations: { hoverModeFromShowOnHover: true } });
+  config.invalidate();
+  assert.strictEqual(config.load().hoverMode, undefined);
+});
+
+t.check('config: pinned es booleano, false por defecto, se guarda y lo raro vale false', () => {
   t.writeFile(config.configPath(), {});
   config.invalidate();
-  assert.strictEqual(config.DEFAULTS.hoverMode, 'panel');
-  assert.strictEqual(config.load().hoverMode, 'panel');
-
-  t.writeFile(config.configPath(), { hoverMode: 'tooltip' });
+  assert.strictEqual(config.DEFAULTS.pinned, false);
+  assert.strictEqual(config.load().pinned, false);
+  config.save({ pinned: true });
   config.invalidate();
-  assert.strictEqual(config.load().hoverMode, 'tooltip');
-
-  for (const raro of ['Tooltip', 'raton', 3, null, true]) {
-    t.writeFile(config.configPath(), { hoverMode: raro });
+  assert.strictEqual(config.load().pinned, true);
+  config.save({ pinned: false });
+  config.invalidate();
+  assert.strictEqual(config.load().pinned, false);
+  for (const raro of ['true', 1, null, {}, 'si']) {
+    t.writeFile(config.configPath(), { pinned: raro });
     config.invalidate();
-    assert.strictEqual(config.load().hoverMode, 'panel', `${String(raro)} vuelve al defecto`);
+    assert.strictEqual(config.load().pinned, false, `${JSON.stringify(raro)} vale false`);
+  }
+  assert.strictEqual(panelLogic.normalizePinned(true), true);
+  assert.strictEqual(panelLogic.normalizePinned('true'), false);
+  assert.strictEqual(panelLogic.normalizePinned(undefined), false);
+});
+
+t.check('settings: generalPatch ignora hoverMode/showOnHover/pinned y snapshot no los devuelve', () => {
+  const patch = settings.generalPatch({ hoverMode: 'tooltip', showOnHover: false, pinned: true });
+  assert.deepStrictEqual(patch, {}, 'ninguno de los tres entra en el parche');
+  // El resto de ajustes sigue pasando por el mismo saneado.
+  const resto = settings.generalPatch({ refreshSeconds: 5, hoverCloseDelayMs: 0 });
+  assert.strictEqual(resto.refreshSeconds, 30, 'minimo 30 s');
+  assert.strictEqual(resto.hoverCloseDelayMs, 0);
+
+  t.writeFile(config.configPath(), { hoverMode: 'tooltip', pinned: true });
+  config.invalidate();
+  const general = settings.snapshot().general;
+  assert.strictEqual(general.hoverMode, undefined);
+  assert.strictEqual(general.showOnHover, undefined);
+  assert.ok(!('pinned' in general), 'fijar se cambia desde el panel, no desde la ventana');
+  // Y guardar la ventana de ajustes no desfija el panel.
+  config.save(settings.generalPatch({ refreshSeconds: 60 }));
+  config.invalidate();
+  assert.strictEqual(config.load().pinned, true);
+});
+
+t.check('URL de «Releases»: solo la pagina de releases del repo', () => {
+  assert.strictEqual(panelLogic.RELEASES_URL, 'https://github.com/carcheky/usagia/releases');
+  assert.strictEqual(panelLogic.isReleasesUrl(panelLogic.RELEASES_URL), true);
+  assert.strictEqual(panelLogic.isReleasesUrl('https://github.com/carcheky/usagia/releases/'), true);
+  for (const mala of [
+    'http://github.com/carcheky/usagia/releases',
+    'https://github.com/carcheky/usagia/releases/../../evil',
+    'https://github.com/carcheky/usagia/releases?x=1',
+    'https://evil.example/https://github.com/carcheky/usagia/releases',
+    'https://github.com/otro/repo/releases',
+    'file:///C:/Windows/System32/calc.exe',
+    'javascript:alert(1)',
+    '',
+    null,
+    undefined,
+    42,
+    {},
+  ]) {
+    assert.strictEqual(panelLogic.isReleasesUrl(mala), false, `${String(mala)} no vale`);
   }
 });
 
-t.check('migracion: showOnHover=false pasa a hoverMode="tooltip" (una sola vez)', () => {
-  // La casilla "Mostrar la tarjeta al pasar el raton" desaparece: quien la
-  // tenia desmarcada quiere solo el tooltip del sistema.
-  t.writeFile(config.configPath(), { showOnHover: false });
-  config.invalidate();
-  assert.strictEqual(config.load().hoverMode, 'tooltip');
-  assert.strictEqual(config.load().migrations.hoverModeFromShowOnHover, true);
-  assert.strictEqual(config.load().showOnHover, undefined, 'la casilla ya no esta');
-
-  // showOnHover=true (o que no exista) no cambia nada: el defecto es "panel".
-  t.writeFile(config.configPath(), { showOnHover: true });
-  config.invalidate();
-  assert.strictEqual(config.load().hoverMode, 'panel');
-
-  t.writeFile(config.configPath(), {});
-  config.invalidate();
-  assert.strictEqual(config.load().hoverMode, 'panel');
+t.check('cierre diferido: no cierra fijado, ni arrastrando, ni con el raton encima, ni si ya esta cerrado', () => {
+  const base = { pinned: false, visible: true, overIcon: false, overCard: false, dragging: false };
+  assert.strictEqual(panelLogic.debeCerrarPorInactividad(base), true, 'sin fijar y el raton lejos: se cierra');
+  assert.strictEqual(panelLogic.debeCerrarPorInactividad({ ...base, pinned: true }), false, 'fijado: nunca');
+  assert.strictEqual(panelLogic.debeCerrarPorInactividad({ ...base, dragging: true }), false, 'arrastrandolo: no');
+  assert.strictEqual(panelLogic.debeCerrarPorInactividad({ ...base, overIcon: true }), false);
+  assert.strictEqual(panelLogic.debeCerrarPorInactividad({ ...base, overCard: true }), false);
+  assert.strictEqual(panelLogic.debeCerrarPorInactividad({ ...base, visible: false }), false);
 });
 
-t.check('migracion: un hoverMode ya guardado manda (no se toca)', () => {
-  t.writeFile(config.configPath(), { showOnHover: false, hoverMode: 'panel' });
-  config.invalidate();
-  assert.strictEqual(config.load().hoverMode, 'panel');
-
-  t.writeFile(config.configPath(), { showOnHover: false, hoverMode: 'tooltip' });
-  config.invalidate();
-  assert.strictEqual(config.load().hoverMode, 'tooltip');
-});
-
-t.check('migracion: no se repite (cambiar showOnHover despues no mueve el hoverMode)', () => {
-  t.writeFile(config.configPath(), { showOnHover: false });
-  config.invalidate();
-  assert.strictEqual(config.load().hoverMode, 'tooltip');
-  // La migracion ya esta hecha: aunque showOnHover siga a false, el hoverMode
-  // no vuelve al defecto.
-  t.writeFile(config.configPath(), {
-    showOnHover: false,
-    migrations: { hoverModeFromShowOnHover: true },
+t.check('arrastre: la posicion sigue al puntero y no se pierde fuera de la pantalla', () => {
+  const pos = panelLogic.dragPosition({
+    origin: { x: 1000, y: 400 },
+    start: { x: 1100, y: 450 },
+    current: { x: 1060, y: 500 },
   });
-  config.invalidate();
-  assert.strictEqual(config.load().hoverMode, 'panel');
+  assert.deepStrictEqual(pos, { x: 960, y: 450 });
+  const area = { x: 0, y: 0, width: 1920, height: 1040 };
+  const size = { width: 380, height: 300 };
+  assert.deepStrictEqual(panelLogic.clampToArea({ x: 500, y: 200 }, size, area), { x: 500, y: 200 });
+  // Muy a la derecha / abajo: queda un margen a la vista.
+  assert.deepStrictEqual(panelLogic.clampToArea({ x: 5000, y: 5000 }, size, area), { x: 1880, y: 1000 });
+  // Muy a la izquierda / arriba: no sale por arriba y deja un margen por la izquierda.
+  assert.deepStrictEqual(panelLogic.clampToArea({ x: -5000, y: -50 }, size, area), { x: -340, y: 0 });
 });
 
-t.check('el raton: en modo panel abre la tarjeta; en modo tooltip no, pero deja los datos al dia', () => {
-  // Modo panel (el defecto): el raton abre la tarjeta.
-  assert.deepStrictEqual(
-    hoverMode.alPasarPorElIcono({ hoverMode: 'panel', overIcon: true, panelVisible: false, pinned: false }),
-    { abrir: true, refrescar: true }
-  );
-  // Si ya esta a la vista, no se vuelve a abrir ni a refrescar.
-  assert.deepStrictEqual(
-    hoverMode.alPasarPorElIcono({ hoverMode: 'panel', overIcon: true, panelVisible: true, pinned: false }),
-    { abrir: false, refrescar: false }
-  );
-  // Modo tooltip: el raton NO abre la tarjeta, pero refresca los datos viejos
-  // para que el texto del tooltip del sistema este al dia.
-  assert.deepStrictEqual(
-    hoverMode.alPasarPorElIcono({ hoverMode: 'tooltip', overIcon: true, panelVisible: false, pinned: false }),
-    { abrir: false, refrescar: true }
-  );
-  // Fuera del icono no se hace nada, y con la tarjeta fijada se queda abierta.
-  assert.deepStrictEqual(
-    hoverMode.alPasarPorElIcono({ hoverMode: 'panel', overIcon: false, panelVisible: false, pinned: false }),
-    { abrir: false, refrescar: false }
-  );
-  assert.deepStrictEqual(
-    hoverMode.alPasarPorElIcono({ hoverMode: 'tooltip', overIcon: true, panelVisible: false, pinned: true }),
-    { abrir: false, refrescar: false }
-  );
-  assert.strictEqual(hoverMode.abreConHover('panel'), true);
-  assert.strictEqual(hoverMode.abreConHover('tooltip'), false);
+t.check('reposicionamiento: el movido no se pisa; se restaura al cerrar y reabrir salvo que este fijado', () => {
+  // Nunca movido: siempre junto al icono.
+  assert.strictEqual(panelLogic.debeRecolocar({ moved: false, pinned: false, reopening: false }), true);
+  assert.strictEqual(panelLogic.debeRecolocar({ moved: false, pinned: true, reopening: true }), true);
+  // Movido y abierto (cambios de tamano, avisos): no se pisa.
+  assert.strictEqual(panelLogic.debeRecolocar({ moved: true, pinned: false, reopening: false }), false);
+  // Movido, cerrado y reabierto sin fijar: vuelve al ancla.
+  assert.strictEqual(panelLogic.debeRecolocar({ moved: true, pinned: false, reopening: true }), true);
+  // Movido y fijado: su sitio se respeta tambien al reabrir.
+  assert.strictEqual(panelLogic.debeRecolocar({ moved: true, pinned: true, reopening: true }), false);
 });
 
-t.check('settings: generalPatch sanea hoverMode y snapshot lo devuelve', () => {
-  assert.strictEqual(settings.generalPatch({ hoverMode: 'tooltip' }).hoverMode, 'tooltip');
-  assert.strictEqual(settings.generalPatch({ hoverMode: 'panel' }).hoverMode, 'panel');
-  assert.ok(!('hoverMode' in settings.generalPatch({ hoverMode: 'otro' })), 'un valor raro no se guarda');
-  assert.ok(!('hoverMode' in settings.generalPatch({})));
-  // El resto de ajustes sigue pasando por el mismo saneado.
-  const patch = settings.generalPatch({ refreshSeconds: 5, hoverCloseDelayMs: 0 });
-  assert.strictEqual(patch.refreshSeconds, 30, 'minimo 30 s');
-  assert.strictEqual(patch.hoverCloseDelayMs, 0);
-  // La casilla que desaparece ya no se guarda (aunque alguien la mande).
-  assert.ok(!('showOnHover' in settings.generalPatch({ showOnHover: false })));
-
-  t.writeFile(config.configPath(), { hoverMode: 'tooltip' });
-  config.invalidate();
-  assert.strictEqual(settings.snapshot().general.hoverMode, 'tooltip');
-  assert.strictEqual(settings.snapshot().general.showOnHover, undefined);
-});
 
 t.check('el texto del tooltip nativo se vacia con el panel visible y vuelve al cerrarlo', () => {
   assert.strictEqual(tooltip.visibleText('Usagia · Claude: 40%', true), '');

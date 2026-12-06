@@ -3,12 +3,18 @@
 // Tarjeta flotante que se muestra al pasar el ratón por el icono de la bandeja.
 
 const { BrowserWindow, screen } = require('electron');
+const logic = require('./panel-logic');
 
 const CARD_WIDTH = 380;
 
 let win = null;
 let anchor = null;
 let interactive = false;
+// El usuario ha arrastrado el panel: mientras siga asi, el reposicionamiento
+// automatico junto al icono no pisa su sitio (ver panel-logic.debeRecolocar).
+let moved = false;
+let pinned = false;
+let drag = null; // {origin, start, size} mientras se arrastra
 
 function create(preloadPath) {
   win = new BrowserWindow({
@@ -131,6 +137,12 @@ function resize(size, limit) {
 
   const current = win.getSize();
   if (current[0] === width && current[1] === height) return;
+  if (moved) {
+    // Movida por el usuario: se conserva su esquina superior izquierda.
+    const [x, y] = win.getPosition();
+    win.setBounds({ x, y, width, height });
+    return;
+  }
   win.setSize(width, height);
   position({ width, height });
 }
@@ -146,7 +158,10 @@ function setAnchor(rect) {
  */
 function setInteractive(on) {
   if (!win) return;
-  const value = Boolean(on);
+  // Mientras se arrastra, el puntero tiene que seguir "dentro" aunque la
+  // ventana vaya un paso por detras: si se volviera click-through se perderia
+  // la captura del puntero a mitad del arrastre.
+  const value = Boolean(on) || drag !== null;
   if (value === interactive) return;
   interactive = value;
   win.setIgnoreMouseEvents(!value, { forward: !value });
@@ -162,8 +177,13 @@ function show() {
   // habia quedado en la esquina de respaldo) y position() solo se llamaba
   // cuando cambiaba el tamano del contenido.
   const [width, height] = win.getSize();
-  position({ width, height });
   const wasVisible = win.isVisible();
+  // Se recoloca junto al icono salvo que el usuario la haya movido y siga
+  // abierta o fijada; al cerrar y reabrir sin fijar vuelve al ancla.
+  if (logic.debeRecolocar({ moved, pinned, reopening: !wasVisible })) {
+    moved = false;
+    position({ width, height });
+  }
   win.showInactive();
   // El renderer enseña primero los datos de la ultima visualizacion y anima al
   // segundo 1: necesita saber cuando se abre (solo si estaba cerrada; un clic
@@ -192,11 +212,60 @@ function showAt(bounds) {
 function hide() {
   if (!win) return;
   const wasVisible = win.isVisible();
+  drag = null;
   setInteractive(false);
   win.hide();
   // Lo que se veia al cerrar es la base de la proxima apertura y del %/h.
   if (wasVisible) send('card:hidden');
   notifyVisibility();
+}
+
+/**
+ * Fijar: siempre encima y sin cierre automatico (lo decide el proceso
+ * principal con `panel-logic`). Al activarlo se reafirma el nivel
+ * 'screen-saver'.
+ */
+function setPinned(value) {
+  pinned = logic.normalizePinned(value);
+  if (win && !win.isDestroyed()) win.setAlwaysOnTop(true, 'screen-saver');
+}
+
+function isPinned() {
+  return pinned;
+}
+
+/** ¿Lo ha movido el usuario? */
+function isMoved() {
+  return moved;
+}
+
+/* Arrastre manual: el renderer manda la posicion del puntero en pantalla. */
+
+function startDrag(point) {
+  if (!win || !win.isVisible() || !point) return;
+  const [x, y] = win.getPosition();
+  const [width, height] = win.getSize();
+  drag = { origin: { x, y }, start: { x: Number(point.x), y: Number(point.y) }, size: { width, height } };
+  setInteractive(true);
+}
+
+function moveDrag(point) {
+  if (!win || !drag || !point) return;
+  const current = { x: Number(point.x), y: Number(point.y) };
+  if (!Number.isFinite(current.x) || !Number.isFinite(current.y)) return;
+  let pos = logic.dragPosition({ origin: drag.origin, start: drag.start, current });
+  const area = screen.getDisplayNearestPoint(current).workArea;
+  pos = logic.clampToArea(pos, drag.size, area);
+  moved = true;
+  win.setBounds({ x: pos.x, y: pos.y, width: drag.size.width, height: drag.size.height });
+}
+
+function endDrag() {
+  drag = null;
+}
+
+function isDragging() {
+  return drag !== null;
 }
 
 let visibilityListener = null;
@@ -244,6 +313,13 @@ module.exports = {
   resize,
   setAnchor,
   setInteractive,
+  setPinned,
+  isPinned,
+  isMoved,
+  startDrag,
+  moveDrag,
+  endDrag,
+  isDragging,
   show,
   showAt,
   hide,

@@ -30,27 +30,18 @@
 
       <section class="block">
         <h2>General</h2>
-        <label class="field">
-          <span>Al pasar el ratón por el icono</span>
-          <select id="hoverMode">
-            <option value="panel">Abrir la tarjeta (el tooltip del sistema se oculta mientras está abierta)</option>
-            <option value="tooltip">Solo el tooltip del sistema (la tarjeta se abre con un clic)</option>
-          </select>
-        </label>
         <p class="hint">
-          Con el ratón encima del icono, la primera opción abre la tarjeta y esconde el tooltip del
-          sistema (Windows lo pinta encima y taparía sus botones). La segunda deja solo el tooltip
-          del sistema, y la tarjeta se abre con un clic en el icono (y queda fija hasta el
-          siguiente clic).
+          Al pasar el ratón por el icono sale el tooltip del sistema; un clic en el icono abre o
+          cierra el panel. El panel se puede arrastrar desde cualquier punto y se puede fijar con su
+          botón (siempre encima, sin cierre automático).
         </p>
         <label class="field">
           <span>Cerrar la tarjeta tras (ms)</span>
           <input type="number" id="hoverDelay" min="0" step="50" />
         </label>
         <p class="hint">
-          Cuenta desde que el ratón sale del icono y de la tarjeta. Solo afecta a la tarjeta que se
-          abre con el ratón: en el modo «solo el tooltip del sistema» la tarjeta se abre con un
-          clic y se queda fija hasta el siguiente clic.
+          Cuenta desde que el ratón sale del icono y del panel. No se aplica si el panel está
+          fijado: un clic en el icono lo cierra igualmente.
         </p>
         <label class="field">
           <span>Actualizar cada (segundos)</span>

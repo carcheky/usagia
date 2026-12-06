@@ -11,6 +11,13 @@ contextBridge.exposeInMainWorld('usagia', {
   refresh: () => ipcRenderer.send('card:refresh'),
   open: (url) => ipcRenderer.send('card:open', url),
   settings: () => ipcRenderer.send('card:settings'),
+  // «Releases» y «Fijar»: sin argumentos; el main decide la URL y el valor.
+  releases: () => ipcRenderer.send('card:releases'),
+  pin: () => ipcRenderer.send('card:pin'),
+  // Arrastre del panel (posicion del puntero en pantalla).
+  dragStart: (point) => ipcRenderer.send('card:drag-start', point),
+  dragMove: (point) => ipcRenderer.send('card:drag-move', point),
+  dragEnd: () => ipcRenderer.send('card:drag-end'),
   // Bajar/instalar la actualización (o abrir la release si no se puede sola).
   applyUpdate: () => ipcRenderer.send('card:update'),
   ready: () => ipcRenderer.send('card:ready'),
