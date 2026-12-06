@@ -729,6 +729,8 @@ function broadcast() {
       label: instance.label,
       provider: provider.id,
       color: provider.color,
+      // Página de uso del proveedor: la tarjeta enlaza ahí desde su nombre.
+      url: provider.url || '',
       status: result?.status || 'pending',
       summary: result?.summary || '',
       headline: result?.headline || '',

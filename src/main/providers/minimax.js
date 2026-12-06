@@ -93,7 +93,9 @@ module.exports = {
   id: 'minimax',
   label: 'Minimax',
   color: '#ff6a3d',
-  url: 'https://platform.minimaxi.com/',
+  url: 'https://platform.minimaxi.com/user-center/payment/token-plan',
+  // Donde se crea la clave que se pega en Configuración.
+  keysUrl: 'https://platform.minimaxi.com/user-center/basic-information/interface-key',
   credential: {
     label: 'Clave API',
     placeholder: 'sk-cp-…',

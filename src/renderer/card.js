@@ -153,7 +153,22 @@ function render(payload) {
 
     const head = el('div', 'row-head');
     head.appendChild(el('span', `dot ${providerTone(provider)}`));
-    head.appendChild(el('span', 'name', provider.label));
+    // El nombre es el boton que lleva a la pagina de uso del proveedor en su
+    // web. La tarjeta es click-through salvo cuando el raton esta encima, que
+    // es cuando el proceso principal la hace interactiva (como el ⚙).
+    if (provider.url) {
+      const name = el('button', 'name link', provider.label);
+      name.type = 'button';
+      name.title = `Abrir la página de uso de ${provider.label}`;
+      name.appendChild(el('span', 'ext', ' ↗'));
+      name.addEventListener('click', (event) => {
+        event.stopPropagation();
+        window.usagia?.open(provider.url);
+      });
+      head.appendChild(name);
+    } else {
+      head.appendChild(el('span', 'name', provider.label));
+    }
 
     const source = el('span', 'source', provider.source || '');
     head.appendChild(source);

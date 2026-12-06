@@ -101,6 +101,13 @@ function buildAccount(account) {
   test.textContent = 'Probar';
   bottom.appendChild(test);
 
+  // Lleva a la web del proveedor: a crear el token si tiene pagina propia
+  // (Minimax, DeepSeek) o a su pagina de uso/cuenta si no (Claude,
+  // Antigravity). El texto y el destino se ajustan al proveedor elegido.
+  const site = el('button', 'btn tiny');
+  site.type = 'button';
+  bottom.appendChild(site);
+
   row.appendChild(bottom);
 
   const hint = el('p', 'acc-hint');
@@ -117,6 +124,8 @@ function buildAccount(account) {
     credentials: { apiKey: account.credentials?.apiKey || '' },
   };
 
+  let siteUrl = '';
+
   function applyMeta() {
     const meta = providerMeta(data.provider);
     if (!meta) return;
@@ -125,7 +134,15 @@ function buildAccount(account) {
     cred.title = meta.credential.hint || '';
     hint.textContent = meta.credential.hint || '';
     select.value = data.provider;
+    siteUrl = meta.keysUrl || meta.url || '';
+    site.hidden = !siteUrl;
+    site.textContent = meta.keysUrl ? 'Obtener token ↗' : 'Página del proveedor ↗';
+    site.title = siteUrl;
   }
+
+  site.addEventListener('click', () => {
+    if (siteUrl) window.usagiaSettings.open(siteUrl);
+  });
 
   select.addEventListener('change', () => {
     const previous = providerMeta(data.provider);

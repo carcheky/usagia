@@ -373,6 +373,22 @@ function localUsage() {
   };
 }
 
+// Leer las transcripciones es barato una vez, pero no en cada refresco (son
+// cientos de ficheros y la app vive en la bandeja): el dato de tokens se
+// recalcula como mucho cada 5 minutos. Es un acumulado de 24 h, así que un
+// desfase de minutos no cambia lo que se ve.
+const TOKENS_TTL_MS = 5 * 60 * 1000;
+let tokensCache = null;
+
+/** Metrica de tokens para la fila "ok" (sin tocar el respaldo de cuota). */
+function localTokens() {
+  if (tokensCache && Date.now() - tokensCache.at < TOKENS_TTL_MS) return tokensCache.value;
+  const local = localUsage();
+  const value = local ? local.metrics.find((m) => m.label.startsWith('tokens')) || null : null;
+  tokensCache = { at: Date.now(), value };
+  return value;
+}
+
 
 async function fetchUsage(ctx) {
   const key = cacheKey(ctx);
@@ -413,10 +429,14 @@ async function fetchUsage(ctx) {
 
   let result;
   if (!remote.error) {
+    // La cuota remota no dice cuantos tokens se han gastado. Ese dato se lee
+    // de las transcripciones locales de Claude Code y se añade como metrica
+    // SIN porcentaje: informa, pero no pondera la cuota ni cambia el color.
+    const tokens = localTokens();
     result = {
       status: 'ok',
       summary: remote.metrics.map((m) => `${m.label}: ${m.value}`).join(' · '),
-      metrics: remote.metrics,
+      metrics: tokens ? [...remote.metrics, tokens] : remote.metrics,
       note: [...remote.notes, ...warnings].join(' · '),
       source: remote.source,
     };

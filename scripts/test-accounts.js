@@ -264,7 +264,17 @@ check('el catalogo expone los proveedores con su campo de credencial', () => {
     assert.ok(item.label, `el proveedor ${item.id} no tiene etiqueta`);
     assert.ok(item.credential.field, `el proveedor ${item.id} no tiene campo de credencial`);
     assert.ok(item.credential.hint, `el proveedor ${item.id} no tiene pista`);
+    assert.ok(/^https:\/\//.test(item.url), `el proveedor ${item.id} no tiene su pagina de uso`);
   }
+  // Los que se autentican pegando una clave tienen, ademas, la pagina donde
+  // se crea: es a donde lleva el boton "Obtener token" de Configuracion.
+  const byId = Object.fromEntries(catalog.map((item) => [item.id, item]));
+  assert.ok(byId.minimax.keysUrl, 'Minimax tiene pagina de claves');
+  assert.ok(byId.deepseek.keysUrl, 'DeepSeek tiene pagina de claves');
+  // Claude (OAuth de Claude Code) y Antigravity (sesion del IDE) no crean el
+  // token en una web: sin keysUrl, el boton cae a su pagina de uso.
+  assert.strictEqual(byId.claude.keysUrl, null);
+  assert.strictEqual(byId.antigravity.keysUrl, null);
 });
 
 fs.rmSync(fakeHome, { recursive: true, force: true });

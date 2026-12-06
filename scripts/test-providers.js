@@ -8,6 +8,7 @@
 //
 // Node PURO: lo lanza scripts/test.js (npm test) y el job `verify`.
 
+const fs = require('fs');
 const path = require('path');
 const t = require('./test-lib');
 
@@ -411,6 +412,41 @@ t.check('una respuesta 200 sin cuotas no se da por buena', async () => {
   const r = await claude.fetchUsage(ctx('claude'));
   assert.notStrictEqual(r.status, 'ok');
   assert.ok(r.note.includes('respuesta sin cuotas'), r.note);
+});
+
+t.check('con cuota remota correcta, añade los tokens consumidos de las transcripciones', async () => {
+  claudeCli('sk-ant-oat01-tokens', FUTURE);
+  const dir = path.join(home, '.claude', 'projects', 'tokens');
+  // Las pruebas anteriores dejaron transcripciones: se parte de cero para
+  // saber exactamente que tokens salen.
+  fs.rmSync(path.join(home, '.claude', 'projects'), { recursive: true, force: true });
+  t.writeFile(
+    path.join(dir, 's.jsonl'),
+    [
+      JSON.stringify({ timestamp: new Date().toISOString(), message: { usage: { input_tokens: 1200, output_tokens: 300 } } }),
+      JSON.stringify({ timestamp: new Date().toISOString(), message: { usage: { input_tokens: 800, cache_read_input_tokens: 5000 } } }),
+    ].join('\n')
+  );
+  try {
+    t.mockFetch(() => ({ body: claudeBody }));
+    // Los tokens se recalculan como mucho cada 5 min: se adelanta el reloj
+    // para no depender de la cache que dejaron las pruebas anteriores.
+    const r = await conRelojAdelantado(6 * 60 * 1000, () => claude.fetchUsage(ctx('claude')));
+    assert.strictEqual(r.status, 'ok', r.note);
+    const tokens = r.metrics.find((m) => m.label === 'tokens 24 h');
+    assert.ok(tokens, `falta la metrica de tokens: ${JSON.stringify(r.metrics)}`);
+    assert.strictEqual(tokens.value, '7.3 k');
+    assert.strictEqual(tokens.pct, null, 'los tokens no son un porcentaje: no pintan barra');
+    // La cuota remota sigue delante: los tokens son un extra, no la sustituyen.
+    assert.deepStrictEqual(
+      r.metrics.filter((m) => typeof m.pct === 'number').map((m) => m.value),
+      ['12% usado', '28% usado']
+    );
+  } finally {
+    // Las demas pruebas de este fichero cuentan transcripciones: esta no
+    // puede dejar las suyas detrás.
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 /* ----------------------------------------------------------- antigravity */

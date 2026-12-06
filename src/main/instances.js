@@ -27,6 +27,10 @@ function catalog() {
     label: p.label,
     color: p.color,
     url: p.url || null,
+    // Página donde se crea/consulta la credencial (el "Obtener token" de
+    // Configuración). Si el proveedor no la tiene (Claude es OAuth de Claude
+    // Code; Antigravity, la sesión del IDE), el botón cae a su `url`.
+    keysUrl: p.keysUrl || null,
     credential: {
       field: 'apiKey',
       label: (p.credential && p.credential.label) || 'Credencial',

@@ -419,6 +419,8 @@ module.exports = {
   label: 'DeepSeek',
   color: '#4d6bfe',
   url: 'https://platform.deepseek.com/usage',
+  // Donde se crea la clave que se pega en Configuración.
+  keysUrl: 'https://platform.deepseek.com/api_keys',
   credential: {
     label: 'Clave API o token de sesión',
     placeholder: 'sk-…',

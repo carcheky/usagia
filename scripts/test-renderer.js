@@ -224,6 +224,38 @@ t.check('una fila con cuotas: punto con el tono de la cuota, barra llena con lo 
   assert.strictEqual(metrics[1].querySelector('.metric-label').title, 'semanal: queda 72%');
 });
 
+t.check('el nombre de la fila es un boton que abre la pagina de uso del proveedor', () => {
+  const world = loadCard();
+  world.render(
+    basePayload([
+      {
+        id: 'claude',
+        label: 'Claude',
+        url: 'https://claude.ai/settings/usage',
+        status: 'ok',
+        primary: '',
+        metrics: [],
+      },
+    ])
+  );
+  const row = findAll(world.byId.rows, '.row')[0];
+  const name = row.querySelector('.name');
+  assert.strictEqual(name.tagName, 'button', 'el nombre tiene que ser pulsable');
+  assert.strictEqual(name.title, 'Abrir la página de uso de Claude');
+  let stopped = false;
+  name.listeners.click({ stopPropagation: () => (stopped = true) });
+  assert.deepStrictEqual(world.bridge.opened, ['https://claude.ai/settings/usage']);
+  assert.ok(stopped, 'el clic no debe propagarse');
+});
+
+t.check('sin pagina de uso el nombre no invita a pulsar', () => {
+  const world = loadCard();
+  world.render(basePayload([{ id: 'x', label: 'X', status: 'ok', primary: '', metrics: [] }]));
+  const name = findAll(world.byId.rows, '.row')[0].querySelector('.name');
+  assert.strictEqual(name.tagName, 'span');
+  assert.strictEqual(name.listeners.click, undefined);
+});
+
 t.check('una metrica SIN porcentaje no lleva barra; el SALDO se llena con lo que queda', () => {
   const world = loadCard();
   world.render(

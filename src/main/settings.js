@@ -206,6 +206,16 @@ function register(hooks = {}) {
     return { ok: true, path: file };
   });
 
+  // Abrir la web del proveedor: el "Obtener token" y el "Página del
+  // proveedor" de cada cuenta. Solo http(s): el renderer no elige otra cosa.
+  ipcMain.handle('settings:open', (_event, url) => {
+    if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) {
+      return { ok: false, error: 'url no válida' };
+    }
+    shell.openExternal(url);
+    return { ok: true };
+  });
+
   ipcMain.on('settings:close', () => {
     if (win && !win.isDestroyed()) win.close();
   });

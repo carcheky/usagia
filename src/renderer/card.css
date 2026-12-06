@@ -123,6 +123,36 @@ body {
   font-weight: 560;
 }
 
+/* El nombre es un boton que abre la pagina de uso del proveedor. Se quita el
+   aspecto de boton para que no compita con el resto de la fila; la flecha y
+   el subrayado al pasar el raton son la pista de que se puede pulsar. */
+.name.link {
+  background: transparent;
+  border: none;
+  font-family: inherit;
+  color: inherit;
+  padding: 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+}
+
+.name.link:hover {
+  color: #fff;
+  text-decoration: underline;
+}
+
+.name.link .ext {
+  font-size: 10px;
+  color: var(--fg-dim);
+  text-decoration: none;
+}
+
+.name.link:hover .ext {
+  color: var(--fg);
+}
+
 .source {
   font-size: 10.5px;
   color: var(--fg-dim);
