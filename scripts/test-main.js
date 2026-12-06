@@ -131,6 +131,7 @@ function makeElectron(userData, displays) {
     focus() { this.calls.push('focus'); }
     moveTop() { this.raised += 1; this.calls.push('moveTop'); }
     close() {}
+    getNativeWindowHandle() { return Buffer.alloc(8); }
     getBounds() { return { ...this.box }; }
     setBounds(box) { this.box = { ...this.box, ...box }; }
     getSize() { return [this.box.width, this.box.height]; }
@@ -237,6 +238,24 @@ async function boot({ config: initial = BASE, restart = false, displays = [PRIMA
     fake.anchorCalls += 1;
     return { rect: ICON, hidden: false };
   };
+  // Detector de «panel tapado» falso (el de verdad es PowerShell): responde
+  // `cover.covered` a los `cover.delayMs` (reloj falso), falla con `fail` y
+  // no responde nunca con `hang`.
+  fake.cover = { covered: false, by: 'Bloc de notas [Notepad]', delayMs: 20, fail: false, hang: false, calls: 0, warm: 0 };
+  const covered = require(path.join(root, 'covered'));
+  covered.check = () => {
+    fake.cover.calls += 1;
+    return new Promise((resolve, reject) => {
+      if (fake.cover.hang) return;
+      setTimeout(() => {
+        if (fake.cover.fail) reject(new Error('detector roto'));
+        else resolve({ covered: fake.cover.covered, by: fake.cover.by });
+      }, fake.cover.delayMs);
+    });
+  };
+  covered.warm = () => { fake.cover.warm += 1; };
+  covered.release = () => {};
+  covered.stop = () => {};
   require(path.join(root, 'main.js'));
   await flush();
   await advance(10);
@@ -567,6 +586,159 @@ t.check('fijado tampoco se cierra solo; el clic en el icono lo cierra igual', as
   assert.strictEqual(h.visible(), true);
   await click(h);
   assert.strictEqual(h.visible(), false);
+});
+
+/* ------------------------------------------- clic con el panel tapado */
+
+t.section('clic en el icono con el panel abierto pero TAPADO por otra ventana:');
+
+/** Eventos `panel` (con sus detalles) de debug.log. */
+const panelEvents = () =>
+  fs
+    .readFileSync(path.join(userData, 'debug.log'), 'utf8')
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => JSON.parse(line))
+    .filter((entry) => entry.panel);
+
+t.check('abierto + tapado: el clic lo sube al frente (sin soltarlo arriba ni robar foco) y NO lo cierra', async () => {
+  const h = await boot();
+  await click(h);
+  h.cover.covered = true;
+  const calls = await callsDuring(h, () => click(h));
+  assert.strictEqual(h.visible(), true, 'sigue abierto');
+  assert.ok(!calls.includes('hide'), `no se oculta: ${JSON.stringify(calls)}`);
+  assertRaisedOnce(calls, 'subir');
+  assert.strictEqual(h.win().aot, false, 'no se queda siempre encima');
+  assert.strictEqual(h.cover.calls, 1, 'se pregunto al detector');
+  h.cover.covered = false;
+  await click(h);
+  assert.strictEqual(h.visible(), false, 'ya a la vista, el siguiente clic lo cierra');
+});
+
+t.check('abierto + a la vista: el clic lo cierra (toggle de siempre)', async () => {
+  const h = await boot();
+  await click(h);
+  await click(h);
+  assert.strictEqual(h.visible(), false);
+  assert.strictEqual(h.cover.calls, 1, 'se pregunto al detector');
+});
+
+t.check('cerrado: el clic lo abre y lo sube sin preguntar al detector (y lo deja arrancado)', async () => {
+  const h = await boot();
+  h.cover.covered = true;
+  const calls = await callsDuring(h, () => click(h));
+  assert.strictEqual(h.visible(), true);
+  assertRaisedOnce(calls, 'abrir');
+  assert.strictEqual(h.cover.calls, 0, 'con el panel cerrado no hay nada que tapar');
+  assert.ok(h.cover.warm > 0, 'al abrir se calienta el detector para el siguiente clic');
+});
+
+t.check('con chincheta: el clic lo cierra aunque el detector dijera tapado (ni se le pregunta)', async () => {
+  const h = await boot({ config: { ...BASE, pinned: true } });
+  await click(h);
+  h.cover.covered = true;
+  await click(h);
+  assert.strictEqual(h.visible(), false);
+  assert.strictEqual(h.cover.calls, 0);
+});
+
+t.check('el detector falla: cae al toggle (cierra) y lo deja en la traza', async () => {
+  const h = await boot({ config: { ...BASE, debug: true } });
+  await click(h);
+  h.cover.fail = true;
+  await click(h);
+  assert.strictEqual(h.visible(), false, 'cerrado como siempre');
+  const last = panelEvents().filter((e) => e.panel === 'clic-icono').pop();
+  assert.ok(last, 'hay traza clic-icono');
+  assert.strictEqual(last.accion, 'cerrar');
+  assert.strictEqual(last.covered, null);
+  assert.ok(/roto/.test(last.error || ''), JSON.stringify(last));
+});
+
+t.check('el detector no responde: a los COVER_TIMEOUT_MS cae al toggle (cierra)', async () => {
+  const h = await boot({ config: { ...BASE, debug: true } });
+  await click(h);
+  h.cover.hang = true;
+  h.setCursor(OVER_ICON);
+  await advance(450);
+  h.tray().handlers.click();
+  await advance(h.panelLogic.COVER_TIMEOUT_MS - 50);
+  assert.strictEqual(h.visible(), true, 'mientras se espera, no se hace nada');
+  await advance(100);
+  assert.strictEqual(h.visible(), false, 'pasado el tope, cierra');
+  const last = panelEvents().filter((e) => e.panel === 'clic-icono').pop();
+  assert.strictEqual(last.accion, 'cerrar');
+  assert.ok(/tiempo/.test(last.error || ''), JSON.stringify(last));
+});
+
+t.check('doble clic rapido con el panel tapado: una sola accion (subido y abierto)', async () => {
+  const h = await boot();
+  await click(h);
+  h.cover.covered = true;
+  h.setCursor(OVER_ICON);
+  await advance(450);
+  h.tray().handlers.click();
+  await advance(100);
+  h.tray().handlers.click();
+  await advance(600);
+  assert.strictEqual(h.visible(), true);
+  assert.strictEqual(h.cover.calls, 1, 'el segundo clic del doble clic no cuenta');
+});
+
+t.check('un clic mientras se evalua el anterior no hace nada (ni cierra ni pregunta otra vez)', async () => {
+  const h = await boot();
+  await click(h);
+  h.cover.covered = true;
+  h.cover.delayMs = 900;
+  h.setCursor(OVER_ICON);
+  await advance(450);
+  h.tray().handlers.click();
+  await advance(500);
+  h.tray().handlers.click(); // fuera del filtro de 400 ms, pero con la consulta en marcha
+  await advance(600);
+  assert.strictEqual(h.visible(), true, 'subido, no cerrado');
+  assert.strictEqual(h.cover.calls, 1);
+});
+
+t.check('tras subirlo, el ocultado a los 10 s se rearma desde cero (como al abrir)', async () => {
+  const h = await boot();
+  await click(h);
+  h.setCursor(AWAY);
+  await advance(8000);
+  h.cover.covered = true;
+  // Clic sin pasar el raton por el icono (el sondeo no ve el puntero encima):
+  // lo que rearma la cuenta es la subida, no el hover.
+  h.tray().handlers.click();
+  await advance(9500);
+  assert.strictEqual(h.visible(), true, 'a los 9,5 s de subirlo sigue abierto');
+  await advance(1000);
+  assert.strictEqual(h.visible(), false, 'y a los 10 s se oculta');
+});
+
+t.check('si se oculta solo mientras se evalua, el clic lo abre (no lo deja cerrado)', async () => {
+  const h = await boot();
+  await click(h);
+  h.cover.hang = true;
+  await advance(450); // fuera del filtro del doble clic
+  h.tray().handlers.click();
+  h.card.hide();
+  await advance(h.panelLogic.COVER_TIMEOUT_MS + 100);
+  assert.strictEqual(h.visible(), true);
+});
+
+t.check('traza clic-icono en debug.log: accion, covered, por y ms', async () => {
+  const h = await boot({ config: { ...BASE, debug: true } });
+  await click(h);
+  h.cover.covered = true;
+  await click(h);
+  const clics = panelEvents().filter((e) => e.panel === 'clic-icono');
+  assert.strictEqual(clics[0].accion, 'abrir');
+  const subir = clics[clics.length - 1];
+  assert.strictEqual(subir.accion, 'subir');
+  assert.strictEqual(subir.covered, true);
+  assert.strictEqual(subir.por, 'Bloc de notas [Notepad]');
+  assert.ok(Number.isFinite(subir.ms), JSON.stringify(subir));
 });
 
 /* ------------------------------------------------------------ posicion */

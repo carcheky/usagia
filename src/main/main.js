@@ -8,6 +8,7 @@ const config = require('./config');
 const card = require('./card');
 const cardState = require('./card-state');
 const hover = require('./hover');
+const covered = require('./covered');
 const panelLogic = require('./panel-logic');
 const { createPanelTrace } = require('./panel-trace');
 const instances = require('./instances');
@@ -870,31 +871,99 @@ function broadcast(force = false) {
 
 /* -------------------------------------------------------------------- init */
 
+/**
+ * ¿Esta el panel tapado por otra ventana? (covered.js; en Windows,
+ * panel-covered.ps1). Nunca falla: un error o pasar de COVER_TIMEOUT_MS da
+ * `covered: null`, y el clic hace lo de siempre (cerrar).
+ * @returns {Promise<{covered: boolean|null, by?: string, error?: string}>}
+ */
+function detectCovered() {
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (res) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      resolve(res);
+    };
+    const timer = setTimeout(
+      () => finish({ covered: null, error: `sin respuesta a tiempo (${panelLogic.COVER_TIMEOUT_MS} ms)` }),
+      panelLogic.COVER_TIMEOUT_MS
+    );
+    let pending;
+    try {
+      pending = Promise.resolve(covered.check(card.nativeHandle()));
+    } catch (err) {
+      pending = Promise.reject(err);
+    }
+    pending.then(
+      (res) => finish(res && typeof res === 'object' ? res : { covered: null, error: 'respuesta vacia' }),
+      (err) => finish({ covered: null, error: (err && err.message) || String(err) })
+    );
+  });
+}
+
+/** Hace lo que toca con un clic en el icono (panelLogic.accionAlClicar) y lo traza. */
+function clickAction({ covered: tapado, por, ms, error }) {
+  const accion = panelLogic.accionAlClicar({
+    visible: card.isVisible(),
+    pinned: Boolean(config.load().pinned),
+    covered: tapado,
+  });
+  panelTrace('clic-icono', { accion, covered: tapado, por, ms, ...(error ? { error } : {}) });
+  if (accion === 'cerrar') {
+    console.log('[usagia] panel cerrado con clic');
+    panelTrace('cerrado-con-clic');
+    card.hide();
+    return;
+  }
+  if (accion === 'subir') {
+    console.log(`[usagia] panel tapado (${por}): subido con clic`);
+    // Vuelve a estar a la vista: el ocultado a los 10 s cuenta desde ahora.
+    autoHideSince = null;
+    card.raise();
+    return;
+  }
+  console.log('[usagia] panel abierto con clic');
+  panelTrace('abierto-con-clic', { pinned: Boolean(config.load().pinned), ancla: currentAnchor() });
+  refreshAnchor().finally(() => {
+    card.show();
+    broadcast();
+    refreshIfStale();
+    checkUpdatesOnPanelShown();
+  });
+}
+
 function createTray() {
   tray = new Tray(iconFor('neutral'));
   let lastClickAt = 0;
+  // Consulta de «tapado» en marcha: un clic que llega mientras tanto no
+  // cuenta (si no, podria cerrar el panel que la consulta va a subir).
+  let evaluating = false;
   tray.on('click', () => {
     // Un doble clic genera dos eventos: se ignora el segundo para que la
     // tarjeta no se fije y se suelte a la vez.
     const now = Date.now();
     if (now - lastClickAt < 400) return;
     lastClickAt = now;
-
-    // Clic: abre o cierra el panel. Cierra tambien un panel fijado: es la
-    // forma explicita de quitarlo sin desfijarlo.
-    if (card.isVisible()) {
-      console.log('[usagia] panel cerrado con clic');
-      panelTrace('cerrado-con-clic');
-      card.hide();
+    if (evaluating) {
+      panelTrace('clic-icono-ignorado', { motivo: 'consultando si esta tapado' });
       return;
     }
-    console.log('[usagia] panel abierto con clic');
-    panelTrace('abierto-con-clic', { pinned: Boolean(config.load().pinned), ancla: currentAnchor() });
-    refreshAnchor().finally(() => {
-      card.show();
-      broadcast();
-      refreshIfStale();
-      checkUpdatesOnPanelShown();
+
+    // Clic: abre o cierra el panel; si esta abierto pero otra ventana lo ha
+    // tapado (sin chincheta), lo sube al frente. Cierra tambien un panel
+    // fijado: es la forma explicita de quitarlo sin desfijarlo.
+    const pinned = Boolean(config.load().pinned);
+    if (!panelLogic.debeConsultarTapado({ visible: card.isVisible(), pinned })) {
+      clickAction({ covered: null, por: pinned && card.isVisible() ? 'chincheta' : '', ms: 0 });
+      return;
+    }
+    evaluating = true;
+    const started = Date.now();
+    detectCovered().then((res) => {
+      evaluating = false;
+      clickAction({ covered: res.covered, por: res.by || '', ms: Date.now() - started, error: res.error });
     });
   });
   tray.on('right-click', () => tray.popUpContextMenu(buildMenu()));
@@ -927,6 +996,11 @@ function createCard() {
     // Y el tooltip nativo se vacia con la tarjeta abierta (Windows lo pinta
     // encima y tapa sus botones) y vuelve al cerrarse.
     updateTooltip();
+    // El detector de «tapado» (PowerShell en Windows) se arranca con el panel
+    // a la vista, para que el clic no espere su arranque, y se para un rato
+    // despues de cerrarlo.
+    if (card.isVisible()) covered.warm();
+    else covered.release();
   });
 }
 
@@ -1336,4 +1410,5 @@ app.on('will-quit', () => {
   clearInterval(pollTimer);
   clearInterval(updateCheckTimer);
   if (updateCheckStart) clearTimeout(updateCheckStart);
+  covered.stop();
 });

@@ -6,7 +6,9 @@
  *
  * Comportamiento fijo:
  *   - pasar el raton por el icono -> solo el tooltip nativo del sistema;
- *   - clic en el icono -> abre el panel; el siguiente clic lo cierra;
+ *   - clic en el icono -> abre el panel; el siguiente clic lo cierra, salvo
+ *     que otra ventana lo haya tapado (sin chincheta): entonces lo sube al
+ *     frente (accionAlClicar);
  *   - sin chincheta, el panel se oculta solo a los AUTO_HIDE_MS (10 s) con el
  *     raton fuera del icono y del panel (y sin arrastrarlo). Con chincheta no
  *     se cierra solo nunca. Ni el foco ni un clic fuera lo cierran;
@@ -61,6 +63,40 @@ function autoOcultar({ visible, pinned, dragging, overIcon, overCard, awaySince,
   if (!visible || pinned || dragging || overIcon || overCard) return { awaySince: null, ocultar: false };
   const since = Number.isFinite(awaySince) ? awaySince : now;
   return { awaySince: since, ocultar: now - since >= delayMs };
+}
+
+/**
+ * Tope para saber si el panel esta tapado (covered.js) al hacer clic en el
+ * icono. Pasado, el clic hace lo de siempre (cerrar) y queda en la traza.
+ */
+const COVER_TIMEOUT_MS = 1500;
+
+/**
+ * ¿Hay que preguntar si el panel esta tapado antes de decidir el clic? Solo
+ * abierto y sin chincheta: cerrado se abre sin mas, y fijado va siempre
+ * encima (el clic lo cierra).
+ */
+function debeConsultarTapado({ visible, pinned }) {
+  return Boolean(visible) && !pinned;
+}
+
+/**
+ * Que hace un clic en el icono:
+ *   - cerrado -> 'abrir' (al frente, card.show);
+ *   - abierto sin chincheta y TAPADO por otra ventana -> 'subir' (al frente,
+ *     sin cerrarlo);
+ *   - abierto y a la vista, fijado, o sin saber si esta tapado -> 'cerrar'.
+ *
+ * @param {object} e
+ * @param {boolean} e.visible panel abierto
+ * @param {boolean} e.pinned chincheta
+ * @param {boolean|null} e.covered tapado (solo `true` cuenta; null = no se sabe)
+ * @returns {'abrir'|'subir'|'cerrar'}
+ */
+function accionAlClicar({ visible, pinned, covered }) {
+  if (!visible) return 'abrir';
+  if (pinned) return 'cerrar';
+  return covered === true ? 'subir' : 'cerrar';
 }
 
 /**
@@ -159,6 +195,9 @@ module.exports = {
   normalizePinned,
   AUTO_HIDE_MS,
   autoOcultar,
+  COVER_TIMEOUT_MS,
+  debeConsultarTapado,
+  accionAlClicar,
   DRAG_IDLE_MS,
   arrastreVigente,
   dragPosition,
