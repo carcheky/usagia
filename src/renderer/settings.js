@@ -7,6 +7,7 @@ const accountsEl = document.getElementById('accounts');
 const emptyEl = document.getElementById('empty');
 const statusEl = document.getElementById('status');
 const refreshEl = document.getElementById('refresh');
+const fastRefreshEl = document.getElementById('fastRefresh');
 const debugEl = document.getElementById('debug');
 const updateCheckEl = document.getElementById('updateCheck');
 const updateAutoDownloadEl = document.getElementById('updateAutoDownload');
@@ -388,6 +389,7 @@ document.getElementById('save').addEventListener('click', async () => {
       general: {
         // Vacio = no cambiar (null), nunca 0: `Number('')` es 0.
         refreshSeconds: numberOrNull(refreshEl.value),
+        fastRefreshSeconds: fastRefreshEl ? numberOrNull(fastRefreshEl.value) : null,
         debug: debugEl.checked,
         updateCheck: updateCheckEl.checked,
         updateAutoDownload: updateAutoDownloadEl.checked,
@@ -476,6 +478,7 @@ async function init() {
     }));
     const general = data.general || {};
     refreshEl.value = general.refreshSeconds ?? 120;
+    if (fastRefreshEl) fastRefreshEl.value = general.fastRefreshSeconds ?? 30;
     debugEl.checked = general.debug === true;
     updateCheckEl.checked = general.updateCheck !== false;
     updateAutoDownloadEl.checked = general.updateAutoDownload !== false;

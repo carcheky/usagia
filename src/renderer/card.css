@@ -75,21 +75,20 @@ body {
   background: rgba(255, 255, 255, 0.09);
 }
 
-/* «Fijar» activo: el boton se queda marcado mientras el panel esta fijado. */
-.pin.active {
+/* Chincheta activa y refresco rapido activo (doble clic en ↻): el boton se
+   queda marcado mientras dura, con el mismo estilo. */
+.pin.active,
+.refresh.active {
   color: var(--fg);
   background: rgba(91, 141, 239, 0.28);
 }
 
-/* Mientras hay un refresco en marcha el boton gira y no se puede volver a
-   pulsar: el estado lo manda el proceso principal (`refreshing`). */
+/* Mientras hay un refresco en marcha el boton gira y un clic no pide otro
+   (el doble clic si llega): el estado lo manda el proceso principal
+   (`refreshing`). */
 .refresh.busy {
   animation: spin 0.9s linear infinite;
   cursor: progress;
-}
-
-.refresh:disabled {
-  opacity: 0.55;
 }
 
 @keyframes spin {

@@ -371,6 +371,35 @@ t.check('hoverCloseDelayMs (el cierre diferido que ya no existe) se descarta al 
   assert.ok(!('hoverCloseDelayMs' in JSON.parse(fs.readFileSync(config.configPath(), 'utf8'))), 'ni a la fuerza');
 });
 
+t.check('refresco rapido: fastRefresh booleano (false) y fastRefreshSeconds 30 por defecto, minimo 15', () => {
+  t.writeFile(config.configPath(), {});
+  config.invalidate();
+  assert.strictEqual(config.load().fastRefresh, false);
+  assert.strictEqual(config.load().fastRefreshSeconds, 30);
+  assert.strictEqual(config.MIN_FAST_REFRESH_SECONDS, 15);
+  for (const [value, expected] of [[45, 45], [44.6, 45], [5, 15], [0, 30], ['x', 30], [null, 30], [-3, 30]]) {
+    t.writeFile(config.configPath(), { fastRefreshSeconds: value, fastRefresh: 'si' });
+    config.invalidate();
+    assert.strictEqual(config.load().fastRefreshSeconds, expected, JSON.stringify(value));
+    assert.strictEqual(config.load().fastRefresh, false, 'lo que no es true vale false');
+  }
+  t.writeFile(config.configPath(), { fastRefresh: true });
+  config.invalidate();
+  assert.strictEqual(config.load().fastRefresh, true);
+});
+
+t.check('settings: fastRefreshSeconds vacio no entra en el parche, se acota a 15 y la ventana lo recibe', () => {
+  for (const empty of [undefined, null, '', 0, -5, 'abc']) {
+    assert.deepStrictEqual(settings.generalPatch({ fastRefreshSeconds: empty }), {}, JSON.stringify(empty));
+  }
+  assert.deepStrictEqual(settings.generalPatch({ fastRefreshSeconds: '20' }), { fastRefreshSeconds: 20 });
+  assert.deepStrictEqual(settings.generalPatch({ fastRefreshSeconds: 3 }), { fastRefreshSeconds: 15 });
+  assert.deepStrictEqual(settings.generalPatch({ fastRefresh: true }), {}, 'el estado lo cambia el doble clic, no la ventana');
+  t.writeFile(config.configPath(), { fastRefreshSeconds: 40 });
+  config.invalidate();
+  assert.strictEqual(settings.snapshot().general.fastRefreshSeconds, 40);
+});
+
 t.check('panelPosition: {x, y} finitos (redondeados) o null', () => {
   for (const [value, expected] of [
     [{ x: 1.6, y: -2.2 }, { x: 2, y: -2 }],

@@ -651,4 +651,78 @@ t.check('abrir, fijar, mover, colocar junto al icono y cerrar quedan en debug.lo
   assert.ok(!events.some((e) => /cierre/.test(e)), 'ya no hay trazas de cierre automatico');
 });
 
+/* ---------------------------------------------------- refresco rapido */
+
+t.section('refresco rapido (doble clic en el boton de actualizar):');
+
+/** Refrescos hechos: con el modo debug cada uno deja una linea `results` en debug.log. */
+const refreshes = () => {
+  const file = path.join(userData, 'debug.log');
+  if (!fs.existsSync(file)) return 0;
+  return fs.readFileSync(file, 'utf8').split('\n').filter((line) => line.includes('"results"')).length;
+};
+const FAST = { ...BASE, debug: true, refreshSeconds: 120 };
+
+t.check('doble clic -> 0 refrescos extra y luego uno cada 30 s; el estado lo lleva al panel', async () => {
+  const h = await boot({ config: FAST });
+  await advance(1000);
+  const start = refreshes();
+  h.ipc['card:fast-refresh']({});
+  await flush();
+  assert.strictEqual(refreshes(), start, 'el doble clic no refresca por si mismo');
+  assert.strictEqual(h.disk().fastRefresh, true, 'se guarda en config.json');
+  await advance(29000);
+  assert.strictEqual(refreshes(), start, 'antes de 30 s, nada');
+  await advance(1000);
+  assert.strictEqual(refreshes(), start + 1, 'a los 30 s');
+  await advance(60000);
+  assert.strictEqual(refreshes(), start + 3, 'y cada 30 s');
+  await click(h);
+  assert.strictEqual(h.lastState().fastRefresh, true, 'el boton sale marcado');
+  assert.strictEqual(h.lastState().fastRefreshSeconds, 30);
+});
+
+t.check('otro doble clic -> vuelve al intervalo normal (refreshSeconds)', async () => {
+  const h = await boot({ config: FAST });
+  h.ipc['card:fast-refresh']({});
+  await advance(30000);
+  h.ipc['card:fast-refresh']({});
+  await flush();
+  assert.strictEqual(h.disk().fastRefresh, false);
+  const start = refreshes();
+  await advance(119000);
+  assert.strictEqual(refreshes(), start, 'ya no cada 30 s');
+  await advance(1000);
+  assert.strictEqual(refreshes(), start + 1, 'cada 120 s, como antes');
+});
+
+t.check('reinicio simulado -> sigue activo (y el boton marcado)', async () => {
+  let h = await boot({ config: FAST });
+  h.ipc['card:fast-refresh']({});
+  h = await boot({ restart: true });
+  const start = refreshes();
+  await advance(30000);
+  assert.strictEqual(refreshes(), start + 1, 'tras reiniciar sigue cada 30 s');
+  await click(h);
+  assert.strictEqual(h.lastState().fastRefresh, true);
+});
+
+t.check('cambiar fastRefreshSeconds en los ajustes reprograma en caliente; vacio no cambia; minimo 15', async () => {
+  const h = await boot({ config: { ...FAST, fastRefresh: true } });
+  await h.handles['settings:save']({}, { accounts: BASE.accounts, general: { fastRefreshSeconds: 45 } });
+  await flush();
+  const start = refreshes();
+  await advance(44000);
+  assert.strictEqual(refreshes(), start, 'no a los 30 s');
+  await advance(1000);
+  assert.strictEqual(refreshes(), start + 1, 'a los 45 s');
+  for (const empty of [null, '', Number('')]) {
+    await h.handles['settings:save']({}, { accounts: BASE.accounts, general: { fastRefreshSeconds: empty } });
+    assert.strictEqual(h.disk().fastRefreshSeconds, 45, `vacio (${JSON.stringify(empty)}) no cambia`);
+  }
+  await h.handles['settings:save']({}, { accounts: BASE.accounts, general: { fastRefreshSeconds: 5 } });
+  assert.strictEqual(h.config.load().fastRefreshSeconds, 15, 'no baja de 15 s');
+  assert.strictEqual((await h.handles['settings:get']({})).general.fastRefreshSeconds, 15, 'la ventana lo pinta');
+});
+
 t.finish('OK: el proceso principal hace lo que promete el panel', () => t.removeDir(home));

@@ -122,6 +122,7 @@ function snapshot() {
     accounts: instances.list(),
     general: {
       refreshSeconds: cfg.refreshSeconds,
+      fastRefreshSeconds: cfg.fastRefreshSeconds,
       debug: cfg.debug,
       updateCheck: cfg.updateCheck,
       updateChannel: cfg.updateChannel,
@@ -170,6 +171,10 @@ function generalPatch(raw) {
   // (`Number('')` es 0, que es como llegaba un campo vacio antes.)
   const refresh = positiveNumber(general.refreshSeconds);
   if (refresh !== null) patch.refreshSeconds = Math.max(30, Math.round(refresh));
+  // Refresco rapido (doble clic en ↻): mismo criterio, con su propio suelo.
+  // El estado (activo o no) no pasa por aqui: lo alterna el doble clic.
+  const fast = positiveNumber(general.fastRefreshSeconds);
+  if (fast !== null) patch.fastRefreshSeconds = Math.max(config.MIN_FAST_REFRESH_SECONDS, Math.round(fast));
   // OJO: `showOnHover`, `hoverMode` y `hoverCloseDelayMs` ya no existen (el
   // raton no tiene ajustes y el panel no se cierra solo). Si alguien los
   // manda, se ignoran. `pinned` y `panelPosition` tampoco pasan por aqui: los

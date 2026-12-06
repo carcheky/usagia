@@ -111,12 +111,40 @@ gearEl?.addEventListener('click', (event) => {
   window.usagia?.settings();
 });
 
-// Boton de refrescar, al lado del de configuracion: pide los datos ya, sin
-// esperar al siguiente ciclo automatico. Mientras el proceso principal tiene
-// un refresco en marcha (`payload.refreshing`) el boton gira y no responde.
+// Boton de refrescar, al lado del de configuracion:
+//   - clic: pide los datos ya, sin esperar al siguiente ciclo automatico;
+//   - doble clic: alterna el refresco rapido (cada `fastRefreshSeconds`).
+// Un doble clic genera antes dos `click`: para que no dispare ademas un
+// refresco simple, el del clic se aplaza el umbral de doble clic de Windows
+// (500 ms por defecto) y se cancela si llega el segundo clic (`detail` >= 2)
+// o el `dblclick`. Mientras hay un refresco en marcha (`payload.refreshing`)
+// el boton gira y el clic no pide otro, pero NO se deshabilita: un boton
+// deshabilitado no recibe el doble clic, y con el refresco rapido activo
+// refresca a menudo.
+const DOUBLE_CLICK_MS = 500;
+let pendingRefresh = null;
+let refreshBusy = false;
+function cancelPendingRefresh() {
+  if (pendingRefresh) clearTimeout(pendingRefresh);
+  pendingRefresh = null;
+}
 refreshEl?.addEventListener('click', (event) => {
   event.stopPropagation();
-  window.usagia?.refresh();
+  if (event.detail >= 2) {
+    // Segundo clic de un doble clic: ni refresco simple ni otro aplazado.
+    cancelPendingRefresh();
+    return;
+  }
+  cancelPendingRefresh();
+  pendingRefresh = setTimeout(() => {
+    pendingRefresh = null;
+    if (!refreshBusy) window.usagia?.refresh();
+  }, DOUBLE_CLICK_MS);
+});
+refreshEl?.addEventListener('dblclick', (event) => {
+  event.stopPropagation();
+  cancelPendingRefresh();
+  window.usagia?.fastRefresh?.();
 });
 
 // «Releases»: abre la pagina de releases. El renderer NO manda ninguna URL: el
@@ -725,9 +753,21 @@ function renderChrome(payload) {
   updatedEl.textContent = payload.refreshing ? 'actualizando…' : relativeTime(payload.updatedAt);
   if (refreshEl) {
     const busy = Boolean(payload.refreshing);
+    refreshBusy = busy;
     refreshEl.classList.toggle('busy', busy);
-    refreshEl.disabled = busy;
-    refreshEl.title = busy ? 'Actualizando…' : 'Actualizar ahora';
+    // Sin `disabled`: el doble clic tiene que llegar tambien mientras gira.
+    refreshEl.disabled = false;
+    refreshEl.setAttribute?.('aria-busy', busy ? 'true' : 'false');
+    // Refresco rapido: marcado como la chincheta activa.
+    const fast = Boolean(payload.fastRefresh);
+    const seconds = Number(payload.fastRefreshSeconds) || 30;
+    refreshEl.classList.toggle('active', fast);
+    refreshEl.setAttribute?.('aria-pressed', fast ? 'true' : 'false');
+    refreshEl.title = busy
+      ? 'Actualizando…'
+      : fast
+        ? `Actualizando cada ${seconds} s · Clic: actualizar · Doble clic: volver al intervalo normal`
+        : `Clic: actualizar · Doble clic: actualizar cada ${seconds} s`;
   }
   if (hintEl) {
     // Los botones (refrescar, releases, fijar y configuracion) van al pie, al

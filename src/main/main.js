@@ -791,6 +791,10 @@ function broadcast(force = false) {
   const payload = {
     updatedAt: state.updatedAt,
     refreshing: state.refreshing,
+    // Refresco rapido (doble clic en ↻): el boton se marca y su tooltip dice
+    // el intervalo.
+    fastRefresh: Boolean(config.load().fastRefresh),
+    fastRefreshSeconds: config.load().fastRefreshSeconds,
     // «Fijar»: siempre encima y sin cierre automatico (persistente).
     pinned: Boolean(config.load().pinned),
     // El tope de la tarjeta: lo aplica el renderer como max-height, para
@@ -888,18 +892,39 @@ function createCard() {
 }
 
 /**
- * (Re)programa el refresco periodico con el intervalo de la configuracion.
- * Se llama al arrancar y cada vez que se guarda la configuracion: antes el
- * intervalo se leia una sola vez y cambiar "Actualizar cada" no hacia nada
- * hasta reiniciar la app.
+ * (Re)programa el refresco periodico con el intervalo de la configuracion:
+ * `fastRefreshSeconds` con el refresco rapido activo (doble clic en ↻) y
+ * `refreshSeconds` si no. Se llama al arrancar, al guardar la configuracion
+ * y al alternar el refresco rapido: los cambios se notan sin reiniciar.
  */
 function scheduleRefresh() {
   if (refreshTimer) clearInterval(refreshTimer);
-  const seconds = Math.max(30, Number(config.load().refreshSeconds) || config.DEFAULTS.refreshSeconds);
+  const cfg = config.load();
+  const seconds = cfg.fastRefresh
+    ? Math.max(config.MIN_FAST_REFRESH_SECONDS, Number(cfg.fastRefreshSeconds) || config.DEFAULTS.fastRefreshSeconds)
+    : Math.max(30, Number(cfg.refreshSeconds) || config.DEFAULTS.refreshSeconds);
   refreshTimer = setInterval(() => refresh(), seconds * 1000);
   if (process.argv.includes('--verbose')) {
-    console.log(`[usagia] refresco cada ${seconds} s`);
+    console.log(`[usagia] refresco cada ${seconds} s${cfg.fastRefresh ? ' (rapido)' : ''}`);
   }
+}
+
+/**
+ * Doble clic en ↻: alterna el refresco rapido, lo guarda (sobrevive a un
+ * reinicio, como la chincheta) y reprograma el temporizador. No refresca por
+ * si mismo: el siguiente refresco llega al cumplirse el intervalo nuevo.
+ */
+function toggleFastRefresh() {
+  const next = !config.load().fastRefresh;
+  try {
+    config.save({ fastRefresh: next });
+  } catch (err) {
+    console.log(`[usagia] no se pudo guardar el refresco rapido: ${err.message}`);
+    return;
+  }
+  scheduleRefresh();
+  panelTrace('refresco-rapido', { activo: next, segundos: config.load().fastRefreshSeconds });
+  broadcast();
 }
 
 /**
@@ -1055,6 +1080,8 @@ app.whenReady().then(async () => {
     }
   });
   ipcMain.on('card:refresh', () => refresh());
+  // Doble clic en ↻: refresco rapido si/no.
+  ipcMain.on('card:fast-refresh', () => toggleFastRefresh());
   ipcMain.on('card:open', (_event, url) => {
     if (url && /^https?:\/\//.test(url)) shell.openExternal(url);
   });

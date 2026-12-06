@@ -9,6 +9,8 @@ contextBridge.exposeInMainWorld('usagia', {
   onHidden: (callback) => ipcRenderer.on('card:hidden', () => callback()),
   reportSize: (size) => ipcRenderer.send('card:size', size),
   refresh: () => ipcRenderer.send('card:refresh'),
+  // Doble clic en ↻: alterna el refresco rapido (el main guarda el estado).
+  fastRefresh: () => ipcRenderer.send('card:fast-refresh'),
   open: (url) => ipcRenderer.send('card:open', url),
   settings: () => ipcRenderer.send('card:settings'),
   // «Releases» y «Fijar»: sin argumentos; el main decide la URL y el valor.

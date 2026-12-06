@@ -43,6 +43,7 @@ class FakeElement {
     this.disabled = false;
     this.placeholder = '';
     this.dataset = {};
+    this.attributes = {};
     this.classList = {
       add: (c) => {
         if (!this.classList.contains(c)) this.className = `${this.className} ${c}`.trim();
@@ -61,6 +62,12 @@ class FakeElement {
       },
       contains: (c) => this.className.split(/\s+/).includes(c),
     };
+  }
+  setAttribute(name, value) {
+    this.attributes[name] = String(value);
+  }
+  getAttribute(name) {
+    return name in this.attributes ? this.attributes[name] : null;
   }
   get textContent() {
     return this._text;
@@ -173,6 +180,7 @@ function loadCard({ noRaf = false } = {}) {
     refreshes: 0,
     releases: 0,
     pins: 0,
+    fastToggles: 0,
     drags: [],
   };
   const winListeners = {};
@@ -204,6 +212,9 @@ function loadCard({ noRaf = false } = {}) {
       },
       pin: () => {
         bridge.pins += 1;
+      },
+      fastRefresh: () => {
+        bridge.fastToggles += 1;
       },
       dragStart: (point) => bridge.drags.push(['start', point]),
       dragMove: (point) => bridge.drags.push(['move', point]),
@@ -307,25 +318,71 @@ t.check('al cargar avisa de que esta lista y se suscribe al estado', () => {
   assert.ok(stopped);
 });
 
-t.check('el boton de refrescar esta al lado del de configuracion y pide datos sin esperar al ciclo', () => {
-  const world = loadCard();
-  // Sin refresco en marcha: se puede pulsar y avisa al proceso principal.
+/** Eventos del raton sobre un boton: un clic (con su `detail`) o el dblclick. */
+const tap = (el, type, detail = 1) => {
   let stopped = false;
-  world.render(basePayload([]));
-  assert.strictEqual(world.byId.refresh.disabled, false);
-  assert.ok(!world.byId.refresh.classList.contains('busy'));
-  world.byId.refresh.listeners.click({ stopPropagation: () => (stopped = true) });
-  assert.strictEqual(world.bridge.refreshes, 1);
-  assert.ok(stopped, 'el clic no debe propagarse');
+  el.listeners[type]({ detail, stopPropagation: () => (stopped = true) });
+  return stopped;
+};
 
-  // Refrescando: gira, queda deshabilitado y no se repite la peticion.
-  world.render(basePayload([], { refreshing: true }));
-  assert.strictEqual(world.byId.refresh.disabled, true);
-  assert.ok(world.byId.refresh.classList.contains('busy'));
-  assert.strictEqual(world.byId.refresh.title, 'Actualizando…');
+t.check('el boton de refrescar: un clic simple pide datos una vez (tras el umbral del doble clic)', () => {
+  const world = loadCard();
   world.render(basePayload([]));
+  assert.ok(!world.byId.refresh.classList.contains('busy'));
+  assert.ok(tap(world.byId.refresh, 'click'), 'el clic no debe propagarse');
+  // Espera el umbral de doble clic de Windows (500 ms): si fuera el primero
+  // de un doble clic, no debe refrescar.
+  world.advance(499);
+  assert.strictEqual(world.bridge.refreshes, 0);
+  world.advance(1);
+  assert.strictEqual(world.bridge.refreshes, 1, 'un refresco');
+  world.advance(5000);
+  assert.strictEqual(world.bridge.refreshes, 1, 'y solo uno');
+});
+
+t.check('refrescando: gira pero NO se deshabilita (el doble clic tiene que llegar) y un clic no repite la peticion', () => {
+  const world = loadCard();
+  world.render(basePayload([], { refreshing: true }));
+  assert.ok(world.byId.refresh.classList.contains('busy'));
   assert.strictEqual(world.byId.refresh.disabled, false);
-  assert.strictEqual(world.byId.refresh.title, 'Actualizar ahora');
+  assert.strictEqual(world.byId.refresh.title, 'Actualizando…');
+  tap(world.byId.refresh, 'click');
+  world.advance(1000);
+  assert.strictEqual(world.bridge.refreshes, 0, 'refrescando, el clic no pide otro');
+  tap(world.byId.refresh, 'click');
+  tap(world.byId.refresh, 'click', 2);
+  tap(world.byId.refresh, 'dblclick', 2);
+  assert.strictEqual(world.bridge.fastToggles, 1, 'el doble clic si llega');
+  world.render(basePayload([]));
+  assert.ok(!world.byId.refresh.classList.contains('busy'));
+});
+
+t.check('doble clic en el boton de refrescar: alterna el refresco rapido y NO refresca dos veces', () => {
+  const world = loadCard();
+  world.render(basePayload([]));
+  tap(world.byId.refresh, 'click', 1);
+  world.advance(200);
+  tap(world.byId.refresh, 'click', 2);
+  assert.ok(tap(world.byId.refresh, 'dblclick', 2), 'el doble clic no se propaga');
+  world.advance(5000);
+  assert.strictEqual(world.bridge.fastToggles, 1, 'alterna una vez');
+  assert.strictEqual(world.bridge.refreshes, 0, 'sin refrescos simples');
+});
+
+t.check('refresco rapido activo: el boton queda marcado como la chincheta y su tooltip dice el intervalo', () => {
+  const world = loadCard();
+  world.render(basePayload([], { fastRefresh: false, fastRefreshSeconds: 30 }));
+  assert.ok(!world.byId.refresh.classList.contains('active'));
+  assert.strictEqual(world.byId.refresh.title, 'Clic: actualizar · Doble clic: actualizar cada 30 s');
+  world.render(basePayload([], { fastRefresh: true, fastRefreshSeconds: 45 }));
+  assert.ok(world.byId.refresh.classList.contains('active'), 'marcado');
+  assert.strictEqual(world.byId.refresh.getAttribute('aria-pressed'), 'true');
+  assert.strictEqual(
+    world.byId.refresh.title,
+    'Actualizando cada 45 s · Clic: actualizar · Doble clic: volver al intervalo normal'
+  );
+  const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'card.css'), 'utf8');
+  assert.ok(/\.refresh\.active/.test(css) && /\.pin\.active,\s*\n?\s*\.refresh\.active|\.refresh\.active,\s*\n?\s*\.pin\.active/.test(css), 'mismo estilo que la chincheta activa');
 });
 
 t.check('una fila con cuotas: punto con el tono de la cuota, barra llena con lo CONSUMIDO y reinicio al lado', () => {
@@ -1309,7 +1366,7 @@ function loadSettings({
   autoUpdate = { ok: true },
 } = {}) {
   const ids = [
-    'accounts', 'empty', 'status', 'refresh', 'debug',
+    'accounts', 'empty', 'status', 'refresh', 'fastRefresh', 'debug',
     'updateCheck', 'updateAutoDownload', 'updateInstallOnQuit', 'updateChannel',
     'checkNow', 'applyUpdate', 'versionInfo', 'updateStatus', 'add', 'save', 'cancel', 'reveal',
   ];
@@ -1333,6 +1390,7 @@ function loadSettings({
         accounts: [],
         general: {
           refreshSeconds: 120,
+          fastRefreshSeconds: 30,
           debug: false,
           updateCheck: true,
           updateAutoDownload: true,
@@ -1414,6 +1472,23 @@ t.check('al guardar no manda hoverMode, showOnHover ni hoverCloseDelayMs (el pan
     assert.ok(!(key in world.bridge.saved.general), `no se manda ${key}`);
   }
   assert.strictEqual(world.bridge.saved.general.refreshSeconds, 120);
+});
+
+t.check('refresco rapido en los ajustes: se pinta, se guarda y vacio va como null', async () => {
+  const world = loadSettings({ general: { fastRefreshSeconds: 45 } });
+  await settle();
+  assert.strictEqual(world.byId.fastRefresh.value, 45);
+  await world.byId.save.listeners.click({});
+  await settle();
+  assert.strictEqual(world.bridge.saved.general.fastRefreshSeconds, 45);
+  world.byId.fastRefresh.value = '';
+  await world.byId.save.listeners.click({});
+  await settle();
+  assert.strictEqual(world.bridge.saved.general.fastRefreshSeconds, null);
+  const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'settings.html'), 'utf8');
+  assert.ok(/Refresco rápido cada \(segundos\)/.test(html), 'la etiqueta');
+  assert.ok(/id="fastRefresh"[^>]*min="15"/.test(html), 'el campo con su minimo');
+  assert.ok(/doble clic en ↻ para activarlo/i.test(html), 'la ayuda');
 });
 
 t.check('un campo vacio se manda como vacio (null), no como 0', async () => {

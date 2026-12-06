@@ -40,6 +40,14 @@
           <span>Actualizar cada (segundos)</span>
           <input type="number" id="refresh" min="30" step="10" />
         </label>
+        <label class="field">
+          <span>Refresco rápido cada (segundos)</span>
+          <input type="number" id="fastRefresh" min="15" step="5" />
+        </label>
+        <p class="hint">
+          Doble clic en ↻ para activarlo (el botón queda marcado) y otro doble clic para volver al
+          intervalo normal. Mínimo 15 s.
+        </p>
         <label class="check" style="margin-top: 8px;">
           <input type="checkbox" id="debug" />
           <span>Modo debug (guarda las respuestas y lo que hace el panel en debug.log, y comprueba actualizaciones al abrir el panel)</span>

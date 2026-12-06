@@ -8,6 +8,11 @@ const crypto = require('./crypto');
 const DEFAULTS = {
   // Cada cuánto se refrescan los datos en segundo plano (segundos).
   refreshSeconds: 120,
+  // Refresco rapido: doble clic en ↻ lo alterna. Activado, se refresca cada
+  // `fastRefreshSeconds` en vez de cada `refreshSeconds`. Se guarda, como la
+  // chincheta, para que el boton salga marcado al arrancar.
+  fastRefresh: false,
+  fastRefreshSeconds: 30,
   // Chincheta del panel: true = siempre encima (alwaysOnTop). No tiene nada
   // que ver con cerrarlo: el panel solo se abre y se cierra con un clic en el
   // icono, nunca solo. El raton no tiene ajustes: hover = tooltip del sistema
@@ -49,6 +54,16 @@ const DEFAULTS = {
 // (y desaparecen del fichero en el siguiente guardado).
 // `hoverCloseDelayMs` era el cierre diferido del panel, que ya no existe.
 const OBSOLETE_KEYS = ['hoverMode', 'showOnHover', 'hoverCloseDelayMs'];
+
+/**
+ * Suelo del refresco rapido: 15 s. Claude no es el limite (su respuesta se
+ * cachea 2 min por cuenta, y 10 min tras un 429: ver providers/claude.js), y
+ * Minimax, DeepSeek y Antigravity no tienen limites documentados en
+ * FINDINGS.md. Lo que cuesta es cada refresco en si: lanza PowerShell para
+ * credenciales y respaldos locales (~0,5-1,5 s de CPU cada uno) y puede tardar
+ * varios segundos; por debajo de 15 s los refrescos irian casi pegados.
+ */
+const MIN_FAST_REFRESH_SECONDS = 15;
 
 let cache = null;
 
@@ -159,6 +174,13 @@ function migrate(file) {
   return { ...file, migrations: done };
 }
 
+/** `fastRefreshSeconds`: entero >= MIN_FAST_REFRESH_SECONDS; lo que no es un numero positivo, 30. */
+function normalizeFastSeconds(value) {
+  const n = Number(value);
+  if (value === null || value === '' || !Number.isFinite(n) || n <= 0) return DEFAULTS.fastRefreshSeconds;
+  return Math.max(MIN_FAST_REFRESH_SECONDS, Math.round(n));
+}
+
 /** `panelPosition` valido: {x, y} finitos (redondeados), o null. */
 function normalizePosition(value) {
   if (!value || typeof value !== 'object') return null;
@@ -195,6 +217,8 @@ function normalize(file, decrypt = true) {
   // `pinned` solo vale si es true; cualquier otra cosa es false.
   base.pinned = base.pinned === true;
   base.panelPosition = normalizePosition(base.panelPosition);
+  base.fastRefresh = base.fastRefresh === true;
+  base.fastRefreshSeconds = normalizeFastSeconds(base.fastRefreshSeconds);
   // Ajustes del raton eliminados: se borran de la configuracion en memoria
   // (y del archivo en el siguiente guardado) para que nadie los lea.
   for (const key of OBSOLETE_KEYS) delete base[key];
@@ -265,4 +289,5 @@ module.exports = {
   isEncryptionAvailable: crypto.isAvailable,
   DEFAULTS,
   OBSOLETE_KEYS,
+  MIN_FAST_REFRESH_SECONDS,
 };
