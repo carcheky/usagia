@@ -17,8 +17,8 @@ consume tokens de IA).
 | 3. Valores verificados (2026-11-15 ~14:35) | 131 |
 | 4. Puntos abiertos (para el otro agente) | 359 |
 | 5. Comportamiento de la app | 410 |
-| 6. El paquete (asar): el fallo que no se veía en desarrollo | 696 |
-| 7. Guiones sueltos que ya funcionan | 738 |
+| 6. El paquete (asar): el fallo que no se veía en desarrollo | 709 |
+| 7. Guiones sueltos que ya funcionan | 751 |
 <!-- fin-índice -->
 
 ## 1. Convención de semántica (lo que más confunde)
@@ -692,6 +692,19 @@ la tarjeta o *Configuración…* en el menú del icono) donde se gestionan las
 - **Consecuencia:** lo visual de la tarjeta **no se puede dar por comprobado con el preview**. El
   preview sirve para el *contenido* (qué datos salen, si hay scroll, cuánto mide), no para el
   *movimiento*: lo que se mueve hay que verlo con la app en marcha.
+
+### La barra no debe ser lo único elástico de la fila (2026-12-06)
+
+- **Medido (Electron real bajo xvfb):** con la barra como único elemento `flex: 1` de la fila, al
+  aparecer la insignia de ritmo (`+23 %/h`, ~47 px) la barra pasó de **132 px a 84,7 px**: todo lo
+  que aparece en una fila flex se lo quita al único elemento elástico. Por eso solo se veía **al
+  actualizarse** y no al reabrir el panel.
+- **El suelo del 2 % engaña:** un relleno de 1,7 px sobre una pista `rgba(255,255,255,0.08)` no se
+  ve; una cuota que viene de cero parece desaparecer. Ahora arranca en el 10 % (`rate.startPct`).
+- **Un texto en negrita mide más** que en normal: `100 % usado` en negrita son 78,9 px; con
+  `width: 80px` y `overflow: hidden` queda a 1,1 px del recorte. Se usa `min-width`.
+- **Regla:** la barra va en su propia línea a ancho completo (350 px); lo que aparece con datos
+  nuevos va junto al valor. Estado y cifras: [STATUS.md](STATUS.md#lo-último-la-barra-de-cada-cuota-ocupa-todo-el-ancho-de-la-tarjeta-2026-12-06).
 
 ## 6. El paquete (asar): el fallo que no se veía en desarrollo
 

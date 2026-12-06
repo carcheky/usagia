@@ -1,8 +1,8 @@
 # Estado de Usagia
 
 > **Última actualización:** 2026-12-06 (Europe/Madrid).
-> **Quién escribe este fichero ahora mismo:** sesión archivar-destacar.
-> Ver [Lo último: los datos que se animan se destacan (2026-12-06)](#lo-último-los-datos-que-se-animan-se-destacan-2026-12-06).
+> **Quién escribe este fichero ahora mismo:** sesión doc-barras (documentación de la ronda).
+> Ver [Lo último: la barra de cada cuota ocupa todo el ancho de la tarjeta (2026-12-06)](#lo-último-la-barra-de-cada-cuota-ocupa-todo-el-ancho-de-la-tarjeta-2026-12-06).
 > **Ojo: hay otra sesión activa** en este repo (la del *onboarding* de cuentas, con su
 > propuesta en `openspec/changes/2026-11-16-onboarding-cuentas/`): **no se ha tocado nada
 > suyo**. Este fichero se ha **fusionado**, no reescrito.
@@ -18,42 +18,85 @@
 <!-- índice-de-secciones: generado con `node scripts/docs-metrics.js --index <fichero>` -->
 | Sección | Línea |
 |---|---|
-| Lo último: los datos que se animan se destacan (2026-12-06) | 58 |
-| Lo último: los tres cambios de la ronda, archivados (2026-12-06) | 80 |
-| Lo último: el botón de instalar solo sale si hay algo listo (2026-12-06) | 88 |
-| Lo último: el hover tiene un solo ajuste (2026-12-06) | 119 |
-| Lo último: el preview de la tarjeta ya enseña los datos (2026-12-06) | 163 |
-| Lo último: la release ya no se crea con los valores por defecto (2026-12-06) | 191 |
-| Lo último: renovar el token caducado de Claude (2026-12-06) | 219 |
-| Lo último: panel de uso: refresco a 30 s, cierre a 6 s, %/h y tooltip (2026-12-06) | 233 |
-| Lo último: refresco y animación al abrir la tarjeta (2026-12-06) | 251 |
-| Lo último: no se avisa de una versión sin binario para el sistema (2026-12-06) | 285 |
-| Lo último: la nota del reparto semanal ya no confunde consumo con cuota (2026-12-06) | 305 |
-| Lo último: botón de refrescar en el pie de la tarjeta (2026-12-06) | 327 |
-| Lo último: enlaces al uso y tokens en la tarjeta (2026-12-06) | 344 |
-| Lo último: Claude sin cuota en el equipo PCCK (2026-12-06) | 382 |
-| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 391 |
-| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 405 |
-| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 433 |
-| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 453 |
-| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 494 |
-| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 533 |
-| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 566 |
-| Resumen en una línea | 588 |
-| Sesiones activas en este repo (2026-11-16 18:45) | 599 |
-| Versiones | 668 |
-| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 700 |
-| Qué funciona (verificado) | 720 |
-| Pendiente / siguiente | 739 |
-| Puntos abiertos y riesgos conocidos | 773 |
-| Límites del entorno de DSH al medir (no son fallos de la app) | 797 |
-| Reparto entre sesiones (acuerdo) | 824 |
-| Cómo mantener este fichero | 846 |
-| Decisiones que son del usuario | 859 |
-| Notas para quien siga | 866 |
-| Retomar (en 5 minutos) | 873 |
-| Actualización automática desde la app (2026-11-16 18:45) | 895 |
+| Lo último: la barra de cada cuota ocupa todo el ancho de la tarjeta (2026-12-06) | 60 |
+| Lo último: en modo debug se comprueban actualizaciones al mostrar el panel (2026-12-06) | 90 |
+| Lo último: los datos que se animan se destacan (2026-12-06) | 101 |
+| Lo último: los tres cambios de la ronda, archivados (2026-12-06) | 123 |
+| Lo último: el botón de instalar solo sale si hay algo listo (2026-12-06) | 131 |
+| Lo último: el hover tiene un solo ajuste (2026-12-06) | 162 |
+| Lo último: el preview de la tarjeta ya enseña los datos (2026-12-06) | 206 |
+| Lo último: la release ya no se crea con los valores por defecto (2026-12-06) | 234 |
+| Lo último: renovar el token caducado de Claude (2026-12-06) | 262 |
+| Lo último: panel de uso: refresco a 30 s, cierre a 6 s, %/h y tooltip (2026-12-06) | 276 |
+| Lo último: refresco y animación al abrir la tarjeta (2026-12-06) | 294 |
+| Lo último: no se avisa de una versión sin binario para el sistema (2026-12-06) | 328 |
+| Lo último: la nota del reparto semanal ya no confunde consumo con cuota (2026-12-06) | 348 |
+| Lo último: botón de refrescar en el pie de la tarjeta (2026-12-06) | 370 |
+| Lo último: enlaces al uso y tokens en la tarjeta (2026-12-06) | 387 |
+| Lo último: Claude sin cuota en el equipo PCCK (2026-12-06) | 425 |
+| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 434 |
+| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 448 |
+| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 476 |
+| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 496 |
+| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 537 |
+| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 576 |
+| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 609 |
+| Resumen en una línea | 631 |
+| Sesiones activas en este repo (2026-11-16 18:45) | 642 |
+| Versiones | 712 |
+| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 744 |
+| Qué funciona (verificado) | 764 |
+| Pendiente / siguiente | 783 |
+| Puntos abiertos y riesgos conocidos | 827 |
+| Límites del entorno de DSH al medir (no son fallos de la app) | 851 |
+| Reparto entre sesiones (acuerdo) | 878 |
+| Cómo mantener este fichero | 900 |
+| Decisiones que son del usuario | 913 |
+| Notas para quien siga | 920 |
+| Retomar (en 5 minutos) | 927 |
+| Actualización automática desde la app (2026-11-16 18:45) | 949 |
 <!-- fin-índice -->
+
+## Lo último: la barra de cada cuota ocupa todo el ancho de la tarjeta (2026-12-06)
+
+**Dos fallos, medidos con Electron real bajo xvfb (2026-12-06):**
+
+- **A: la barra se estrechaba al actualizarse.** Pasaba de **132 px** (en reposo) a **84,7 px**
+  cuando llegaban datos nuevos: aparecía la insignia de ritmo `+23 %/h` (~47 px) al lado y la
+  barra era el **único elemento de la fila con `flex: 1`**, o sea el único que cedía espacio.
+  Además el relleno arrancaba en el suelo del 2 % (1,7 px) sobre una pista casi transparente
+  (`rgba(255,255,255,0.08)`), así que una cuota que venía de cero **parecía desaparecer** mientras
+  se rellenaba. Solo se veía al actualizarse: al cerrar y abrir el panel ya salía bien.
+- **B: el valor en negrita se recortaba.** `100 % usado` en negrita (el que se pone mientras se
+  anima) mide **78,9 px** en una caja de **80 px** con `overflow: hidden` y `text-overflow: ellipsis`
+  (1,1 px de margen).
+
+**El arreglo** (commits `a51b7ec` fix y `f3189fc` feat): la barra ocupa **todo el ancho útil**
+(350 px) en **su propia línea**, debajo de la etiqueta y el valor; el ritmo va junto al valor, no
+junto a la barra; el relleno arranca en el **10 %** (`rate.startPct`, `src/renderer/rate.js`) en
+vez del 2 %; y `.metric-value` usa `min-width` en vez de `width` fijo.
+
+**Medido después:** barra de **350 px, igual en reposo y durante la actualización** (antes 132 px
+y 84,7 px), relleno al 40 % de 140 px, valor sin recorte (`scrollWidth = clientWidth = 80`).
+**El precio:** la tarjeta crece 8 px por métrica con barra (201 px → 225 px con 3 métricas); la
+ventana tiene tope de altura y hace scroll si no cabe.
+
+- **OpenSpec:** [2026-12-06-barras-estrechas-durante-la-actualizacion](openspec/changes/archive/2026-12-06-barras-estrechas-durante-la-actualizacion/proposal.md),
+  archivado (spec `panel-uso`).
+- **Sin verificar:** la tarea 3.2 (el rediseño con la app real y con el scroll de la ventana con
+  muchas métricas). Ver [Pendiente / siguiente](#pendiente--siguiente), punto 10.
+- Por qué la insignia competía con la barra: [FINDINGS.md §5](FINDINGS.md#la-barra-no-debe-ser-lo-único-elástico-de-la-fila-2026-12-06).
+
+## Lo último: en modo debug se comprueban actualizaciones al mostrar el panel (2026-12-06)
+
+Con el **modo debug activado**, cada vez que se muestra el panel (hover, clic en la bandeja y
+activación en macOS) se comprueba si hay versión nueva, con un **enfriamiento de 1 minuto** porque
+la API de GitHub limita las peticiones. Commit `11144ee`. La decisión es la función pura
+`debeComprobarActualizaciones` (`src/main/update-check-policy.js`), probada en `scripts/test-local.js`;
+spec `ajustes-actualizaciones`.
+
+- **Sin verificar en la app real:** el enganche en `main.js` (los tres puntos donde se muestra el
+  panel) solo lo cubre la prueba de la regla pura, no la app en marcha.
 
 ## Lo último: los datos que se animan se destacan (2026-12-06)
 
@@ -622,6 +665,7 @@ ficheros aquí y fusiona en lugar de pisar.
 | `session-release-preview` (**esta**) | La release no se crea con los valores por defecto (assets con la API, no con la acción) y el preview enseña los datos (ver *Lo último*) | `.github/workflows/release.yml` · `scripts/upload-assets.js` · `scripts/test-upload-assets.js` · `src/main/{card-state,card,main}.js` · `scripts/test-local.js` · `STATUS.md` |
 | `session-cierre-openspec` (**esta**) | Cierre de OpenSpec de la ronda: archiva los tres cambios del 2026-12-06 y deja la documentación al día (ver *Lo último*). Solo documentación, no toca `src/` | `openspec/` · `STATUS.md` · `FINDINGS.md` |
 | `session-archivar-destacar` (**esta**) | Archiva el cambio de OpenSpec del destaque de los datos y deja STATUS y FINDINGS al día (ver *Lo último*). Solo documentación, no toca `src/` | `openspec/` · `STATUS.md` · `FINDINGS.md` |
+| `session-doc-barras` (**esta**) | Deja la documentación al día con la ronda del 2026-12-06: los dos fallos de las barras con sus cifras y el modo debug (ver *Lo último*). Solo documentación, no toca `src/` | `STATUS.md` · `FINDINGS.md` · `openspec/README.md` |
 
 ### Buzón entre sesiones (2026-12-06)
 
@@ -769,6 +813,16 @@ Verificado el 2026-11-16 20:50 sobre `4cdc332`: `npm test` → **12 suites en ve
    modo `tooltip`~~ → ese ajuste solo afecta a la tarjeta que se abre con el ratón; en modo
    `tooltip` la tarjeta se abre con un clic y queda fija hasta el siguiente clic (lo dice el
    texto de ayuda del ajuste).
+10. **Comprobaciones a mano que solo puede hacer el usuario** (las sesiones automáticas no tienen
+    display ni ratón real, y `npm run preview` pinta una sola vez y no anima). Siguen **sin marcar**
+    en los `tasks.md` archivados:
+    - **4.3** de `2026-12-06-panel-refresco-intensidad`: en la app instalada, que el tooltip nativo
+      **no** aparece encima del panel (el vaciado está cableado en `1beb18c`, con
+      `tooltip.visibleText` y `card.onVisibilityChange`).
+    - **3.2** de `2026-12-06-barras-estrechas-durante-la-actualizacion`: el aspecto del rediseño con
+      la app real y con el scroll de la ventana con muchas métricas.
+    - **3.1** de `2026-12-06-destacar-durante-la-animacion`: el aspecto del destaque durante la
+      animación.
 
 ## Puntos abiertos y riesgos conocidos
 
