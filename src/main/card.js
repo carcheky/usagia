@@ -173,6 +173,22 @@ function show() {
   notifyVisibility();
 }
 
+/**
+ * Muestra la tarjeta en una posicion concreta (modo vista previa).
+ *
+ * A diferencia de `show()`, NO la recoloca respecto al icono de la bandeja: en
+ * una vista previa no hay icono (el ancla no existe) y la tarjeta se quiere en
+ * un sitio fijo, para poder hacer la captura. Avisa igual del cambio de
+ * visibilidad, que es lo que hace que el proceso principal le mande el estado
+ * (ver src/main/card-state.js).
+ */
+function showAt(bounds) {
+  if (!win) return;
+  win.setBounds(bounds);
+  win.showInactive();
+  notifyVisibility();
+}
+
 function hide() {
   if (!win) return;
   const wasVisible = win.isVisible();
@@ -229,6 +245,7 @@ module.exports = {
   setAnchor,
   setInteractive,
   show,
+  showAt,
   hide,
   isVisible,
   onVisibilityChange,

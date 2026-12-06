@@ -2,7 +2,7 @@
 
 > **Última actualización:** 2026-12-06 (Europe/Madrid).
 > **Quién escribe este fichero ahora mismo:** sesión release-preview.
-> Ver [Lo último: la release ya no se crea con los valores por defecto (2026-12-06)](#lo-último-la-release-ya-no-se-crea-con-los-valores-por-defecto-2026-12-06).
+> Ver [Lo último: el preview de la tarjeta ya enseña los datos (2026-12-06)](#lo-último-el-preview-de-la-tarjeta-ya-enseña-los-datos-2026-12-06).
 > **Ojo: hay otra sesión activa** en este repo (la del *onboarding* de cuentas, con su
 > propuesta en `openspec/changes/2026-11-16-onboarding-cuentas/`): **no se ha tocado nada
 > suyo**. Este fichero se ha **fusionado**, no reescrito.
@@ -18,37 +18,66 @@
 <!-- índice-de-secciones: generado con `node scripts/docs-metrics.js --index <fichero>` -->
 | Sección | Línea |
 |---|---|
-| Lo último: la release ya no se crea con los valores por defecto (2026-12-06) | 53 |
-| Lo último: renovar el token caducado de Claude (2026-12-06) | 81 |
-| Lo último: panel de uso: refresco a 30 s, cierre a 6 s, %/h y tooltip (2026-12-06) | 94 |
-| Lo último: refresco y animación al abrir la tarjeta (2026-12-06) | 112 |
-| Lo último: no se avisa de una versión sin binario para el sistema (2026-12-06) | 146 |
-| Lo último: la nota del reparto semanal ya no confunde consumo con cuota (2026-12-06) | 166 |
-| Lo último: botón de refrescar en el pie de la tarjeta (2026-12-06) | 188 |
-| Lo último: enlaces al uso y tokens en la tarjeta (2026-12-06) | 205 |
-| Lo último: Claude sin cuota en el equipo PCCK (2026-12-06) | 243 |
-| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 252 |
-| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 266 |
-| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 294 |
-| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 314 |
-| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 355 |
-| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 394 |
-| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 427 |
-| Resumen en una línea | 449 |
-| Sesiones activas en este repo (2026-11-16 18:45) | 460 |
-| Versiones | 527 |
-| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 559 |
-| Qué funciona (verificado) | 579 |
-| Pendiente / siguiente | 598 |
-| Puntos abiertos y riesgos conocidos | 621 |
-| Límites del entorno de DSH al medir (no son fallos de la app) | 645 |
-| Reparto entre sesiones (acuerdo) | 672 |
-| Cómo mantener este fichero | 694 |
-| Decisiones que son del usuario | 707 |
-| Notas para quien siga | 714 |
-| Retomar (en 5 minutos) | 721 |
-| Actualización automática desde la app (2026-11-16 18:45) | 743 |
+| Lo último: el preview de la tarjeta ya enseña los datos (2026-12-06) | 54 |
+| Lo último: la release ya no se crea con los valores por defecto (2026-12-06) | 82 |
+| Lo último: renovar el token caducado de Claude (2026-12-06) | 110 |
+| Lo último: panel de uso: refresco a 30 s, cierre a 6 s, %/h y tooltip (2026-12-06) | 123 |
+| Lo último: refresco y animación al abrir la tarjeta (2026-12-06) | 141 |
+| Lo último: no se avisa de una versión sin binario para el sistema (2026-12-06) | 175 |
+| Lo último: la nota del reparto semanal ya no confunde consumo con cuota (2026-12-06) | 195 |
+| Lo último: botón de refrescar en el pie de la tarjeta (2026-12-06) | 217 |
+| Lo último: enlaces al uso y tokens en la tarjeta (2026-12-06) | 234 |
+| Lo último: Claude sin cuota en el equipo PCCK (2026-12-06) | 272 |
+| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 281 |
+| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 295 |
+| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 323 |
+| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 343 |
+| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 384 |
+| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 423 |
+| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 456 |
+| Resumen en una línea | 478 |
+| Sesiones activas en este repo (2026-11-16 18:45) | 489 |
+| Versiones | 556 |
+| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 588 |
+| Qué funciona (verificado) | 608 |
+| Pendiente / siguiente | 627 |
+| Puntos abiertos y riesgos conocidos | 650 |
+| Límites del entorno de DSH al medir (no son fallos de la app) | 674 |
+| Reparto entre sesiones (acuerdo) | 701 |
+| Cómo mantener este fichero | 723 |
+| Decisiones que son del usuario | 736 |
+| Notas para quien siga | 743 |
+| Retomar (en 5 minutos) | 750 |
+| Actualización automática desde la app (2026-11-16 18:45) | 772 |
 <!-- fin-índice -->
+
+## Lo último: el preview de la tarjeta ya enseña los datos (2026-12-06)
+
+**El fallo:** la captura del modo `--preview` salía con la tarjeta en
+"actualizando..." (o sin datos) en vez de con los datos. Es una carrera: el
+renderer avisa `card:ready` (el proceso principal responde con
+`broadcast(true)`) y, si el primer refresco todavía no ha acabado, ese estado
+va con `refreshing:true` y sin resultados; el estado bueno llega al final del
+refresco, pero `broadcast()` lo **sechaba** porque la tarjeta aún no era
+visible (`if (!force && !card.isVisible()) return;`, el commit 3d6369b). En el
+preview la tarjeta se muestra **después** del refresco, así que ese estado
+nunca llegaba al renderer.
+
+**El arreglo** (`src/main/card-state.js`, nuevo): el estado que se ofrece con
+la tarjeta oculta no se manda (sigue el 3d6369b: la tarjeta oculta no se
+repinta) pero **se guarda**, y en cuanto la tarjeta se muestra le llega el
+último. El preview usa ahora `card.showAt()` (la muestra en una posición fija
+y avisa del cambio de visibilidad) para que ese envío ocurra.
+
+**Verificado con la app real** (Electron con xvfb en WSL): se reprodujo el
+fallo forzando el orden malo (el renderer listo antes de que acabara el
+refresco): la captura salía con "sin datos" y 211 px de alto. Con el arreglo,
+la misma ejecución da "hace 2 s" y los datos de Claude (339 px). El
+diagnóstico del preview dice ahora también qué pie enseña la tarjeta (`pie`).
+
+**Pruebas:** `scripts/test-local.js` (bloque `card-state`: oculta = no se
+manda pero se guarda; al mostrarse llega el último; visible = se manda ya;
+`force` salta la guarda). `npm test` → 13 suites en verde; `npm run lint` limpio.
 
 ## Lo último: la release ya no se crea con los valores por defecto (2026-12-06)
 

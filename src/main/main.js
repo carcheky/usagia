@@ -6,6 +6,7 @@ const { app, Tray, Menu, screen, nativeImage, ipcMain, shell, protocol } = requi
 
 const config = require('./config');
 const card = require('./card');
+const cardState = require('./card-state');
 const hover = require('./hover');
 const instances = require('./instances');
 const settings = require('./settings');
@@ -49,6 +50,9 @@ if (process.argv.includes('--preview') || process.argv.includes('--settings')) {
 let tray = null;
 let anchorRect = null;
 let state = { results: {}, updatedAt: 0, refreshing: false, updateInfo: null };
+// El canal del estado de la tarjeta: decide si el estado se manda ahora o se
+// queda pendiente hasta que la tarjeta se muestre (src/main/card-state.js).
+const canal = cardState.createCardState((payload) => card.send('state', payload));
 let refreshTimer = null;
 let anchorTimer = null;
 let pollTimer = null;
@@ -729,9 +733,12 @@ function cardMaxHeight() {
  * despues de `card.show()`. Asi la tarjeta no cambia por detras y la animacion
  * de barras y contadores se ve al abrirla. `force` salta la guarda (carga
  * inicial del renderer).
+ *
+ * Lo que si se guarda es el estado: al mostrarse la tarjeta, le llega el
+ * ultimo (ver `card-state.js`). Antes se perdia, y en el modo `--preview` eso
+ * hacia que la captura saliera con "actualizando..." en vez de los datos.
  */
 function broadcast(force = false) {
-  if (!force && !card.isVisible()) return;
   const payload = {
     updatedAt: state.updatedAt,
     refreshing: state.refreshing,
@@ -766,7 +773,7 @@ function broadcast(force = false) {
       source: result?.source || '',
     })),
   };
-  card.send('state', payload);
+  canal.offer(payload, { visible: card.isVisible(), force });
 }
 
 /* -------------------------------------------------------------------- init */
@@ -801,6 +808,12 @@ function createTray() {
 
 function createCard() {
   card.create(path.join(__dirname, '..', 'preload', 'preload.js'));
+  // Al mostrarse la tarjeta, le llega el estado que se quedo pendiente: con
+  // la tarjeta oculta no se repinta (3d6369b), pero al abrirla tiene que
+  // ensenar los datos, no quedarse con los de antes.
+  card.onVisibilityChange(() => {
+    if (card.isVisible()) canal.shown();
+  });
 }
 
 /**
@@ -1006,8 +1019,12 @@ app.whenReady().then(async () => {
     await refresh();
     const display = screen.getPrimaryDisplay();
     const area = display.workArea;
-    card.get().setBounds({ x: area.x + area.width - 420, y: area.y + 40, width: 380, height: 240 });
-    card.get().showInactive();
+    // La tarjeta se muestra con `card.showAt()` (y no con `showInactive()` a
+    // pelo): asi avisa del cambio de visibilidad y el proceso principal le
+    // manda el estado, que con la tarjeta oculta se quedaba pendiente (el
+    // primer refresco se pide antes de mostrarla). Sin eso, la captura salia
+    // con "actualizando..." en vez de los datos.
+    card.showAt({ x: area.x + area.width - 420, y: area.y + 40, width: 380, height: 240 });
     card.get().setFocusable(true);
     card.get().focus();
     card.get().moveTop();
@@ -1016,16 +1033,19 @@ app.whenReady().then(async () => {
     setTimeout(async () => {
       try {
         // Diagnostico: si la tarjeta necesita scroll, o cual es el tope
-        // aplicado (la pantalla menos la barra de tareas).
+        // aplicado (la pantalla menos la barra de tareas), y que pie ensena
+        // ("hace 3 s" = tiene datos; "actualizando..." = todavia no).
         const info = await card.get().webContents.executeJavaScript(`
           (() => {
             const c = document.querySelector('.card');
+            const pie = document.getElementById('updated');
             if (!c) return { error: 'sin .card' };
             return {
               alto: c.scrollHeight,
               visible: c.clientHeight,
               maxHeight: c.style.maxHeight || '(sin tope)',
               scroll: c.scrollHeight > c.clientHeight,
+              pie: pie ? pie.textContent : '(sin pie)',
             };
           })()
         `);

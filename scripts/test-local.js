@@ -19,6 +19,7 @@ const jsonl = require(path.join(root, 'local', 'jsonl-tokens'));
 const scriptPath = require(path.join(root, 'local', 'script-path'));
 const hover = require(path.join(root, 'hover'));
 const freshness = require(path.join(root, 'freshness'));
+const cardState = require(path.join(root, 'card-state'));
 const config = require(path.join(root, 'config'));
 const settings = require(path.join(root, 'settings'));
 const tooltip = require(path.join(root, 'tooltip'));
@@ -201,6 +202,55 @@ t.check('mas de 30 s = viejo; justo 30 s = todavia vale', () => {
   assert.strictEqual(freshness.isStale(now - 1000, now), false);
   assert.strictEqual(freshness.isStale(now - 30000, now), false, 'el limite es "mas de", no "igual a"');
   assert.strictEqual(freshness.isStale(now - 30001, now), true);
+});
+
+/* ------------------------------------------------- estado de la tarjeta */
+
+t.section('estado de la tarjeta (card-state):');
+
+t.check('con la tarjeta oculta el estado NO se manda (3d6369b): se guarda', () => {
+  const enviados = [];
+  const canal = cardState.createCardState((estado) => enviados.push(estado));
+  assert.strictEqual(canal.offer({ fase: 'refrescando' }, { visible: false }), false);
+  assert.deepStrictEqual(enviados, [], 'la tarjeta oculta no se repinta de fondo');
+});
+
+t.check('al mostrarse la tarjeta le llega el estado pendiente (solo el ultimo)', () => {
+  const enviados = [];
+  const canal = cardState.createCardState((estado) => enviados.push(estado));
+  canal.offer({ fase: 'refrescando' }, { visible: false });
+  canal.offer({ fase: 'listo' }, { visible: false });
+  assert.strictEqual(canal.shown(), true);
+  assert.deepStrictEqual(enviados, [{ fase: 'listo' }], 'los intermedios no se ven');
+  assert.strictEqual(canal.shown(), false, 'no se repite');
+  assert.strictEqual(enviados.length, 1);
+});
+
+t.check('con la tarjeta visible el estado se manda ya', () => {
+  const enviados = [];
+  const canal = cardState.createCardState((estado) => enviados.push(estado));
+  assert.strictEqual(canal.offer({ fase: 'listo' }, { visible: true }), true);
+  assert.deepStrictEqual(enviados, [{ fase: 'listo' }]);
+});
+
+t.check('force manda el estado aunque la tarjeta este oculta (la carga inicial)', () => {
+  const enviados = [];
+  const canal = cardState.createCardState((estado) => enviados.push(estado));
+  assert.strictEqual(canal.offer({ fase: 'cargando' }, { visible: false, force: true }), true);
+  assert.deepStrictEqual(enviados, [{ fase: 'cargando' }]);
+});
+
+t.check('el preview: la tarjeta recibe los datos aunque el refresco se pidiera oculta', () => {
+  // El fallo del 2026-12-06: el preview pide los datos con la tarjeta oculta
+  // (el estado se queda pendiente) y luego la muestra. Sin el envio al
+  // mostrarse, la captura salia con "actualizando..." en vez de los datos.
+  const enviados = [];
+  const canal = cardState.createCardState((estado) => enviados.push(estado));
+  canal.offer({ fase: 'refrescando' }, { visible: false });
+  canal.offer({ fase: 'listo', datos: 42 }, { visible: false });
+  canal.shown();
+  assert.deepStrictEqual(enviados, [{ fase: 'listo', datos: 42 }]);
+  assert.deepStrictEqual(enviados[0].datos, 42, 'la captura tiene que enseñar los datos');
 });
 
 /* ---------------------------------------------------------- config */
