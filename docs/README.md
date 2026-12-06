@@ -24,7 +24,8 @@
 | [decisions/0001](decisions/0001-documentacion-para-humanos-y-agentes.md) | Por qué la documentación vive en `docs/` con índice y carga selectiva (y qué alternativas se descartaron) | Al cuestionar o cambiar el esquema documental | ~1 k · corto |
 | [decisions/0002](decisions/0002-skill-y-reparto-del-contexto.md) | Por qué hay una skill y por qué el estado se separa del historial | Al tocar la skill, `STATUS.md` o el reparto de documentos | ~1 k · corto |
 | [README.md](../README.md) | Para personas: qué es la app, cómo se instala, cómo se usa a diario, cuentas, ajustes, actualizaciones y problemas frecuentes | Al tocar lo que ve el usuario (textos, gestos, ajustes) | ~2,5 k |
-| [desarrollo.md](desarrollo.md) | Arrancar desde el código, cascada de credenciales, esquema de `config.json`, cómo añadir un proveedor, estructura, detalles finos del panel, empaquetado | Al tocar el código de la app o un proveedor | ~3 k · corto |
+| [desarrollo.md](desarrollo.md) | Arrancar desde el código, cascada de credenciales, esquema de `config.json`, cómo añadir un proveedor, estructura, empaquetado | Al tocar el código de la app o un proveedor | ~3 k · corto |
+| [panel.md](panel.md) | Detalles finos del panel: abrir/cerrar, subirlo si está tapado, chincheta, animación, recolocación | Al tocar el comportamiento del panel | ~1 k · corto |
 | [releases.md](releases.md) | Cómo se publican las versiones (pipeline), qué binario se actualiza solo, qué pasa si la instalación falla, canales | Al tocar el pipeline o depurar una actualización | ~1,5 k · corto |
 | [AGENTS.md](../AGENTS.md) | Reglas de trabajo: ramas, releases, pruebas, coordinación entre sesiones | Antes de commitear, tocar el pipeline o compartir ficheros | ~3 k |
 | [STATUS.md](../STATUS.md) | Qué está publicado, qué está a medias, qué toca después *(caduca: mirar la fecha)* | Al retomar el repo o antes de tocar algo reservado | ~8 k · **por secciones** |
