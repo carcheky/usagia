@@ -1,8 +1,8 @@
 # Estado de Usagia
 
 > **Última actualización:** 2026-12-06 (Europe/Madrid).
-> **Quién escribe este fichero ahora mismo:** sesión cierre-openspec.
-> Ver [Lo último: los tres cambios de la ronda, archivados (2026-12-06)](#lo-último-los-tres-cambios-de-la-ronda-archivados-2026-12-06).
+> **Quién escribe este fichero ahora mismo:** sesión archivar-destacar.
+> Ver [Lo último: los datos que se animan se destacan (2026-12-06)](#lo-último-los-datos-que-se-animan-se-destacan-2026-12-06).
 > **Ojo: hay otra sesión activa** en este repo (la del *onboarding* de cuentas, con su
 > propuesta en `openspec/changes/2026-11-16-onboarding-cuentas/`): **no se ha tocado nada
 > suyo**. Este fichero se ha **fusionado**, no reescrito.
@@ -18,41 +18,64 @@
 <!-- índice-de-secciones: generado con `node scripts/docs-metrics.js --index <fichero>` -->
 | Sección | Línea |
 |---|---|
-| Lo último: los tres cambios de la ronda, archivados (2026-12-06) | 57 |
-| Lo último: el botón de instalar solo sale si hay algo listo (2026-12-06) | 65 |
-| Lo último: el hover tiene un solo ajuste (2026-12-06) | 96 |
-| Lo último: el preview de la tarjeta ya enseña los datos (2026-12-06) | 140 |
-| Lo último: la release ya no se crea con los valores por defecto (2026-12-06) | 168 |
-| Lo último: renovar el token caducado de Claude (2026-12-06) | 196 |
-| Lo último: panel de uso: refresco a 30 s, cierre a 6 s, %/h y tooltip (2026-12-06) | 210 |
-| Lo último: refresco y animación al abrir la tarjeta (2026-12-06) | 228 |
-| Lo último: no se avisa de una versión sin binario para el sistema (2026-12-06) | 262 |
-| Lo último: la nota del reparto semanal ya no confunde consumo con cuota (2026-12-06) | 282 |
-| Lo último: botón de refrescar en el pie de la tarjeta (2026-12-06) | 304 |
-| Lo último: enlaces al uso y tokens en la tarjeta (2026-12-06) | 321 |
-| Lo último: Claude sin cuota en el equipo PCCK (2026-12-06) | 359 |
-| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 368 |
-| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 382 |
-| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 410 |
-| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 430 |
-| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 471 |
-| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 510 |
-| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 543 |
-| Resumen en una línea | 565 |
-| Sesiones activas en este repo (2026-11-16 18:45) | 576 |
-| Versiones | 644 |
-| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 676 |
-| Qué funciona (verificado) | 696 |
-| Pendiente / siguiente | 715 |
-| Puntos abiertos y riesgos conocidos | 749 |
-| Límites del entorno de DSH al medir (no son fallos de la app) | 773 |
-| Reparto entre sesiones (acuerdo) | 800 |
-| Cómo mantener este fichero | 822 |
-| Decisiones que son del usuario | 835 |
-| Notas para quien siga | 842 |
-| Retomar (en 5 minutos) | 849 |
-| Actualización automática desde la app (2026-11-16 18:45) | 871 |
+| Lo último: los datos que se animan se destacan (2026-12-06) | 58 |
+| Lo último: los tres cambios de la ronda, archivados (2026-12-06) | 80 |
+| Lo último: el botón de instalar solo sale si hay algo listo (2026-12-06) | 88 |
+| Lo último: el hover tiene un solo ajuste (2026-12-06) | 119 |
+| Lo último: el preview de la tarjeta ya enseña los datos (2026-12-06) | 163 |
+| Lo último: la release ya no se crea con los valores por defecto (2026-12-06) | 191 |
+| Lo último: renovar el token caducado de Claude (2026-12-06) | 219 |
+| Lo último: panel de uso: refresco a 30 s, cierre a 6 s, %/h y tooltip (2026-12-06) | 233 |
+| Lo último: refresco y animación al abrir la tarjeta (2026-12-06) | 251 |
+| Lo último: no se avisa de una versión sin binario para el sistema (2026-12-06) | 285 |
+| Lo último: la nota del reparto semanal ya no confunde consumo con cuota (2026-12-06) | 305 |
+| Lo último: botón de refrescar en el pie de la tarjeta (2026-12-06) | 327 |
+| Lo último: enlaces al uso y tokens en la tarjeta (2026-12-06) | 344 |
+| Lo último: Claude sin cuota en el equipo PCCK (2026-12-06) | 382 |
+| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 391 |
+| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 405 |
+| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 433 |
+| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 453 |
+| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 494 |
+| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 533 |
+| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 566 |
+| Resumen en una línea | 588 |
+| Sesiones activas en este repo (2026-11-16 18:45) | 599 |
+| Versiones | 668 |
+| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 700 |
+| Qué funciona (verificado) | 720 |
+| Pendiente / siguiente | 739 |
+| Puntos abiertos y riesgos conocidos | 773 |
+| Límites del entorno de DSH al medir (no son fallos de la app) | 797 |
+| Reparto entre sesiones (acuerdo) | 824 |
+| Cómo mantener este fichero | 846 |
+| Decisiones que son del usuario | 859 |
+| Notas para quien siga | 866 |
+| Retomar (en 5 minutos) | 873 |
+| Actualización automática desde la app (2026-11-16 18:45) | 895 |
 <!-- fin-índice -->
+
+## Lo último: los datos que se animan se destacan (2026-12-06)
+
+**El encargo:** que se note **qué dato se está moviendo** cuando llegan datos nuevos.
+
+- **La marca:** la clase `actualizando` (`src/renderer/card.js`). `animateNumber` la pone al empezar
+  la animación de un valor y la quita al terminar; `highlightFor` hace lo mismo con los
+  **indicadores de ritmo** (`+N %/h` y `+N/min`), que se marcan cuando aparecen con datos nuevos y
+  caducan solos a los `ANIM_MS` (1,8 s).
+- **El aspecto:** `.actualizando` en `src/renderer/card.css` (más peso, color pleno y un halo suave
+  que se apaga con una transición, para que el final no sea un corte).
+- **Sin animación no hay marca:** un repintado con los mismos datos (el aviso de "actualizando…")
+  no marca nada, y sin `requestAnimationFrame` tampoco.
+- **Pruebas:** `scripts/test-renderer.js` (la clase durante la animación y su caducidad, el
+  repintado sin marcas, el valor sin cambio y los ritmos marcados con datos nuevos). `npm test` →
+  13 suites en verde; `npm run lint` limpio.
+- **OpenSpec:** [2026-12-06-destacar-durante-la-animacion](openspec/changes/archive/2026-12-06-destacar-durante-la-animacion/proposal.md),
+  **archivado** y con el requisito fusionado en la spec `panel-uso`.
+- **Lo que queda (sin verificar):** la comprobación **visual** (tarea 3.1 del cambio) está **sin
+  hacer**: `npm run preview` pinta **una sola vez** y no anima, así que hace falta la app real en
+  marcha y esperar datos nuevos. Detalle en
+  [FINDINGS.md §5](FINDINGS.md#el-preview-no-anima-nada-2026-12-06).
 
 ## Lo último: los tres cambios de la ronda, archivados (2026-12-06)
 
@@ -598,6 +621,7 @@ ficheros aquí y fusiona en lugar de pisar.
 | `session-panel-refresco` (**esta**) | Panel de uso: refresco a 30 s, cierre a 6 s, datos viejos primero, %/h y `hoverMode` (ver *Lo último*) | `src/main/{freshness,main,config,settings,card,tooltip}.js` · `src/renderer/{card.js,card.html,rate.js,settings.*}` · `src/preload/preload.js` · `scripts/test-{renderer,local,accounts}.js` · `README.md` (interacción) · `FINDINGS.md` (tooltip) · `STATUS.md` |
 | `session-release-preview` (**esta**) | La release no se crea con los valores por defecto (assets con la API, no con la acción) y el preview enseña los datos (ver *Lo último*) | `.github/workflows/release.yml` · `scripts/upload-assets.js` · `scripts/test-upload-assets.js` · `src/main/{card-state,card,main}.js` · `scripts/test-local.js` · `STATUS.md` |
 | `session-cierre-openspec` (**esta**) | Cierre de OpenSpec de la ronda: archiva los tres cambios del 2026-12-06 y deja la documentación al día (ver *Lo último*). Solo documentación, no toca `src/` | `openspec/` · `STATUS.md` · `FINDINGS.md` |
+| `session-archivar-destacar` (**esta**) | Archiva el cambio de OpenSpec del destaque de los datos y deja STATUS y FINDINGS al día (ver *Lo último*). Solo documentación, no toca `src/` | `openspec/` · `STATUS.md` · `FINDINGS.md` |
 
 ### Buzón entre sesiones (2026-12-06)
 

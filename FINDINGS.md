@@ -17,8 +17,8 @@ consume tokens de IA).
 | 3. Valores verificados (2026-11-15 ~14:35) | 131 |
 | 4. Puntos abiertos (para el otro agente) | 359 |
 | 5. Comportamiento de la app | 410 |
-| 6. El paquete (asar): el fallo que no se veía en desarrollo | 680 |
-| 7. Guiones sueltos que ya funcionan | 722 |
+| 6. El paquete (asar): el fallo que no se veía en desarrollo | 696 |
+| 7. Guiones sueltos que ya funcionan | 738 |
 <!-- fin-índice -->
 
 ## 1. Convención de semántica (lo que más confunde)
@@ -676,6 +676,22 @@ la tarjeta o *Configuración…* en el menú del icono) donde se gestionan las
 - Por eso los assets se suben con la API (`scripts/upload-assets.js`), que falla si la release
   no existe, es borrador, o su `prerelease`/`target` no cuadran. Detalle en
   [STATUS.md](STATUS.md#lo-último-la-release-ya-no-se-crea-con-los-valores-por-defecto-2026-12-06).
+
+### El preview no anima nada (2026-12-06)
+
+- **`npm run preview` pinta una sola vez y no anima nunca.** El modo `--preview`
+  (`src/main/main.js`) hace **un** refresco, muestra la tarjeta, espera 2,5 s, guarda
+  `preview-card.png` y sale. Como el renderer no tiene datos previos con los que comparar, **no hay
+  animación** de números ni de barras, y por tanto tampoco se ve el **destaque** (`actualizando`) de
+  lo que se está moviendo.
+- **Para ver la animación hay que lanzar la app real** (`npm start` o el binario publicado) y
+  esperar a que lleguen datos nuevos: la tarjeta se abre con los datos de la última visualización y
+  un segundo después (o en cuanto llega el refresco) se anima hasta los datos actuales. Ahí es
+  cuando se ve la clase `actualizando` en los valores que se mueven y en los ritmos `+N %/h` y
+  `+N/min`.
+- **Consecuencia:** lo visual de la tarjeta **no se puede dar por comprobado con el preview**. El
+  preview sirve para el *contenido* (qué datos salen, si hay scroll, cuánto mide), no para el
+  *movimiento*: lo que se mueve hay que verlo con la app en marcha.
 
 ## 6. El paquete (asar): el fallo que no se veía en desarrollo
 

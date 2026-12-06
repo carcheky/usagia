@@ -17,3 +17,7 @@
 
 - [ ] 3.1 Ver la tarjeta con datos nuevos con la app en marcha. El preview es estático (no anima),
   así que hace falta una pasada a mano con la app real.
+  - **SIN VERIFICAR (2026-12-06):** `npm run preview` pinta **una sola vez** y no anima, así que no
+    sirve para ver el destaque (ni la animación). Hace falta la app real en marcha y esperar datos
+    nuevos. El cambio se archiva con esta tarea **abierta**: el requisito está implementado y
+    probado en `scripts/test-renderer.js`, pero el aspecto en pantalla no se ha visto a mano.
