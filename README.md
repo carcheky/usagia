@@ -82,7 +82,9 @@ de la tarjeta (o *Configuración…* en el menú del clic derecho). Ahí se pued
   cuenta de IA). Cada cuenta tiene su nombre, su credencial y su interruptor
   de activación, y aparece como una fila propia en la tarjeta.
 - **Modificar** cualquiera de ellas, probar la credencial (*Probar*) y
-  borrarla.
+  borrarla. *Obtener token* abre la web del proveedor donde se crea la clave
+  (Minimax y DeepSeek); en Claude y Antigravity, donde el token no se crea en
+  una web, abre su página de cuenta/uso.
 - Ajustar los valores generales (cada cuánto se refresca, si se muestra al
   pasar el ratón, cuánto tarda en cerrarse).
 - Activar el **modo debug**: guarda las respuestas de los proveedores en
@@ -333,11 +335,12 @@ en el binario (`--config.extraMetadata.version=`); en `package.json` queda
 | **Pasar el ratón** por el icono | Aparece la tarjeta; se oculta al apartar el ratón |
 | **Clic** en el icono | Fija la tarjeta (toggle): se queda abierta hasta otro clic |
 | **⚙** en la tarjeta | Abre la ventana de configuración (cuentas y ajustes). Está en el **pie**, junto a la pista |
+| **Nombre del proveedor** en la tarjeta | Abre su **página de uso** en la web (lleva una flecha ↗) |
 | **Clic derecho** en el icono | Menú con el resumen de cada IA (clic en uno abre su panel), refresco, configuración y salida |
 
 La tarjeta no intercepta el ratón mientras no tengas el puntero encima: puedes
 seguir usando lo que hay debajo. En cuanto el puntero entra en la tarjeta, ésta
-pasa a ser interactiva para que se pueda pulsar su botón ⚙.
+pasa a ser interactiva para que se puedan pulsar sus botones.
 
 ## Notas y límites
 

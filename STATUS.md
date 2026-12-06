@@ -1,8 +1,8 @@
 # Estado de Usagia
 
-> **Última actualización:** 2026-11-16 22:00 (Europe/Madrid).
-> **Quién escribe este fichero ahora mismo:** sesión fix auto-updater (compatibilidad de artefactos).
-> Ver [Lo último: compatibilidad del instalador y auto-actualización](#lo-último-compatibilidad-del-instalador-y-auto-actualización-2026-11-16-2200).
+> **Última actualización:** 2026-12-06 (Europe/Madrid).
+> **Quién escribe este fichero ahora mismo:** sesión enlaces al uso y tokens.
+> Ver [Lo último: enlaces al uso y tokens en la tarjeta](#lo-último-enlaces-al-uso-y-tokens-en-la-tarjeta-2026-12-06).
 > **Ojo: hay otra sesión activa** en este repo (la del *onboarding* de cuentas, con su
 > propuesta en `openspec/changes/2026-11-16-onboarding-cuentas/`): **no se ha tocado nada
 > suyo**. Este fichero se ha **fusionado**, no reescrito.
@@ -18,29 +18,59 @@
 <!-- índice-de-secciones: generado con `node scripts/docs-metrics.js --index <fichero>` -->
 | Sección | Línea |
 |---|---|
-| Lo último: Claude sin cuota en el equipo PCCK (2026-12-06) | 45 |
-| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 54 |
-| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 68 |
-| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 96 |
-| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 116 |
-| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 157 |
-| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 196 |
-| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 229 |
-| Resumen en una línea | 251 |
-| Sesiones activas en este repo (2026-11-16 18:45) | 262 |
-| Versiones | 310 |
-| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 342 |
-| Qué funciona (verificado) | 362 |
-| Pendiente / siguiente | 381 |
-| Puntos abiertos y riesgos conocidos | 404 |
-| Límites del entorno de DSH al medir (no son fallos de la app) | 428 |
-| Reparto entre sesiones (acuerdo) | 447 |
-| Cómo mantener este fichero | 469 |
-| Decisiones que son del usuario | 482 |
-| Notas para quien siga | 489 |
-| Retomar (en 5 minutos) | 496 |
-| Actualización automática desde la app (2026-11-16 18:45) | 511 |
+| Lo último: enlaces al uso y tokens en la tarjeta (2026-12-06) | 46 |
+| Lo último: Claude sin cuota en el equipo PCCK (2026-12-06) | 74 |
+| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 83 |
+| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 97 |
+| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 125 |
+| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 145 |
+| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 186 |
+| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 225 |
+| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 258 |
+| Resumen en una línea | 280 |
+| Sesiones activas en este repo (2026-11-16 18:45) | 291 |
+| Versiones | 340 |
+| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 372 |
+| Qué funciona (verificado) | 392 |
+| Pendiente / siguiente | 411 |
+| Puntos abiertos y riesgos conocidos | 434 |
+| Límites del entorno de DSH al medir (no son fallos de la app) | 458 |
+| Reparto entre sesiones (acuerdo) | 477 |
+| Cómo mantener este fichero | 499 |
+| Decisiones que son del usuario | 512 |
+| Notas para quien siga | 519 |
+| Retomar (en 5 minutos) | 526 |
+| Actualización automática desde la app (2026-11-16 18:45) | 541 |
 <!-- fin-índice -->
+
+## Lo último: enlaces al uso y tokens en la tarjeta (2026-12-06)
+
+**Encargo:** "un botón pulsable para ir a sus páginas de uso directamente en
+sus webs y añadir tokens".
+
+- **Tarjeta**: el nombre de cada proveedor es ahora un botón con `↗` que abre
+  su **página de uso** en la web. `provider.url` viaja en el estado de la
+  tarjeta y el clic llama a `window.usagia.open()` (solo `http(s)`), sin
+  propagarse. Sin URL, el nombre sigue siendo texto.
+- **Configuración**: cada cuenta tiene **Obtener token ↗** cuando el
+  proveedor crea la credencial en una web (Minimax y DeepSeek, `keysUrl`) y
+  **Página del proveedor ↗** cuando no (Claude es OAuth de Claude Code;
+  Antigravity, la sesión del IDE). El renderer pide `settings:open`, limitado
+  a `http(s)`.
+- **Tokens**: Claude añade **tokens 24 h** a su fila aunque la cuota remota
+  vaya bien, leído de las transcripciones locales (DeepSeek ya lo tenía). El
+  acumulado se recalcula como mucho cada 5 min para no leer cientos de
+  ficheros en cada refresco. Los tokens no llevan barra ni ponderan la cuota.
+- **Minimax y Antigravity no exponen tokens** en sus endpoints de cuota: no
+  se inventa la métrica.
+- **Pruebas**: `test-renderer.js` (nombre-botón y sin URL), `test-accounts.js`
+  (`url`/`keysUrl` del catálogo) y `test-providers.js` (tokens junto a la
+  cuota).
+- **Verificado**: `npm run lint` limpio. `npm test` → **12 suites en verde**;
+  `test-updates.js` ahora elige el separador de la plataforma para su
+  comprobación de rutas, así que también pasa en Linux/WSL (el job `verify`
+  sigue corriendo en Windows). Vistas previas: `preview-card.png` (tokens de
+  Claude y `↗`) y `preview-settings.png`.
 
 ## Lo último: Claude sin cuota en el equipo PCCK (2026-12-06)
 
@@ -275,6 +305,7 @@ ficheros aquí y fusiona en lugar de pisar.
 | `session-docs` (**esta**) | Documentación: `docs/` con índice y carga selectiva, `STATUS.md` partido en estado + historial, skill `usagia-docs`, `scripts/test-docs.js` y `scripts/docs-metrics.js` | `docs/` · `scripts/test-docs.js` · `scripts/docs-metrics.js` · `STATUS.md` · `FINDINGS.md` (solo el índice) · `AGENTS.md` · `.agents/skills/usagia-docs/` |
 | `session-lead` | **Activa**: el ⚙ de la tarjeta baja al pie, al lado de la pista (ver *Lo último*), y la documentación del entorno tras el cambio de política de aprobación | `src/renderer/card.html` · `src/renderer/card.css` · `src/renderer/card.js` · `scripts/test-renderer.js` · `README.md` (interacción) · `STATUS.md` · `FINDINGS.md` (sección de entorno) |
 | `session-cuota` (**esta**) | Cuota y extras: el tope con ámbito de Claude no cuenta para la media, la cabecera ni el icono | `src/main/availability.js` · `src/main/summary.js` · `src/main/tooltip.js` · `src/main/providers/claude.js` · `scripts/test-parsers.js` · `scripts/test-local.js` · `FINDINGS.md` (semántica del extra) · `STATUS.md` |
+| `session-enlaces` (**esta**) | Enlaces al uso en la tarjeta y a crear token en Configuración; tokens 24 h de Claude | `src/renderer/card.*` · `src/renderer/settings.js` · `src/main/providers/{minimax,deepseek,claude}.js` · `src/main/{instances,main,settings}.js` · `src/preload/settings-preload.js` · `scripts/test-{renderer,accounts,providers}.js` · `README.md` · `STATUS.md` |
 
 El detalle de cada sesión (qué hizo, con qué commits) está en
 [docs/historial.md](docs/historial.md#pausa-del-día-2026-11-16-0200-qué-le-queda-a-cada-sesión).
