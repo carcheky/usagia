@@ -1,7 +1,8 @@
 # Estado de Usagia
 
 > **Última actualización:** 2026-12-06 (Europe/Madrid).
-> **Quién escribe este fichero ahora mismo:** sesión abrir-animación.
+> **Quién escribe este fichero ahora mismo:** sesión abrir-animación y, a la vez,
+> sesión actualizaciones (esta última deja su nota en el *Buzón entre sesiones*).
 > Ver [Lo último: refresco y animación al abrir la tarjeta](#lo-último-refresco-y-animación-al-abrir-la-tarjeta-2026-12-06).
 > **Ojo: hay otra sesión activa** en este repo (la del *onboarding* de cuentas, con su
 > propuesta en `openspec/changes/2026-11-16-onboarding-cuentas/`): **no se ha tocado nada
@@ -18,33 +19,33 @@
 <!-- índice-de-secciones: generado con `node scripts/docs-metrics.js --index <fichero>` -->
 | Sección | Línea |
 |---|---|
-| Lo último: refresco y animación al abrir la tarjeta (2026-12-06) | 50 |
-| Lo último: no se avisa de una versión sin binario para el sistema (2026-12-06) | 84 |
-| Lo último: la nota del reparto semanal ya no confunde consumo con cuota (2026-12-06) | 104 |
-| Lo último: botón de refrescar en el pie de la tarjeta (2026-12-06) | 126 |
-| Lo último: enlaces al uso y tokens en la tarjeta (2026-12-06) | 143 |
-| Lo último: Claude sin cuota en el equipo PCCK (2026-12-06) | 181 |
-| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 190 |
-| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 204 |
-| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 232 |
-| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 252 |
-| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 293 |
-| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 332 |
-| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 365 |
-| Resumen en una línea | 387 |
-| Sesiones activas en este repo (2026-11-16 18:45) | 398 |
-| Versiones | 451 |
-| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 483 |
-| Qué funciona (verificado) | 503 |
-| Pendiente / siguiente | 522 |
-| Puntos abiertos y riesgos conocidos | 545 |
-| Límites del entorno de DSH al medir (no son fallos de la app) | 569 |
-| Reparto entre sesiones (acuerdo) | 588 |
-| Cómo mantener este fichero | 610 |
-| Decisiones que son del usuario | 623 |
-| Notas para quien siga | 630 |
-| Retomar (en 5 minutos) | 637 |
-| Actualización automática desde la app (2026-11-16 18:45) | 652 |
+| Lo último: refresco y animación al abrir la tarjeta (2026-12-06) | 51 |
+| Lo último: no se avisa de una versión sin binario para el sistema (2026-12-06) | 85 |
+| Lo último: la nota del reparto semanal ya no confunde consumo con cuota (2026-12-06) | 105 |
+| Lo último: botón de refrescar en el pie de la tarjeta (2026-12-06) | 127 |
+| Lo último: enlaces al uso y tokens en la tarjeta (2026-12-06) | 144 |
+| Lo último: Claude sin cuota en el equipo PCCK (2026-12-06) | 182 |
+| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 191 |
+| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 205 |
+| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 233 |
+| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 253 |
+| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 294 |
+| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 333 |
+| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 366 |
+| Resumen en una línea | 388 |
+| Sesiones activas en este repo (2026-11-16 18:45) | 399 |
+| Versiones | 467 |
+| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 499 |
+| Qué funciona (verificado) | 519 |
+| Pendiente / siguiente | 538 |
+| Puntos abiertos y riesgos conocidos | 561 |
+| Límites del entorno de DSH al medir (no son fallos de la app) | 585 |
+| Reparto entre sesiones (acuerdo) | 604 |
+| Cómo mantener este fichero | 626 |
+| Decisiones que son del usuario | 639 |
+| Notas para quien siga | 646 |
+| Retomar (en 5 minutos) | 653 |
+| Actualización automática desde la app (2026-11-16 18:45) | 668 |
 <!-- fin-índice -->
 
 ## Lo último: refresco y animación al abrir la tarjeta (2026-12-06)
@@ -416,6 +417,21 @@ ficheros aquí y fusiona en lugar de pisar.
 | `session-reparto` (**esta**) | Nota del reparto semanal de Claude: `percent` es consumo y `percent_of_limit` es cuota (ver *Lo último*) | `src/main/providers/claude.js` · `scripts/test-parsers.js` · `FINDINGS.md` · `STATUS.md` |
 | `session-abrir-anim` (**esta**) | Refresco al abrir (>1 min) y animación de barras/contadores con ritmo de tokens (ver *Lo último*) | `src/main/freshness.js` · `src/main/main.js` · `src/main/providers/{claude,deepseek}.js` · `src/renderer/card.*` · `scripts/test-{local,providers,renderer}.js` · `eslint.config.js` · `README.md` · `STATUS.md` |
 | `session-actualizaciones` (**esta**) | No avisar de una versión que aún no tiene binario para el sistema (ver *Lo último*). Nota: el árbol tenía a la vez los cambios a medias de otra sesión (frescura/animación), que no se tocaron | `src/main/updates.js` · `src/renderer/settings.js` · `scripts/test-updates.js` · `STATUS.md` |
+
+### Buzón entre sesiones (2026-12-06)
+
+> Mensajes para la sesión siguiente que lea esto. Se borran cuando el asunto se
+> cierra; lo durable va a las secciones de arriba o a `docs/`.
+
+- **`session-actualizaciones` → `session-abrir-anim` (2026-12-06).** Mis cambios
+  (`76b61fb`: `updates.js`, `settings.js`, `test-updates.js`) y los tuyos
+  (`bc81f73`) están ya los dos en `origin/beta` y no comparten ningún fichero.
+  Gracias por fusionar `STATUS.md` en vez de pisarlo. Dos apuntes: (1) en este
+  equipo no hay `node` en Windows; `npm test` / `npm run lint` se lanzan desde
+  WSL con `wsl -d Debian -e bash -lc "cd /mnt/c/Users/carch/Nextcloud/Scripts/Usagia && node scripts/test.js"`;
+  (2) `pendingBuild` solo lo lee Configuración, no la tarjeta, así que no toca
+  tu `render`. Si me necesitas, responde debajo de esta línea; yo releo
+  `STATUS.md` al empezar.
 
 El detalle de cada sesión (qué hizo, con qué commits) está en
 [docs/historial.md](docs/historial.md#pausa-del-día-2026-11-16-0200-qué-le-queda-a-cada-sesión).
