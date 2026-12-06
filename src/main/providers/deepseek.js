@@ -186,11 +186,20 @@ async function fetchUsage(ctx) {
         value: formatTokens(totalTokens),
         pct: null,
         tone: 'neutral',
+        // Numero en crudo: el renderer anima el contador y mide el ritmo.
+        kind: 'tokens',
+        count: totalTokens,
       });
     }
     const requests = sumUsage(rows, 'REQUEST');
     if (requests > 0) {
-      metrics.push({ label: 'peticiones mes', value: String(requests), pct: null, tone: 'neutral' });
+      metrics.push({
+        label: 'peticiones mes',
+        value: String(requests),
+        pct: null,
+        tone: 'neutral',
+        count: requests,
+      });
     }
   }
 

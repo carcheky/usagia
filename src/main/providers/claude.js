@@ -379,8 +379,16 @@ function localUsage() {
   const total = day.input + day.output + day.cacheRead + day.cacheWrite;
   return {
     metrics: [
-      { label: 'tokens 24 h', value: formatTokens(total), pct: null, tone: 'neutral' },
-      { label: 'peticiones', value: String(day.requests), pct: null, tone: 'neutral' },
+      {
+        label: 'tokens 24 h',
+        value: formatTokens(total),
+        pct: null,
+        tone: 'neutral',
+        // Numero en crudo: el renderer anima el contador y mide el ritmo.
+        kind: 'tokens',
+        count: total,
+      },
+      { label: 'peticiones', value: String(day.requests), pct: null, tone: 'neutral', count: day.requests },
     ],
     notes: [`leído de ${day.files} transcripciones locales`],
   };

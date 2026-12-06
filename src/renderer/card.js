@@ -15,6 +15,20 @@ let lastUpdateAction = null;
 let lastUpdateUrl = null;
 const MAX_METRICS = 4;
 
+// Animacion de los datos nuevos: la barra se rellena y los contadores suben
+// desde el valor anterior, para que el salto se VEA (si no, un "16.3 M" que
+// pasa a "16.4 M" cambia sin que nadie lo note).
+const ANIM_MS = 700;
+// El ritmo es "desde el ultimo dato nuevo". Si el contador lleva mas de esto
+// sin moverse (una cache, una ventana de 24 h), el ritmo viejo ya no se
+// enseña: se quedaria pegado toda la tarde.
+const RATE_MAX_AGE_MS = 6 * 60 * 1000;
+// Por debajo de medio minuto, "por minuto" seria una extrapolacion de dos
+// refrescos seguidos: no se publica el ritmo.
+const MIN_RATE_MINUTES = 0.5;
+let tokenRates = new Map(); // clave -> {delta, minutes, rate, at}
+const tokenBaseline = new Map(); // clave -> {count, at} del ultimo valor distinto
+
 // Boton de configuracion. La tarjeta es "click-through" (para no tapar la
 // barra de tareas), asi que el boton solo recibe clics cuando el raton esta
 // encima de la tarjeta: el proceso principal la vuelve interactiva entonces.
@@ -82,6 +96,153 @@ function el(tag, className, text) {
   return node;
 }
 
+/* --------------------------------------------------------- animacion */
+
+/** Identificador estable de una metrica entre refrescos. */
+function metricKey(providerId, label) {
+  return `${providerId}\u0000${label}`;
+}
+
+function metricMap(state) {
+  const map = new Map();
+  for (const provider of state?.providers || []) {
+    for (const metric of provider.metrics || []) {
+      map.set(metricKey(provider.id, metric.label), metric);
+    }
+  }
+  return map;
+}
+
+/** Mismo formato que `formatTokens` de http.js (el renderer no lo puede require). */
+function formatTokens(n) {
+  if (n >= 1e9) return `${(n / 1e9).toFixed(2)} B`;
+  if (n >= 1e6) return `${(n / 1e6).toFixed(1)} M`;
+  if (n >= 1e3) return `${(n / 1e3).toFixed(1)} k`;
+  return String(n);
+}
+
+/** Para un ritmo, "50.0 k" sobra: se queda en "50 k" (y se redondea lo pequeño). */
+function formatRate(n) {
+  if (!Number.isFinite(n) || n <= 0) return '0';
+  if (n < 1000) return String(Math.round(n));
+  return formatTokens(n).replace(/\.0(?=\s|$)/, '');
+}
+
+/**
+ * Ritmo de tokens desde el ultimo valor DISTINTO.
+ *
+ * No vale comparar con el refresco inmediatamente anterior: los tokens de
+ * Claude se recalculan como mucho cada 5 min, asi que un refresco de 2 min
+ * puede traer el mismo numero. Cuando por fin cambia, el delta acumulado se
+ * reparte entre los minutos que han pasado desde el cambio anterior.
+ */
+function updateTokenRates(payload) {
+  const at = Number(payload.updatedAt) || 0;
+  if (!at) return;
+  for (const provider of payload.providers || []) {
+    for (const metric of provider.metrics || []) {
+      if (metric.kind !== 'tokens' || typeof metric.count !== 'number') continue;
+      const key = metricKey(provider.id, metric.label);
+      const base = tokenBaseline.get(key);
+      if (!base) {
+        tokenBaseline.set(key, { count: metric.count, at });
+        continue;
+      }
+      if (metric.count === base.count) continue;
+
+      const minutes = (at - base.at) / 60000;
+      // Refrescos seguidos (el boton ↻): se espera a tener una ventana util.
+      if (minutes < MIN_RATE_MINUTES) continue;
+
+      const delta = metric.count - base.count;
+      if (delta > 0) {
+        tokenRates.set(key, { delta, minutes, rate: delta / minutes, at });
+      } else {
+        // La ventana de 24 h puede BAJAR (salen transcripciones antiguas):
+        // eso no es consumo y no se pinta como ritmo.
+        tokenRates.delete(key);
+      }
+      tokenBaseline.set(key, { count: metric.count, at });
+    }
+  }
+}
+
+function animateNumber(node, from, to, format, finalText) {
+  if (typeof requestAnimationFrame !== 'function' || from === to) {
+    node.textContent = finalText;
+    return;
+  }
+  node.textContent = format(from);
+  let start = null;
+  const step = (timestamp) => {
+    if (start === null) start = timestamp;
+    const t = Math.min(1, (timestamp - start) / ANIM_MS);
+    if (t >= 1) {
+      node.textContent = finalText;
+      return;
+    }
+    const eased = 1 - Math.pow(1 - t, 3);
+    node.textContent = format(from + (to - from) * eased);
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+/** La barra arranca en el valor viejo y el CSS la lleva al nuevo. */
+function animateBar(fill, fromPct, toPct) {
+  const width = (pct) => `${Math.max(2, Math.min(1, pct) * 100)}%`;
+  if (typeof requestAnimationFrame !== 'function' || fromPct === toPct) {
+    fill.style.width = width(toPct);
+    return;
+  }
+  fill.style.width = width(fromPct);
+  requestAnimationFrame(() => {
+    fill.style.width = width(toPct);
+  });
+}
+
+function animateMetricValue(node, previous, metric) {
+  if (!previous || typeof previous.pct !== 'number' || typeof metric.pct !== 'number') {
+    node.textContent = metric.value;
+    return;
+  }
+  // Solo se anima el "NN % usado" de las cuotas. Un saldo o unos tokens no
+  // se convierten en un porcentaje que no significan.
+  const match = /^(\d+(?:\.(\d+))?)% usado$/.exec(String(metric.value));
+  if (!match) {
+    node.textContent = metric.value;
+    return;
+  }
+  const decimals = match[2] ? match[2].length : 0;
+  animateNumber(
+    node,
+    previous.pct * 100,
+    metric.pct * 100,
+    (value) => `${value.toFixed(decimals)}% usado`,
+    metric.value
+  );
+}
+
+function animateTokenValue(node, previous, metric) {
+  if (
+    !previous ||
+    typeof previous.count !== 'number' ||
+    typeof metric.count !== 'number' ||
+    previous.count === metric.count
+  ) {
+    node.textContent = metric.value;
+    return;
+  }
+  animateNumber(node, previous.count, metric.count, formatTokens, metric.value);
+}
+
+/** "+100 k/min" (y el detalle completo en el tooltip). */
+function deltaBadge(rate) {
+  const badge = el('span', 'metric-delta', `+${formatRate(rate.rate)}/min`);
+  badge.title = `+${formatRate(rate.delta)} tokens en ${rate.minutes.toFixed(1)} min desde el último dato nuevo`;
+  return badge;
+}
+
 /**
  * Franja de la actualización. Texto y botón según la fase que manda el
  * proceso principal (`updateState.phase`):
@@ -141,7 +302,17 @@ function renderUpdateBanner(payload) {
   }
 }
 
-function render(payload) {
+function render(payload, previous) {
+  // Solo hay animacion cuando llegan datos NUEVOS: el aviso de "refrescando"
+  // (mismo updatedAt) repinta la tarjeta y no debe volver a contar.
+  const isNewData = Boolean(
+    previous && previous.updatedAt && payload.updatedAt && payload.updatedAt > previous.updatedAt
+  );
+  // La base del ritmo se siembra ya con el PRIMER payload (si no, el segundo
+  // refresco solo serviria para tomar la referencia y no enseñaria nada).
+  updateTokenRates(payload);
+  const beforeMetrics = isNewData ? metricMap(previous) : new Map();
+
   rowsEl.textContent = '';
 
   // El tope de altura lo pone el proceso principal (la pantalla menos la
@@ -207,6 +378,8 @@ function render(payload) {
       for (const metric of shown) {
         const item = el('div', 'metric');
         const hasPct = typeof metric.pct === 'number';
+        const key = metricKey(provider.id, metric.label);
+        const before = beforeMetrics.get(key) || null;
         // La etiqueta va solo con el nombre de la ventana: antes llevaba
         // tambien "queda 43 %", que no cabia en 122 px y se cortaba a medias.
         // El % que queda se deja en el tooltip, que si tiene sitio.
@@ -224,15 +397,16 @@ function render(payload) {
         if (hasPct) {
           const bar = el('span', 'bar');
           const fill = el('i', metric.tone || 'neutral');
+          // La barra arranca donde estaba y se rellena hasta el valor nuevo.
+          const fromPct = before && typeof before.pct === 'number' ? before.pct : metric.pct;
+          animateBar(fill, fromPct, metric.pct);
           if (metric.kind === 'balance') {
             // El SALDO se mide al reves que las cuotas: la barra se LLENA
             // con lo que queda de dinero (llena = hay saldo). El "% usado"
             // de las demas no sirve aqui: no hay tope de cuota, hay saldo.
-            fill.style.width = `${Math.max(2, Math.min(1, metric.pct) * 100)}%`;
             bar.title = `saldo: ${Math.round(metric.pct * 100)}% del total puesto`;
           } else {
             // La barra mide lo CONSUMIDO: llena = cuota agotada.
-            fill.style.width = `${Math.max(2, Math.min(1, metric.pct) * 100)}%`;
             const parts = [`${Math.round(metric.pct * 100)}% usado`];
             if (metric.remaining) parts.push(metric.remaining);
             if (metric.reset) parts.push(`reinicia ${metric.reset}`);
@@ -248,10 +422,22 @@ function render(payload) {
         // que la tarjeta no crezca una linea por ventana.
         const right = el('div', 'metric-right');
         const valueEl = el('span', 'metric-value', metric.value);
+        if (hasPct) {
+          animateMetricValue(valueEl, before, metric);
+        } else if (metric.kind === 'tokens') {
+          animateTokenValue(valueEl, before, metric);
+        }
         if (hasPct && metric.remaining) {
           valueEl.title = `${metric.label}: ${metric.value} · ${metric.remaining}`;
         }
         right.appendChild(valueEl);
+        // El ritmo de tokens del ultimo intervalo ("+100 k/min"), para que la
+        // diferencia se vea aunque el contador redondee a "16.4 M".
+        if (metric.kind === 'tokens') {
+          const rate = tokenRates.get(key);
+          const at = Number(payload.updatedAt) || 0;
+          if (rate && at && at - rate.at <= RATE_MAX_AGE_MS) right.appendChild(deltaBadge(rate));
+        }
         if (metric.reset) {
           right.appendChild(el('span', 'metric-reset', `↻ ${metric.reset}`));
         }
@@ -309,8 +495,9 @@ function reportSize() {
 }
 
 window.usagia?.onState((payload) => {
+  const previous = lastState;
   lastState = payload;
-  render(payload);
+  render(payload, previous);
 });
 // La tarjeta puede cargarse DESPUES de que el proceso principal haya
 // enviado el estado: al avisar, el proceso se lo vuelve a mandar.

@@ -18,6 +18,7 @@ const summary = require(path.join(root, 'summary'));
 const jsonl = require(path.join(root, 'local', 'jsonl-tokens'));
 const scriptPath = require(path.join(root, 'local', 'script-path'));
 const hover = require(path.join(root, 'hover'));
+const freshness = require(path.join(root, 'freshness'));
 const config = require(path.join(root, 'config'));
 const settings = require(path.join(root, 'settings'));
 const { assert } = t;
@@ -186,6 +187,19 @@ t.check('dentro, fuera y en el margen', () => {
   assert.strictEqual(hover.inside({ x: 112, y: 229 }, rect, 6), true, 'margen por abajo');
   assert.strictEqual(hover.inside({ x: 112, y: 231 }, rect, 6), false);
   assert.strictEqual(hover.inside({ x: 112, y: 212 }, null), false, 'sin ancla no hay zona');
+});
+
+/* ------------------------------------------------------- frescura */
+
+t.section('frescura de los datos (al abrir la tarjeta):');
+
+t.check('mas de 1 minuto = viejo; justo 1 minuto = todavia vale', () => {
+  const now = 1700000000000;
+  assert.strictEqual(freshness.STALE_MS, 60 * 1000);
+  assert.strictEqual(freshness.isStale(0, now), true, 'sin datos nunca hay nada fresco');
+  assert.strictEqual(freshness.isStale(now - 1000, now), false);
+  assert.strictEqual(freshness.isStale(now - 60000, now), false, 'el limite es "mas de", no "igual a"');
+  assert.strictEqual(freshness.isStale(now - 60001, now), true);
 });
 
 /* ---------------------------------------------------------- config */

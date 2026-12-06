@@ -332,8 +332,8 @@ en el binario (`--config.extraMetadata.version=`); en `package.json` queda
 
 | Gesto | Qué hace |
 |---|---|
-| **Pasar el ratón** por el icono | Aparece la tarjeta; se oculta al apartar el ratón |
-| **Clic** en el icono | Fija la tarjeta (toggle): se queda abierta hasta otro clic |
+| **Pasar el ratón** por el icono | Aparece la tarjeta; se oculta al apartar el ratón. Si los datos tienen más de 1 minuto, se refrescan al abrirla |
+| **Clic** en el icono | Fija la tarjeta (toggle): se queda abierta hasta otro clic. También refresca si los datos tienen más de 1 minuto |
 | **⚙** en la tarjeta | Abre la ventana de configuración (cuentas y ajustes). Está en el **pie**, junto a la pista |
 | **↻** en la tarjeta | Refresca ya los datos, sin esperar al ciclo automático. Gira mientras consulta |
 | **Nombre del proveedor** en la tarjeta | Abre su **página de uso** en la web (lleva una flecha ↗) |
@@ -342,6 +342,11 @@ en el binario (`--config.extraMetadata.version=`); en `package.json` queda
 La tarjeta no intercepta el ratón mientras no tengas el puntero encima: puedes
 seguir usando lo que hay debajo. En cuanto el puntero entra en la tarjeta, ésta
 pasa a ser interactiva para que se puedan pulsar sus botones.
+
+Cuando llegan datos nuevos, las barras se rellenan y los contadores suben
+desde el valor anterior (para que el cambio se vea). Junto a los tokens aparece
+el ritmo del último intervalo (`+N/min`), que es la diferencia real de consumo
+desde la última medida.
 
 ## Notas y límites
 

@@ -40,6 +40,7 @@ module.exports = [
         Event: 'readonly',
         CustomEvent: 'readonly',
         MutationObserver: 'readonly',
+        requestAnimationFrame: 'readonly',
       },
     },
     rules: {

@@ -1,8 +1,8 @@
 # Estado de Usagia
 
 > **Última actualización:** 2026-12-06 (Europe/Madrid).
-> **Quién escribe este fichero ahora mismo:** sesión reparto semanal.
-> Ver [Lo último: la nota del reparto semanal ya no confunde consumo con cuota](#lo-último-la-nota-del-reparto-semanal-ya-no-confunde-consumo-con-cuota-2026-12-06).
+> **Quién escribe este fichero ahora mismo:** sesión abrir-animación.
+> Ver [Lo último: refresco y animación al abrir la tarjeta](#lo-último-refresco-y-animación-al-abrir-la-tarjeta-2026-12-06).
 > **Ojo: hay otra sesión activa** en este repo (la del *onboarding* de cuentas, con su
 > propuesta en `openspec/changes/2026-11-16-onboarding-cuentas/`): **no se ha tocado nada
 > suyo**. Este fichero se ha **fusionado**, no reescrito.
@@ -18,32 +18,88 @@
 <!-- índice-de-secciones: generado con `node scripts/docs-metrics.js --index <fichero>` -->
 | Sección | Línea |
 |---|---|
-| Lo último: la nota del reparto semanal ya no confunde consumo con cuota (2026-12-06) | 48 |
-| Lo último: botón de refrescar en el pie de la tarjeta (2026-12-06) | 70 |
-| Lo último: enlaces al uso y tokens en la tarjeta (2026-12-06) | 87 |
-| Lo último: Claude sin cuota en el equipo PCCK (2026-12-06) | 125 |
-| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 134 |
-| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 148 |
-| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 176 |
-| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 196 |
-| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 237 |
-| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 276 |
-| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 309 |
-| Resumen en una línea | 331 |
-| Sesiones activas en este repo (2026-11-16 18:45) | 342 |
-| Versiones | 393 |
-| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 425 |
-| Qué funciona (verificado) | 445 |
-| Pendiente / siguiente | 464 |
-| Puntos abiertos y riesgos conocidos | 487 |
-| Límites del entorno de DSH al medir (no son fallos de la app) | 511 |
-| Reparto entre sesiones (acuerdo) | 530 |
-| Cómo mantener este fichero | 552 |
-| Decisiones que son del usuario | 565 |
-| Notas para quien siga | 572 |
-| Retomar (en 5 minutos) | 579 |
-| Actualización automática desde la app (2026-11-16 18:45) | 594 |
+| Lo último: refresco y animación al abrir la tarjeta (2026-12-06) | 50 |
+| Lo último: no se avisa de una versión sin binario para el sistema (2026-12-06) | 84 |
+| Lo último: la nota del reparto semanal ya no confunde consumo con cuota (2026-12-06) | 104 |
+| Lo último: botón de refrescar en el pie de la tarjeta (2026-12-06) | 126 |
+| Lo último: enlaces al uso y tokens en la tarjeta (2026-12-06) | 143 |
+| Lo último: Claude sin cuota en el equipo PCCK (2026-12-06) | 181 |
+| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 190 |
+| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 204 |
+| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 232 |
+| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 252 |
+| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 293 |
+| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 332 |
+| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 365 |
+| Resumen en una línea | 387 |
+| Sesiones activas en este repo (2026-11-16 18:45) | 398 |
+| Versiones | 451 |
+| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 483 |
+| Qué funciona (verificado) | 503 |
+| Pendiente / siguiente | 522 |
+| Puntos abiertos y riesgos conocidos | 545 |
+| Límites del entorno de DSH al medir (no son fallos de la app) | 569 |
+| Reparto entre sesiones (acuerdo) | 588 |
+| Cómo mantener este fichero | 610 |
+| Decisiones que son del usuario | 623 |
+| Notas para quien siga | 630 |
+| Retomar (en 5 minutos) | 637 |
+| Actualización automática desde la app (2026-11-16 18:45) | 652 |
 <!-- fin-índice -->
+
+## Lo último: refresco y animación al abrir la tarjeta (2026-12-06)
+
+**Encargo:** «cuando se abra el desplegable, si hace más de 1 minuto que ha
+recargado los datos por última vez, los recargue, y se actualice con una
+animación rellenando la barra e incrementando los números para que se vea la
+diferencia de tokens por minuto desde la última vez».
+
+- **Refresco al abrir** (`feat`): si `updatedAt` tiene más de un minuto, la
+  tarjeta vuelve a consultar los proveedores al aparecer (hover, clic para
+  fijar y activación en macOS). La regla es pura y está probada:
+  `src/main/freshness.js` + `scripts/test-local.js`; antes el hover lo hacía
+  con un `60000` suelto y el clic no lo hacía.
+- **Datos nuevos, con animación**: `src/renderer/card.js` compara el payload
+  anterior con el nuevo (por cuenta y etiqueta), arranca las barras en el
+  valor viejo para que el CSS las rellene (`0.7 s`) y cuenta los números
+  hacia arriba (700 ms). Un repintado con el mismo `updatedAt` (el aviso de
+  «actualizando…») no reanima.
+- **Diferencia de tokens por minuto**: Claude y DeepSeek envían el número en
+  crudo (`kind: 'tokens'`, `count`) además del texto. Con él se calcula el
+  ritmo desde el último valor **distinto** (los tokens de Claude se cachean
+  5 min, así que comparar con el refresco inmediato inflaría el ritmo) y la
+  tarjeta enseña `+N/min` junto al contador. Si no hay cambio, baja o el
+  dato tiene más de 6 min, no se inventa ritmo.
+- **Pruebas**: `test-renderer.js` (animación desde el valor viejo, repintado
+  sin reanimar, ritmo que no se inventa y caduca, respaldo sin rAF),
+  `test-providers.js` (el `count` y `kind` de los tokens) y `test-local.js`
+  (umbral de un minuto). `npm run lint` limpio; `npm test` → 12 suites en
+  verde.
+- **Vista previa**: `preview-card.png` regenerado con Electron (WSL, GPU
+  desactivada); la tarjeta mide 317 px y no necesita scroll.
+- **Coordinación**: al terminar, `beta` iba un commit por delante de
+  `origin/beta` (`76b61fb`, de otra sesión); se dejó tal cual y viaja con el
+  push de este cambio.
+
+## Lo último: no se avisa de una versión sin binario para el sistema (2026-12-06)
+
+**Pregunta del usuario:** «no debería poner este mensaje si aún no ha salido la
+versión para el sistema operativo que corre», con el aviso de versión nueva en
+la tarjeta.
+
+- **El aviso miraba solo el tag.** El pipeline publica la release y *después*
+  compila (`release` → `build-windows`/`build-linux`), así que durante hasta
+  media hora el tag existe sin instalador. `checkForUpdates` la daba por
+  disponible y la tarjeta enseñaba «Actualizar»: el botón solo podía fallar.
+- **Arreglo (`fix:`):** `releaseHasPlatformAsset` en `src/main/updates.js`
+  exige un binario del sistema en la release (`.exe` en Windows,
+  `.AppImage`/`.deb` en Linux). macOS no publica binario, así que ahí nunca se
+  avisa. Mientras compila, `pendingBuild` lleva la versión y Configuración la
+  nombra al comprobar a mano en vez de decir «ya tienes la última».
+- **Pruebas:** `scripts/test-updates.js` cubre release sin assets, assets de
+  otro sistema, `.deb` como binario de Linux y macOS. En verde; ESLint limpio
+  en los ficheros tocados. (La suite completa no corre mientras otra sesión
+  tiene `card.js`/`claude.js` a medias.)
 
 ## Lo último: la nota del reparto semanal ya no confunde consumo con cuota (2026-12-06)
 
@@ -358,6 +414,8 @@ ficheros aquí y fusiona en lugar de pisar.
 | `session-enlaces` (**esta**) | Enlaces al uso en la tarjeta y a crear token en Configuración; tokens 24 h de Claude | `src/renderer/card.*` · `src/renderer/settings.js` · `src/main/providers/{minimax,deepseek,claude}.js` · `src/main/{instances,main,settings}.js` · `src/preload/settings-preload.js` · `scripts/test-{renderer,accounts,providers}.js` · `README.md` · `STATUS.md` |
 | `session-refresh` (**esta**) | Botón `↻` de refrescar en el pie de la tarjeta, al lado del `⚙` (ver *Lo último*) | `src/renderer/card.html` · `src/renderer/card.css` · `src/renderer/card.js` · `scripts/test-renderer.js` · `README.md` (interacción) · `STATUS.md` |
 | `session-reparto` (**esta**) | Nota del reparto semanal de Claude: `percent` es consumo y `percent_of_limit` es cuota (ver *Lo último*) | `src/main/providers/claude.js` · `scripts/test-parsers.js` · `FINDINGS.md` · `STATUS.md` |
+| `session-abrir-anim` (**esta**) | Refresco al abrir (>1 min) y animación de barras/contadores con ritmo de tokens (ver *Lo último*) | `src/main/freshness.js` · `src/main/main.js` · `src/main/providers/{claude,deepseek}.js` · `src/renderer/card.*` · `scripts/test-{local,providers,renderer}.js` · `eslint.config.js` · `README.md` · `STATUS.md` |
+| `session-actualizaciones` (**esta**) | No avisar de una versión que aún no tiene binario para el sistema (ver *Lo último*). Nota: el árbol tenía a la vez los cambios a medias de otra sesión (frescura/animación), que no se tocaron | `src/main/updates.js` · `src/renderer/settings.js` · `scripts/test-updates.js` · `STATUS.md` |
 
 El detalle de cada sesión (qué hizo, con qué commits) está en
 [docs/historial.md](docs/historial.md#pausa-del-día-2026-11-16-0200-qué-le-queda-a-cada-sesión).

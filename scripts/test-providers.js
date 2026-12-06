@@ -354,6 +354,9 @@ t.check('un 429 NO se reintenta con otro token: cae al respaldo local con aviso'
   );
   // Sin porcentaje: estas metricas no pintan barra ni entran en la media.
   assert.ok(r.metrics.every((m) => m.pct === null));
+  // El numero en crudo viaja para poder animar el contador y medir el ritmo.
+  assert.strictEqual(r.metrics[0].count, 7300);
+  assert.strictEqual(r.metrics[0].kind, 'tokens');
 });
 
 t.check('si TODOS los candidatos fallan de autenticacion, se intenta Claude Desktop y se avisa', async () => {
@@ -437,6 +440,8 @@ t.check('con cuota remota correcta, añade los tokens consumidos de las transcri
     assert.ok(tokens, `falta la metrica de tokens: ${JSON.stringify(r.metrics)}`);
     assert.strictEqual(tokens.value, '7.3 k');
     assert.strictEqual(tokens.pct, null, 'los tokens no son un porcentaje: no pintan barra');
+    assert.strictEqual(tokens.count, 7300, 'el contador anima y el ritmo se calcula con el numero');
+    assert.strictEqual(tokens.kind, 'tokens');
     // La cuota remota sigue delante: los tokens son un extra, no la sustituyen.
     assert.deepStrictEqual(
       r.metrics.filter((m) => typeof m.pct === 'number').map((m) => m.value),
@@ -674,7 +679,10 @@ t.check('con la sesion del harness: saldo + autonomia, en ese orden, y la cabece
   assert.strictEqual(aguanta.value, '35 días');
   assert.strictEqual(aguanta.window, 'monthly');
   assert.strictEqual(r.metrics[3].value, '2.4 M');
+  assert.strictEqual(r.metrics[3].count, 2400000, 'el numero en crudo para animar el contador');
+  assert.strictEqual(r.metrics[3].kind, 'tokens');
   assert.strictEqual(r.metrics[4].value, '475');
+  assert.strictEqual(r.metrics[4].count, 475);
   assert.strictEqual(r.headline, '$35.00 · aguanta 35 días');
   assert.ok(r.note.includes('deepseek-flash 3.50 USD este mes'), r.note);
   assert.ok(r.note.includes('ritmo 1.000 USD/día'), r.note);

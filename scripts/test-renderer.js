@@ -10,7 +10,9 @@
 //     que QUEDA,
 //   - el reinicio va junto a su barra, el punto de la fila lleva el tono de
 //     la cuota, y con mas de 4 metricas sale "+N mas",
-//   - el tope de altura que manda el proceso principal se aplica.
+//   - el tope de altura que manda el proceso principal se aplica,
+//   - al llegar datos nuevos la barra y los contadores se animan desde el
+//     valor anterior, y los tokens enseñan el ritmo (+N/min) del intervalo.
 //
 // Node PURO: lo lanza scripts/test.js (npm test).
 
@@ -98,7 +100,7 @@ function findAll(node, selector, out = []) {
 }
 
 /** Carga card.js en un contexto con el DOM falso; devuelve el "mundo". */
-function loadCard() {
+function loadCard({ noRaf = false } = {}) {
   const body = new FakeElement('body');
   const card = new FakeElement('div');
   card.className = 'card';
@@ -114,6 +116,18 @@ function loadCard() {
     getElementById: (id) => byId[id] || null,
     createElement: (tag) => new FakeElement(tag),
     querySelector: (selector) => body.querySelector(selector),
+  };
+  // requestAnimationFrame de mentira: las animaciones se quedan en cola hasta
+  // que la prueba llama a flushFrames(), con tiempos controlados. Asi se
+  // puede comprobar que el primer fotograma pinta el valor VIEJO.
+  const frames = [];
+  const flushFrames = () => {
+    let ts = 0;
+    for (let i = 0; i < 200 && frames.length; i += 1) {
+      const callbacks = frames.splice(0);
+      for (const fn of callbacks) fn(ts);
+      ts += 50;
+    }
   };
   const bridge = { stateHandler: null, sizes: [], ready: 0, settingsOpened: 0, opened: [], updates: 0, refreshes: 0 };
   const window = {
@@ -149,9 +163,15 @@ function loadCard() {
     String,
     Boolean,
   };
+  if (!noRaf) {
+    context.requestAnimationFrame = (fn) => {
+      frames.push(fn);
+      return frames.length;
+    };
+  }
   const code = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'card.js'), 'utf8');
   vm.runInNewContext(code, context, { filename: 'card.js' });
-  return { card, byId, bridge, render: (payload) => bridge.stateHandler(payload) };
+  return { card, byId, bridge, frames, flushFrames, render: (payload) => bridge.stateHandler(payload) };
 }
 
 function metricsOf(row) {
@@ -489,6 +509,135 @@ t.check('el pie: "actualizando…" mientras refresca, "hace N s" despues, y la p
   assert.ok(world.byId.hint.textContent.startsWith('Actualización automática'));
   world.render(basePayload([], { pinned: true }));
   assert.ok(world.byId.hint.textContent.startsWith('Fijado'));
+});
+
+t.check('con datos nuevos, la barra y los contadores se animan desde el valor anterior y los tokens enseñan el ritmo', () => {
+  const world = loadCard();
+  const t0 = 1700000000000;
+  const datos = (count, pct) => [
+    {
+      id: 'deepseek',
+      label: 'DeepSeek',
+      status: 'ok',
+      primary: '',
+      metrics: [
+        {
+          label: 'tokens mes',
+          value: count === 1000000 ? '1.0 M' : '1.2 M',
+          pct: null,
+          tone: 'neutral',
+          kind: 'tokens',
+          count,
+        },
+        { label: 'ventana 5 h', value: pct === 0.2 ? '20% usado' : '25% usado', pct, tone: 'ok' },
+      ],
+    },
+  ];
+
+  world.render(basePayload(datos(1000000, 0.2), { updatedAt: t0 }));
+  let metrics = metricsOf(findAll(world.byId.rows, '.row')[0]);
+  assert.strictEqual(metrics[0].querySelector('.metric-value').textContent, '1.0 M');
+  assert.strictEqual(metrics[0].querySelector('.metric-delta'), null, 'sin datos previos no hay ritmo');
+
+  world.render(basePayload(datos(1200000, 0.25), { updatedAt: t0 + 2 * 60 * 1000 }));
+  metrics = metricsOf(findAll(world.byId.rows, '.row')[0]);
+  // Antes de los fotogramas se ve el valor VIEJO: asi el salto es la animacion.
+  assert.strictEqual(metrics[0].querySelector('.metric-value').textContent, '1.0 M');
+  assert.strictEqual(metrics[1].querySelector('.bar').children[0].style.width, '20%');
+  // Al terminar los fotogramas, el valor nuevo.
+  world.flushFrames();
+  assert.strictEqual(metrics[0].querySelector('.metric-value').textContent, '1.2 M');
+  assert.strictEqual(metrics[1].querySelector('.bar').children[0].style.width, '25%');
+  assert.strictEqual(metrics[1].querySelector('.metric-value').textContent, '25% usado');
+
+  // La diferencia de tokens, por minuto: 200 k en 2 min = 100 k/min.
+  const rate = metrics[0].querySelector('.metric-delta');
+  assert.ok(rate, 'la diferencia de tokens tiene que verse');
+  assert.strictEqual(rate.textContent, '+100 k/min');
+  assert.ok(rate.title.includes('200 k tokens'), rate.title);
+  assert.ok(rate.title.includes('2.0 min'), rate.title);
+});
+
+t.check('un repintado sin datos nuevos no reanima ni pierde el ritmo', () => {
+  const world = loadCard();
+  const t0 = 1700000000000;
+  const datos = (count) => [
+    {
+      id: 'deepseek',
+      label: 'DeepSeek',
+      status: 'ok',
+      primary: '',
+      metrics: [{ label: 'tokens mes', value: '1.2 M', pct: null, tone: 'neutral', kind: 'tokens', count }],
+    },
+  ];
+  world.render(basePayload(datos(1000000), { updatedAt: t0 }));
+  world.render(basePayload(datos(1200000), { updatedAt: t0 + 2 * 60 * 1000 }));
+  world.flushFrames();
+
+  // Mismo `updatedAt` (el aviso de "refrescando"): valores finales, sin
+  // volver a animar, y el ritmo del intervalo sigue a la vista.
+  world.render(basePayload(datos(1200000), { updatedAt: t0 + 2 * 60 * 1000, refreshing: true }));
+  const metric = metricsOf(findAll(world.byId.rows, '.row')[0])[0];
+  assert.strictEqual(metric.querySelector('.metric-value').textContent, '1.2 M');
+  assert.strictEqual(metric.querySelector('.metric-delta').textContent, '+100 k/min');
+  assert.strictEqual(world.frames.length, 0, 'sin datos nuevos no se anima');
+});
+
+t.check('sin tokens nuevos (igual o a la baja) no se inventa ritmo, y el viejo caduca', () => {
+  const world = loadCard();
+  const t0 = 1700000000000;
+  const datos = (count, updatedAt) =>
+    basePayload(
+      [
+        {
+          id: 'claude',
+          label: 'Claude',
+          status: 'ok',
+          primary: '',
+          metrics: [{ label: 'tokens 24 h', value: '1.0 M', pct: null, tone: 'neutral', kind: 'tokens', count }],
+        },
+      ],
+      { updatedAt }
+    );
+
+  world.render(datos(1000000, t0));
+  world.render(datos(1000000, t0 + 60000));
+  let metric = metricsOf(findAll(world.byId.rows, '.row')[0])[0];
+  assert.strictEqual(metric.querySelector('.metric-delta'), null, 'sin cambios no hay ritmo');
+
+  // Con un ritmo medido, si el valor no se mueve durante mas de 6 min el
+  // ritmo viejo deja de enseñarse (no se queda pegado toda la tarde).
+  world.render(datos(1200000, t0 + 120000));
+  metric = metricsOf(findAll(world.byId.rows, '.row')[0])[0];
+  assert.ok(metric.querySelector('.metric-delta'), 'el ritmo medido se ve');
+  world.render(datos(1200000, t0 + 120000 + 7 * 60 * 1000));
+  metric = metricsOf(findAll(world.byId.rows, '.row')[0])[0];
+  assert.strictEqual(metric.querySelector('.metric-delta'), null, 'un ritmo de hace 7 min ya no vale');
+
+  // La ventana de 24 h puede bajar (salen transcripciones antiguas): eso no
+  // es consumo y no se pinta como ritmo positivo.
+  world.render(datos(900000, t0 + 900000));
+  metric = metricsOf(findAll(world.byId.rows, '.row')[0])[0];
+  assert.strictEqual(metric.querySelector('.metric-delta'), null);
+});
+
+t.check('sin requestAnimationFrame (o sin cambio) se pinta el valor final sin animacion', () => {
+  const world = loadCard({ noRaf: true });
+  const t0 = 1700000000000;
+  const datos = (count, value) => [
+    {
+      id: 'deepseek',
+      label: 'DeepSeek',
+      status: 'ok',
+      primary: '',
+      metrics: [{ label: 'tokens mes', value, pct: null, tone: 'neutral', kind: 'tokens', count }],
+    },
+  ];
+  world.render(basePayload(datos(1000000, '1.0 M'), { updatedAt: t0 }));
+  world.render(basePayload(datos(1200000, '1.2 M'), { updatedAt: t0 + 60000 }));
+  const metric = metricsOf(findAll(world.byId.rows, '.row')[0])[0];
+  assert.strictEqual(metric.querySelector('.metric-value').textContent, '1.2 M');
+  assert.strictEqual(metric.querySelector('.metric-delta').textContent, '+200 k/min');
 });
 
 t.finish('OK: el renderer pasa');

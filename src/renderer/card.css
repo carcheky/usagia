@@ -237,7 +237,9 @@ body {
   height: 100%;
   border-radius: 3px;
   background: var(--ok);
-  transition: width 0.25s ease;
+  /* La barra se RELLENA al llegar datos nuevos (card.js la arranca en el
+     valor viejo): el salto tiene que verse, no ser un cambio instantaneo. */
+  transition: width 0.7s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .bar > i.warning {
@@ -277,6 +279,15 @@ body {
   color: var(--fg-dim);
   white-space: nowrap;
   opacity: 0.75;
+}
+
+/* Ritmo de tokens desde el ultimo dato nuevo ("+100 k/min"). Va en la misma
+   linea que el contador, en verde para que se distinga del valor. */
+.metric-delta {
+  font-size: 9.5px;
+  color: var(--ok);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .note {

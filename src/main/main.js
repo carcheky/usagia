@@ -10,6 +10,7 @@ const hover = require('./hover');
 const instances = require('./instances');
 const settings = require('./settings');
 const availability = require('./availability');
+const freshness = require('./freshness');
 const tooltip = require('./tooltip');
 const updates = require('./updates');
 // Instalacion de la actualizacion (descarga, instalador y relanzado): la
@@ -144,6 +145,17 @@ async function refresh() {
     broadcast();
   })();
   return refreshInFlight;
+}
+
+/**
+ * Si los datos de la tarjeta tienen más de un minuto, se vuelven a pedir.
+ *
+ * Se llama al ABRIRLA (hover, clic que la fija, activación de la app), no en
+ * cada vuelta del sondeo del ratón. La regla vive en `freshness.js` para
+ * poder probarla sin Electron.
+ */
+function refreshIfStale() {
+  if (freshness.isStale(state.updatedAt)) refresh();
 }
 
 /**
@@ -670,7 +682,7 @@ function handlePointer() {
       console.log(`[usagia] tarjeta visible (ancla ${JSON.stringify(rect)})`);
       broadcast();
       // Si los datos son viejos, se refresca al vuelo.
-      if (Date.now() - state.updatedAt > 60000) refresh();
+      refreshIfStale();
     }
   } else if (card.isVisible() && !overCard) {
     if (!hideTimer) {
@@ -767,6 +779,7 @@ function createTray() {
       refreshAnchor().finally(() => {
         card.show();
         broadcast();
+        refreshIfStale();
       });
     } else {
       card.hide();
@@ -1091,6 +1104,7 @@ app.on('activate', () => {
   if (card.get() && !card.isVisible()) {
     card.show();
     broadcast();
+    refreshIfStale();
   }
 });
 
