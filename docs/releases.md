@@ -2,7 +2,7 @@
 
 > **Para quién:** quien toca el pipeline, publica versiones o depura una actualización que no se instala.
 > **Responde a:** cómo se numeran y publican las versiones, qué binario se actualiza solo y cómo, y qué hace la app cuando la instalación falla.
-> **Verificado:** 2026-12-06 · contenido movido del README principal sin cambios de fondo.
+> **Verificado:** 2026-12-06 · contenido movido del README principal y ampliado con la regla «una beta no salta a su estable».
 > **No cubre:** las reglas de ramas y commits (están en [AGENTS.md](../AGENTS.md)) ni el uso de la app (en el [README](../README.md)).
 
 ## Cómo se publica una versión
@@ -108,3 +108,14 @@ que su estable (`1.0.0-beta.0010 < 1.0.0`). Se comprueba al arrancar y cada 6
 horas (sin gastar cuota: es la API pública de GitHub). Con el modo debug,
 también al abrir el panel (como mucho una vez por minuto). *Buscar ahora* usa el
 canal elegido en el desplegable aunque no se haya guardado.
+
+**Una beta no salta a la estable que es su mismo código.** Al publicar `main`
+por *fast-forward* de `beta`, la estable es la misma carpeta con otro nombre:
+ofrecerla solo reinstalaría lo que ya se tiene. La app lo detecta comparando el
+SHA del commit (`target_commitish`, un SHA de 40 hex) de la estable con el de la
+**última** beta y no la ofrece en `auto` ni en `beta` (queda en el registro como
+`sameCode`). Una beta **anterior** sí se actualiza, a lo más nuevo, que es
+equivalente. Quien elige `stable` a mano sí ve la estable aunque sea el mismo
+código: ha pedido salir del carril de las betas. Sin SHA fiable (las betas
+`v1.0.0-beta.0001..0010` se publicaron con el nombre de la rama), se ofrece como
+siempre.
