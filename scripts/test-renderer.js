@@ -241,9 +241,19 @@ function loadCard({ noRaf = false } = {}) {
     Boolean,
   };
   if (!noRaf) {
+    let rafId = 0;
+    const rafById = new Map();
     context.requestAnimationFrame = (fn) => {
+      rafId += 1;
       frames.push(fn);
-      return frames.length;
+      rafById.set(rafId, fn);
+      return rafId;
+    };
+    context.cancelAnimationFrame = (id) => {
+      const fn = rafById.get(id);
+      rafById.delete(id);
+      const i = frames.indexOf(fn);
+      if (i >= 0) frames.splice(i, 1);
     };
   }
   vm.createContext(context);
@@ -1177,6 +1187,60 @@ t.check('si los datos llegan a los 3 s, la animacion empieza al llegar', () => {
   assert.ok(world.frames.length > 0, 'la animacion empieza al llegar (tras el destello), no hay que esperar otro segundo');
   world.flushFrames();
   assert.strictEqual(shownPct(world).text, '25% usado');
+});
+
+/** Ejecuta `rounds` tandas de fotogramas pendientes (una animacion a medias). */
+const runFrames = (world, rounds, from = 0) => {
+  let ts = from;
+  for (let i = 0; i < rounds && world.frames.length; i += 1) {
+    for (const fn of world.frames.splice(0)) fn(ts);
+    ts += 50;
+  }
+};
+
+t.check('repintar a mitad de la animacion cancela el bucle de fotogramas viejo', () => {
+  const world = loadCard();
+  world.render(quota(0.2, T0));
+  world.render(quota(0.6, T0 + 3 * MIN));
+  world.advance(700);
+  runFrames(world, 3);
+  assert.ok(world.frames.length > 0, 'la animacion esta a medias');
+  world.render(quota(0.7, T0 + 6 * MIN));
+  assert.strictEqual(world.frames.length, 0, 'el bucle viejo no pide mas fotogramas');
+});
+
+t.check('cerrar el panel a mitad de la animacion cancela el bucle de fotogramas', () => {
+  const world = loadCard();
+  world.render(quota(0.2, T0));
+  world.render(quota(0.6, T0 + 3 * MIN));
+  world.advance(700);
+  runFrames(world, 3);
+  world.hidden();
+  assert.strictEqual(world.frames.length, 0);
+  world.advance(10000);
+  assert.strictEqual(world.frames.length, 0);
+});
+
+t.check('el refresco al abrir no reinicia la animacion desde los valores finales', () => {
+  const world = loadCard();
+  world.render(quota(0.2, T0));
+  world.hidden();
+  world.shown();
+  world.render(quota(0.25, T0 + 3 * MIN)); // el estado que sigue a card.show()
+  world.advance(1000); // segundo 1: empieza la animacion 20 % -> 25 %
+  world.advance(700);
+  runFrames(world, 2);
+  assert.notStrictEqual(shownPct(world).text, '25% usado', 'a medias');
+  // El refresco al abrir avisa de que esta refrescando (mismo updatedAt)...
+  world.render(quota(0.25, T0 + 3 * MIN, { refreshing: true }));
+  assert.strictEqual(world.byId.updated.textContent, 'actualizando…', 'el pie si se repinta');
+  assert.notStrictEqual(shownPct(world).text, '25% usado', 'no salta al valor final');
+  assert.ok(world.frames.length > 0, 'la animacion sigue');
+  // ...y luego llegan los datos nuevos: se anima desde donde empezo (20 %).
+  world.render(quota(0.3, T0 + 4 * MIN));
+  assert.deepStrictEqual([shownPct(world).width, shownPct(world).text], ['20%', '20% usado']);
+  world.flushFrames();
+  assert.deepStrictEqual([shownPct(world).width, shownPct(world).text], ['30%', '30% usado']);
 });
 
 t.check('primera apertura (sin visualizacion previa): datos actuales y sin animacion', () => {

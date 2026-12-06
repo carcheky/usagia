@@ -41,6 +41,7 @@ module.exports = [
         CustomEvent: 'readonly',
         MutationObserver: 'readonly',
         requestAnimationFrame: 'readonly',
+        cancelAnimationFrame: 'readonly',
       },
     },
     rules: {
