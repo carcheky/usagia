@@ -123,7 +123,6 @@ function snapshot() {
     general: {
       refreshSeconds: cfg.refreshSeconds,
       hoverCloseDelayMs: cfg.hoverCloseDelayMs,
-      hoverMode: cfg.hoverMode,
       debug: cfg.debug,
       updateCheck: cfg.updateCheck,
       updateChannel: cfg.updateChannel,
@@ -166,8 +165,9 @@ function generalPatch(raw) {
   if (Number.isFinite(Number(general.hoverCloseDelayMs))) {
     patch.hoverCloseDelayMs = Math.max(0, Math.round(Number(general.hoverCloseDelayMs)));
   }
-  // OJO: `showOnHover` ya no se guarda (la casilla desaparecio; el raton lo
-  // decide `hoverMode`). Si alguien lo manda, se ignora.
+  // OJO: `showOnHover` y `hoverMode` ya no existen (el raton no tiene
+  // ajustes). Si alguien los manda, se ignoran. `pinned` tampoco pasa por
+  // aqui: lo alterna el boton del panel.
   if (typeof general.debug === 'boolean') {
     patch.debug = general.debug;
   }
@@ -182,9 +182,6 @@ function generalPatch(raw) {
   }
   if (typeof general.updateInstallOnQuit === 'boolean') {
     patch.updateInstallOnQuit = general.updateInstallOnQuit;
-  }
-  if (config.HOVER_MODES.includes(general.hoverMode)) {
-    patch.hoverMode = general.hoverMode;
   }
   return patch;
 }

@@ -8,7 +8,6 @@ const emptyEl = document.getElementById('empty');
 const statusEl = document.getElementById('status');
 const refreshEl = document.getElementById('refresh');
 const hoverDelayEl = document.getElementById('hoverDelay');
-const hoverModeEl = document.getElementById('hoverMode');
 const debugEl = document.getElementById('debug');
 const updateCheckEl = document.getElementById('updateCheck');
 const updateAutoDownloadEl = document.getElementById('updateAutoDownload');
@@ -384,7 +383,6 @@ document.getElementById('save').addEventListener('click', async () => {
       general: {
         refreshSeconds: Number(refreshEl.value),
         hoverCloseDelayMs: Number(hoverDelayEl.value),
-        hoverMode: hoverModeEl.value,
         debug: debugEl.checked,
         updateCheck: updateCheckEl.checked,
         updateAutoDownload: updateAutoDownloadEl.checked,
@@ -473,7 +471,6 @@ async function init() {
     const general = data.general || {};
     refreshEl.value = general.refreshSeconds ?? 120;
     hoverDelayEl.value = general.hoverCloseDelayMs ?? 6000;
-    hoverModeEl.value = general.hoverMode === 'tooltip' ? 'tooltip' : 'panel';
     debugEl.checked = general.debug === true;
     updateCheckEl.checked = general.updateCheck !== false;
     updateAutoDownloadEl.checked = general.updateAutoDownload !== false;

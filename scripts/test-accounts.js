@@ -296,17 +296,17 @@ check('el catalogo expone los proveedores con su campo de credencial', () => {
   );
 });
 
-check('hoverMode se guarda y se lee, y un valor raro vuelve a "panel"', () => {
+check('pinned se guarda y se lee, y un valor raro vuelve a false', () => {
   writeConfig({});
-  config.save({ hoverMode: 'tooltip' });
+  config.save({ pinned: true });
   config.invalidate();
-  assert.strictEqual(config.load().hoverMode, 'tooltip');
-  config.save({ hoverMode: 'panel' });
+  assert.strictEqual(config.load().pinned, true);
+  config.save({ pinned: false });
   config.invalidate();
-  assert.strictEqual(config.load().hoverMode, 'panel');
-  config.save({ hoverMode: 'basura' });
+  assert.strictEqual(config.load().pinned, false);
+  config.save({ pinned: 'basura' });
   config.invalidate();
-  assert.strictEqual(config.load().hoverMode, 'panel');
+  assert.strictEqual(config.load().pinned, false);
 });
 fs.rmSync(fakeHome, { recursive: true, force: true });
 

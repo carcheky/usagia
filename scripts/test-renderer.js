@@ -120,8 +120,9 @@ function loadCard({ noRaf = false } = {}) {
   card.className = 'card';
   body.appendChild(card);
   const byId = {};
-  for (const id of ['rows', 'updated', 'hint', 'gear', 'refresh', 'updateBanner', 'updateText', 'updateLink']) {
-    const el = new FakeElement(id === 'updateLink' || id === 'gear' || id === 'refresh' ? 'button' : 'div');
+  const buttons = ['updateLink', 'gear', 'refresh', 'releases', 'pin'];
+  for (const id of ['rows', 'updated', 'hint', 'gear', 'refresh', 'releases', 'pin', 'updateBanner', 'updateText', 'updateLink']) {
+    const el = new FakeElement(buttons.includes(id) ? 'button' : 'div');
     el.id = id;
     byId[id] = el;
     card.appendChild(el);
@@ -168,7 +169,12 @@ function loadCard({ noRaf = false } = {}) {
     opened: [],
     updates: 0,
     refreshes: 0,
+    releases: 0,
+    pins: 0,
+    drags: [],
   };
+  const winListeners = {};
+  const docListeners = {};
   const window = {
     usagia: {
       onState: (fn) => {
@@ -191,11 +197,25 @@ function loadCard({ noRaf = false } = {}) {
         bridge.refreshes += 1;
       },
       open: (url) => bridge.opened.push(url),
+      releases: () => {
+        bridge.releases += 1;
+      },
+      pin: () => {
+        bridge.pins += 1;
+      },
+      dragStart: (point) => bridge.drags.push(['start', point]),
+      dragMove: (point) => bridge.drags.push(['move', point]),
+      dragEnd: () => bridge.drags.push(['end']),
       applyUpdate: () => {
         bridge.updates += 1;
       },
     },
-    addEventListener: () => {},
+    addEventListener: (type, fn) => {
+      winListeners[type] = fn;
+    },
+  };
+  document.addEventListener = (type, fn) => {
+    docListeners[type] = fn;
   };
   const context = {
     document,
@@ -233,6 +253,9 @@ function loadCard({ noRaf = false } = {}) {
     card,
     byId,
     bridge,
+    winListeners,
+    docListeners,
+    body,
     frames,
     flushFrames,
     advance,
@@ -578,6 +601,75 @@ t.check('el pie: "actualizando…" mientras refresca, "hace N s" despues, y la p
   assert.ok(world.byId.hint.textContent.startsWith('Actualización automática'));
   world.render(basePayload([], { pinned: true }));
   assert.ok(world.byId.hint.textContent.startsWith('Fijado'));
+});
+
+t.check('«Releases» y «Fijar»: en el pie, junto a refrescar y configuracion, y sin mandar nada del renderer', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'card.html'), 'utf8');
+  const footer = html.match(/<footer class="foot">([\s\S]*?)<\/footer>/)[1];
+  for (const id of ['refresh', 'releases', 'pin', 'gear']) {
+    assert.ok(footer.includes(`id="${id}"`), `el boton ${id} va en el pie`);
+  }
+  assert.ok(footer.indexOf('id="refresh"') < footer.indexOf('id="releases"'));
+  assert.ok(footer.indexOf('id="pin"') < footer.indexOf('id="gear"'));
+  assert.ok(/id="pin"[^>]*aria-pressed="false"/.test(footer), 'el boton de fijar es un interruptor accesible');
+
+  const world = loadCard();
+  let stopped = 0;
+  const ev = { stopPropagation: () => (stopped += 1) };
+  world.byId.releases.listeners.click(ev);
+  assert.strictEqual(world.bridge.releases, 1, 'avisa al proceso principal (sin URL)');
+  world.byId.pin.listeners.click(ev);
+  assert.strictEqual(world.bridge.pins, 1);
+  assert.strictEqual(stopped, 2, 'los clics no se propagan');
+});
+
+t.check('«Fijar»: el boton refleja el estado que manda el proceso principal', () => {
+  const world = loadCard();
+  world.render(basePayload([], { pinned: false }));
+  assert.ok(!world.byId.pin.classList.contains('active'));
+  assert.strictEqual(world.byId.pin.title, 'Fijar (siempre encima)');
+  world.render(basePayload([], { pinned: true }));
+  assert.ok(world.byId.pin.classList.contains('active'), 'activo cuando esta fijado');
+  assert.ok(/^Fijado/.test(world.byId.pin.title));
+  world.render(basePayload([], { pinned: false }));
+  assert.ok(!world.byId.pin.classList.contains('active'), 'vuelve a inactivo');
+});
+
+t.check('arrastre: desde cualquier punto menos los controles; manda posicion de pantalla y termina al soltar', () => {
+  const world = loadCard();
+  const down = world.docListeners.mousedown;
+  assert.strictEqual(typeof down, 'function', 'escucha el pulsado en el documento');
+
+  // Cuerpo del panel: arrastra.
+  const fila = new FakeElement('div');
+  fila.parentElement = world.card;
+  down({ target: fila, button: 0, screenX: 100, screenY: 200 });
+  world.winListeners.mousemove({ screenX: 130, screenY: 215 });
+  world.winListeners.mouseup({});
+  // (JSON: los objetos nacen en otro contexto de vm y deepStrictEqual los vería distintos)
+  assert.strictEqual(
+    JSON.stringify(world.bridge.drags),
+    JSON.stringify([
+      ['start', { x: 100, y: 200 }],
+      ['move', { x: 130, y: 215 }],
+      ['end'],
+    ])
+  );
+
+  // Sin pulsar no hay arrastre; tras soltar, mover no manda nada.
+  world.bridge.drags.length = 0;
+  world.winListeners.mousemove({ screenX: 1, screenY: 1 });
+  assert.deepStrictEqual(world.bridge.drags, []);
+
+  // Un boton (y lo que cuelga de uno) no arrastra; ni el boton derecho.
+  for (const id of ['gear', 'refresh', 'releases', 'pin', 'updateLink']) {
+    down({ target: world.byId[id], button: 0, screenX: 5, screenY: 5 });
+  }
+  const dentro = new FakeElement('span');
+  dentro.parentElement = world.byId.pin;
+  down({ target: dentro, button: 0, screenX: 5, screenY: 5 });
+  down({ target: fila, button: 2, screenX: 5, screenY: 5 });
+  assert.deepStrictEqual(world.bridge.drags, [], 'ningun control ni el boton derecho arrastran');
 });
 
 t.check('con datos nuevos, la barra y los contadores se animan desde el valor anterior y los tokens enseñan el ritmo', () => {
@@ -1061,7 +1153,7 @@ t.check('con la tarjeta oculta no se pinta nada y sin avisos de mostrar/ocultar 
 /**
  * Carga `src/renderer/settings.js` en un DOM de mentira: lo justo para que
  * se cargue y pinte el formulario. Se usa para fijar el bloque "General":
- * que enseñe el `hoverMode` guardado y que no quede la casilla que desaparece.
+ * que no quede el ajuste del raton (eliminado) y que conserve los demas.
  */
 function loadSettings({
   general = {},
@@ -1069,7 +1161,7 @@ function loadSettings({
   autoUpdate = { ok: true },
 } = {}) {
   const ids = [
-    'accounts', 'empty', 'status', 'refresh', 'hoverDelay', 'hoverMode', 'debug',
+    'accounts', 'empty', 'status', 'refresh', 'hoverDelay', 'debug',
     'updateCheck', 'updateAutoDownload', 'updateInstallOnQuit', 'updateChannel',
     'checkNow', 'applyUpdate', 'versionInfo', 'updateStatus', 'add', 'save', 'cancel', 'reveal',
   ];
@@ -1094,7 +1186,6 @@ function loadSettings({
         general: {
           refreshSeconds: 120,
           hoverCloseDelayMs: 6000,
-          hoverMode: 'panel',
           debug: false,
           updateCheck: true,
           updateAutoDownload: true,
@@ -1153,10 +1244,10 @@ function settle() {
 
 t.section('ventana de configuracion (bloque General):');
 
-t.check('el desplegable del raton enseña lo guardado y la casilla que desaparece no esta', async () => {
+t.check('la ventana ya no tiene el ajuste del raton y conserva los demas', async () => {
   const world = loadSettings({ general: { hoverMode: 'tooltip' } });
   await settle();
-  assert.strictEqual(world.byId.hoverMode.value, 'tooltip', 'enseña el hoverMode guardado');
+  assert.strictEqual(world.byId.hoverMode, undefined, 'el desplegable hoverMode no existe');
   assert.strictEqual(world.byId.showOnHover, undefined, 'la casilla showOnHover no existe');
   // Los demas ajustes siguen en su sitio.
   assert.strictEqual(world.byId.hoverDelay.value, 6000);
@@ -1164,22 +1255,21 @@ t.check('el desplegable del raton enseña lo guardado y la casilla que desaparec
   assert.strictEqual(world.byId.debug.checked, false);
 });
 
-t.check('al guardar manda el hoverMode y no manda la casilla que desaparece', async () => {
+t.check('al guardar no manda hoverMode ni showOnHover', async () => {
   const world = loadSettings({ general: { hoverMode: 'tooltip' } });
   await settle();
-  world.byId.hoverMode.value = 'panel';
   await world.byId.save.listeners.click({});
   await settle();
   assert.ok(world.bridge.saved, 'se mando algo');
-  assert.strictEqual(world.bridge.saved.general.hoverMode, 'panel');
+  assert.ok(!('hoverMode' in world.bridge.saved.general), 'no se manda el ajuste eliminado');
   assert.ok(!('showOnHover' in world.bridge.saved.general), 'no se manda la casilla eliminada');
+  assert.strictEqual(world.bridge.saved.general.hoverCloseDelayMs, 6000);
 });
 
-t.check('el HTML del bloque General no tiene la casilla y explica los dos modos', () => {
+t.check('el HTML del bloque General explica el comportamiento fijo y no tiene el desplegable', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'settings.html'), 'utf8');
   assert.ok(!html.includes('showOnHover'), 'la casilla desaparece de la ventana');
-  assert.ok(html.includes('id="hoverMode"'), 'sigue el desplegable del raton');
-  assert.ok(html.includes('value="panel"') && html.includes('value="tooltip"'), 'las dos opciones');
+  assert.ok(!html.includes('id="hoverMode"'), 'el desplegable del raton desaparece');
   assert.ok(/Cerrar la tarjeta tras/.test(html), 'sigue el ajuste del cierre');
   assert.ok(/tooltip/i.test(html), 'se explica el tooltip del sistema');
   assert.ok(/Actualizar cada/.test(html), 'sigue el ajuste de refresco');
