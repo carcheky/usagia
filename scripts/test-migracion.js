@@ -120,6 +120,31 @@ t.check('fijar la chincheta (un guardado parcial) conserva cuentas, credenciales
   assert.deepStrictEqual(essence(instances.list()), v1Accounts('claves-desconocidas'));
 });
 
+t.check('reordenar las cuentas de v1.0.0 y guardar conserva ids, nombres, interruptor y credenciales; solo cambia el orden', () => {
+  install('cuentas');
+  const antes = essence(instances.list());
+  assert.ok(antes.length >= 2, 'la fixture tiene varias cuentas');
+  const al_reves = [...config.load().accounts].reverse();
+  config.save({ accounts: al_reves });
+  config.invalidate();
+  const despues = essence(instances.list());
+  assert.deepStrictEqual(despues.map((a) => a.id), antes.map((a) => a.id).reverse(), 'el orden guardado es el que se lee');
+  const porId = (list) => Object.fromEntries(list.map((a) => [a.id, a]));
+  assert.deepStrictEqual(porId(despues), porId(antes), 'cada cuenta sigue siendo la misma');
+});
+
+t.check('las cuentas de v1.0.0 (sin tooltipWindow) salen en auto, y guardar sin tocarlas sigue valiendo', () => {
+  for (const name of CON_FICHERO) {
+    install(name);
+    assert.ok(instances.list().every((a) => a.tooltipWindow === 'auto'), `${name}: auto`);
+  }
+  install('cuentas');
+  config.save({ pinned: true });
+  config.invalidate();
+  assert.ok(instances.list().every((a) => a.tooltipWindow === 'auto'));
+  assert.deepStrictEqual(essence(instances.list()), v1Accounts('cuentas'));
+});
+
 t.check('el guardado borra del fichero showOnHover y hoverCloseDelayMs', () => {
   install('sin-hover');
   config.save({ panelPosition: { x: 10, y: 20 } });

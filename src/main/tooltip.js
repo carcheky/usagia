@@ -21,9 +21,6 @@ const TOOLTIP_MAX = 127;
 // PRIMERA linea del tooltip tiene que empezar por aqui.
 const MARKER = 'Usagia';
 
-// Orden de urgencia: lo que peor esta, primero.
-const TONE_RANK = { critical: 0, warning: 1, ok: 2, neutral: 3 };
-
 /**
  * Nombre corto de una ventana ("ventana 5 h" -> "5 h", "semanal" -> "sem").
  *
@@ -49,8 +46,49 @@ function shortWindow(label) {
  * @param {object} result
  * @returns {string|null}
  */
-function tooltipLine(result) {
+function tooltipLine(result, mode = 'auto') {
   if (!result) return null;
+  const chosen = windowLine(result, mode);
+  if (chosen) return chosen;
+  return autoLine(result);
+}
+
+// Ventanas que se pueden elegir para el tooltip de una cuenta, con su nombre corto.
+const TOOLTIP_WINDOWS = { '5h': '5 h', weekly: 'sem' };
+const TOOLTIP_MODES = ['auto', '5h', 'weekly', 'both'];
+
+/** `tooltipWindow` saneado: lo que no sea un modo conocido es 'auto'. */
+function normalizeMode(mode) {
+  return TOOLTIP_MODES.includes(mode) ? mode : 'auto';
+}
+
+/** La metrica mas agotada de una ventana (la general; el extra con ambito no cuenta), o null. */
+function worstOf(result, window) {
+  const list = countingMetrics(result.metrics || []).filter(
+    (m) => m.window === window && typeof m.pct === 'number'
+  );
+  return list.length ? list.reduce((a, b) => (b.pct > a.pct ? b : a)) : null;
+}
+
+/**
+ * La linea cuando la cuenta ELIGE ventana (5 h, semanal o ambas), o null si
+ * hay que usar la de siempre (auto, otro estado, o ninguna de esas ventanas).
+ * Una ventana elegida que falta sale como «— 5 h», junto a lo que haya.
+ */
+function windowLine(result, rawMode) {
+  const mode = normalizeMode(rawMode);
+  if (mode === 'auto' || result.status !== 'ok' || result.headline) return null;
+  const found = { '5h': worstOf(result, '5h'), weekly: worstOf(result, 'weekly') };
+  if (!found['5h'] && !found.weekly) return null;
+  const part = (key) =>
+    found[key] ? `${Math.round(found[key].pct * 100)}% ${TOOLTIP_WINDOWS[key]}` : `— ${TOOLTIP_WINDOWS[key]}`;
+  if (mode === 'both') return `${part('5h')} · ${part('weekly')}`;
+  if (found[mode]) return part(mode);
+  return `${part(mode)} · ${autoLine(result)}`;
+}
+
+/** La linea de siempre: la ventana MAS AGOTADA (o el estado). */
+function autoLine(result) {
   if (result.status === 'unconfigured') return 'sin credencial';
   if (result.status === 'error') return 'error';
   if (result.status === 'warning') return 'cuota no disponible';
@@ -111,24 +149,21 @@ function fitTooltip(lines, max = TOOLTIP_MAX) {
  * @returns {string}
  */
 function buildTooltip(providers, marker = MARKER, max = TOOLTIP_MAX) {
+  // El ORDEN es el que llega: el de las cuentas en Configuracion (la unica
+  // fuente). Aqui no se reordena por urgencia ni por nada: el usuario elige
+  // que cuenta va primera, y esa es la que va en la cabecera.
   const entries = (providers || [])
-    // El `tone` se conserva: es lo que ordena las lineas por urgencia.
     .map((provider) => ({
       label: provider.label,
-      text: tooltipLine(provider.result),
-      tone: provider.tone,
+      text: tooltipLine(provider.result, provider.tooltipWindow),
     }))
     .filter((entry) => entry.text);
 
-  // Lo mas urgente primero: el proveedor que peor esta, para que se vea
-  // sin tener que leer las cuatro lineas.
-  entries.sort((a, b) => (TONE_RANK[a.tone] ?? 3) - (TONE_RANK[b.tone] ?? 3));
-
   const lines = entries.map((entry) => `${entry.label}: ${entry.text}`);
 
-  // La cabecera lleva el marcador y lo mas urgente, en una sola linea:
-  // asi, si Windows solo enseña la primera, se ve lo que importa; y si las
-  // enseña todas, esta informs de todo.
+  // La cabecera lleva el marcador y la primera cuenta, en una sola linea:
+  // asi, si Windows solo enseña la primera, se ve algo util; y si las
+  // enseña todas, esta informa de todo.
   const head = lines.length ? `${marker} · ${lines[0]}` : marker;
   const rest = lines.slice(1);
 
@@ -153,4 +188,4 @@ function visibleText(text, panelVisible) {
   return panelVisible ? '' : text;
 }
 
-module.exports = { TOOLTIP_MAX, MARKER, shortWindow, tooltipLine, fitTooltip, buildTooltip, visibleText };
+module.exports = { TOOLTIP_MAX, MARKER, TOOLTIP_MODES, normalizeMode, shortWindow, tooltipLine, fitTooltip, buildTooltip, visibleText };

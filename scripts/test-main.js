@@ -1161,4 +1161,139 @@ t.check('cambiar fastRefreshSeconds en los ajustes reprograma en caliente; vacio
   assert.strictEqual((await h.handles['settings:get']({})).general.fastRefreshSeconds, 15, 'la ventana lo pinta');
 });
 
+/* ------------------------------------------------ orden de las cuentas */
+
+t.section('orden de las cuentas: el de Configuracion manda en tarjeta, tooltip y menu:');
+
+const ORDEN = {
+  updateCheck: false,
+  accounts: [
+    { id: 'a', provider: 'minimax', label: 'Aaa', credentials: { apiKey: 'ka' } },
+    { id: 'd', provider: 'minimax', label: 'Ddd', enabled: false, credentials: { apiKey: 'kd' } },
+    { id: 'b', provider: 'minimax', label: 'Bbb', credentials: { apiKey: 'kb' } },
+    { id: 'c', provider: 'minimax', label: 'Ccc', credentials: { apiKey: 'kc' } },
+  ],
+};
+
+/** fetch que NO responde hasta que la prueba lo libera, cuenta a cuenta (por su clave). */
+function gatedFetch() {
+  const gates = [];
+  const fetch = (url, options) =>
+    new Promise((resolve) => {
+      const key = String(options.headers.Authorization).replace('Bearer ', '');
+      gates.push({ key, resolve: () => resolve({ ok: false, status: 500, text: async () => '{}' }) });
+    });
+  const release = async (...keys) => {
+    for (const key of keys) {
+      for (const gate of gates.filter((g) => g.key === key)) {
+        gates.splice(gates.indexOf(gate), 1);
+        gate.resolve();
+      }
+      await flush();
+    }
+  };
+  return { fetch, release, pending: () => gates.map((g) => g.key) };
+}
+
+const tipOrder = (h) => h.tray().tip.split('\n').map((l) => l.replace(/^Usagia · /, '').split(':')[0]);
+const menuOrder = (h) => h.menu().filter((i) => /: /.test(i.label || '')).map((i) => i.label.split(':')[0]);
+const cardOrder = (h) => h.lastState().providers.map((p) => p.label);
+
+t.check('las respuestas llegan en desorden y el orden NO cambia (tooltip, menu y tarjeta)', async () => {
+  const g = gatedFetch();
+  const h = await boot({ config: ORDEN, fetch: g.fetch });
+  await g.release('kc', 'kb', 'ka'); // la ultima responde la primera
+  await advance(10);
+  assert.deepStrictEqual(tipOrder(h), ['Aaa', 'Bbb', 'Ccc'], h.tray().tip);
+  assert.deepStrictEqual(menuOrder(h), ['Aaa', 'Bbb', 'Ccc'], 'el menu sigue el mismo orden; la deshabilitada no sale');
+  await click(h);
+  assert.deepStrictEqual(cardOrder(h), ['Aaa', 'Bbb', 'Ccc']);
+});
+
+t.check('guardar otro orden desde Configuracion: tarjeta, tooltip y menu lo siguen YA, y despues de que lleguen los datos', async () => {
+  const g = gatedFetch();
+  const h = await boot({ config: ORDEN, fetch: g.fetch });
+  await g.release('ka', 'kb', 'kc');
+  await advance(10);
+  const [a, d, b, c] = (await h.handles['settings:get']({})).accounts;
+  assert.deepStrictEqual([a.id, d.id, b.id, c.id], ['a', 'd', 'b', 'c'], 'Configuracion lista las cuentas en el orden guardado');
+  const saved = await h.handles['settings:save']({}, { accounts: [c, a, d, b], general: {} });
+  assert.strictEqual(saved.ok, true);
+  await flush();
+  // Sin esperar al refresco (sus peticiones siguen sin responder).
+  assert.deepStrictEqual(tipOrder(h), ['Ccc', 'Aaa', 'Bbb'], `el tooltip se rehace en caliente: ${h.tray().tip}`);
+  await click(h); // al abrir, la tarjeta recibe el estado con el orden nuevo
+  assert.deepStrictEqual(cardOrder(h), ['Ccc', 'Aaa', 'Bbb'], 'la tarjeta se rehace en caliente');
+  assert.deepStrictEqual(h.disk().accounts.map((x) => x.id), ['c', 'a', 'd', 'b'], 'el orden queda en config.json (la deshabilitada conserva su sitio)');
+  assert.deepStrictEqual(menuOrder(h), ['Ccc', 'Aaa', 'Bbb']);
+  // Las respuestas llegan en otro orden: nada cambia.
+  await g.release('kb', 'kc', 'ka');
+  await advance(10);
+  assert.deepStrictEqual(cardOrder(h), ['Ccc', 'Aaa', 'Bbb']);
+  // Con el panel cerrado, el tooltip vuelve con el orden nuevo.
+  await click(h);
+  assert.strictEqual(h.visible(), false);
+  assert.deepStrictEqual(tipOrder(h), ['Ccc', 'Aaa', 'Bbb'], h.tray().tip);
+  // Cada fila conserva el id de su cuenta (la clave de resultados y cachés).
+  await click(h);
+  assert.deepStrictEqual(h.lastState().providers.map((p) => p.id), ['c', 'a', 'b']);
+});
+
+t.check('reinicio simulado: el orden guardado sigue siendo el mismo', async () => {
+  const g = gatedFetch();
+  let h = await boot({ config: ORDEN, fetch: g.fetch });
+  const [a, d, b, c] = (await h.handles['settings:get']({})).accounts;
+  await h.handles['settings:save']({}, { accounts: [b, c, a, d], general: {} });
+  const g2 = gatedFetch();
+  h = await boot({ restart: true, fetch: g2.fetch });
+  await g2.release('ka', 'kb', 'kc');
+  await advance(10);
+  assert.deepStrictEqual(tipOrder(h), ['Bbb', 'Ccc', 'Aaa'], h.tray().tip);
+  assert.deepStrictEqual(menuOrder(h), ['Bbb', 'Ccc', 'Aaa']);
+});
+
+/* ------------------------------------- ventana del tooltip por cuenta */
+
+t.section('ventana del tooltip por cuenta (solo el tooltip nativo):');
+
+const mmBody = {
+  model_remains: [
+    { model_name: 'general', current_interval_remaining_percent: 90, current_weekly_remaining_percent: 30, remains_time: 3600000, weekly_remains_time: 86400000 },
+  ],
+};
+const mmFetch = async () => ({ ok: true, status: 200, text: async () => JSON.stringify(mmBody) });
+const VENTANA = {
+  updateCheck: false,
+  accounts: [
+    { id: 'm', provider: 'minimax', label: 'Mmm', credentials: { apiKey: 'km' } },
+    { id: 'n', provider: 'minimax', label: 'Nnn', credentials: { apiKey: 'kn' } },
+  ],
+};
+
+t.check('guardar la ventana por cuenta cambia el tooltip en caliente; el panel NO cambia; el reinicio la conserva', async () => {
+  let h = await boot({ config: VENTANA, fetch: mmFetch });
+  await advance(10);
+  assert.strictEqual(h.tray().tip, 'Usagia · Mmm: 70% sem\nNnn: 70% sem', 'auto = la ventana mas agotada');
+  await click(h);
+  const panelAntes = JSON.stringify(h.lastState().providers);
+  await click(h); // cerrar
+  const snap = await h.handles['settings:get']({});
+  assert.strictEqual(snap.catalog.find((c) => c.id === 'minimax').tooltipWindows, true);
+  const [m, n] = snap.accounts;
+  assert.strictEqual(m.tooltipWindow, 'auto');
+  const saved = await h.handles['settings:save']({}, { accounts: [{ ...m, tooltipWindow: '5h' }, { ...n, tooltipWindow: 'both' }], general: {} });
+  assert.strictEqual(saved.ok, true);
+  await flush();
+  // Sin esperar al refresco (el de antes ya termino, el nuevo usa el fetch de arriba).
+  assert.strictEqual(h.tray().tip, 'Usagia · Mmm: 10% 5 h\nNnn: 10% 5 h · 70% sem', h.tray().tip);
+  assert.deepStrictEqual(h.disk().accounts.map((a) => a.tooltipWindow), ['5h', 'both']);
+  await click(h);
+  assert.strictEqual(JSON.stringify(h.lastState().providers), panelAntes, 'el panel sigue igual');
+  assert.ok(!('tooltipWindow' in h.lastState().providers[0]), 'la tarjeta ni se entera');
+  await click(h);
+  h = await boot({ restart: true, fetch: mmFetch });
+  await advance(10);
+  assert.strictEqual(h.tray().tip, 'Usagia · Mmm: 10% 5 h\nNnn: 10% 5 h · 70% sem', 'tras reiniciar sigue igual');
+});
+
 t.finish('OK: el proceso principal hace lo que promete el panel', () => t.removeDir(home));

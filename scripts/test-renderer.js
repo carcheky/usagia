@@ -77,7 +77,11 @@ class FakeElement {
     if (this._text === '') this.children = [];
   }
   appendChild(node) {
+    // Como el DOM de verdad: un nodo que ya esta dentro SE MUEVE, no se duplica.
+    const at = this.children.indexOf(node);
+    if (at >= 0) this.children.splice(at, 1);
     this.children.push(node);
+    node.parent = this;
     return node;
   }
   addEventListener(type, fn) {
@@ -85,6 +89,11 @@ class FakeElement {
   }
   remove() {
     this.removed = true;
+    if (this.parent) {
+      const at = this.parent.children.indexOf(this);
+      if (at >= 0) this.parent.children.splice(at, 1);
+      this.parent = null;
+    }
   }
   focus() {
     this.focused = true;
@@ -1367,6 +1376,8 @@ function loadSettings({
   general = {},
   update = { phase: 'idle', version: '', percent: 0, error: '' },
   autoUpdate = { ok: true },
+  catalog = [],
+  accounts = [],
 } = {}) {
   const ids = [
     'accounts', 'empty', 'status', 'refresh', 'fastRefresh', 'debug',
@@ -1389,8 +1400,8 @@ function loadSettings({
   const window = {
     usagiaSettings: {
       get: async () => ({
-        catalog: [],
-        accounts: [],
+        catalog,
+        accounts,
         general: {
           refreshSeconds: 120,
           fastRefreshSeconds: 30,
@@ -1638,6 +1649,193 @@ t.check('si el binario no se puede actualizar solo, el boton sale pero deshabili
   assert.strictEqual(world.byId.applyUpdate.hidden, false, 'hay algo listo: sale');
   assert.strictEqual(world.byId.applyUpdate.disabled, true, 'pero no se puede instalar');
   assert.ok(/no se puede actualizar solo/.test(world.byId.applyUpdate.title), world.byId.applyUpdate.title);
+});
+
+/* --------------------------------------------------- orden de las cuentas */
+
+t.section('orden de las cuentas (tarjeta y ventana de configuracion):');
+
+const names = (world) => findAll(world.byId.rows, '.name').map((n) => n.textContent.replace(/ ↗$/, ''));
+const prov = (id, label, provider, extra = {}) => ({
+  id, label, provider, color: '#fff', url: '', status: 'ok', summary: '', primary: '10%', tone: 'ok', metrics: [], ...extra,
+});
+
+t.check('la tarjeta pinta las filas en el orden recibido: ni por proveedor ni alfabetico', () => {
+  const world = loadCard();
+  world.render(basePayload([
+    prov('z', 'Zeta', 'minimax'),
+    prov('a', 'Alfa', 'claude'),
+    prov('m', 'Medio', 'minimax'),
+    prov('b', 'Beta', 'deepseek', { status: 'pending' }),
+  ]));
+  assert.deepStrictEqual(names(world), ['Zeta', 'Alfa', 'Medio', 'Beta']);
+});
+
+t.check('reordenar: la tarjeta sigue el orden nuevo, tambien al abrirse con la base vieja (sin mezclar datos entre cuentas)', () => {
+  const world = loadCard();
+  const t0 = Date.now() - 600000;
+  const viejo = basePayload([
+    prov('a', 'A', 'claude', { primary: '11%' }),
+    prov('b', 'B', 'claude', { primary: '22%' }),
+    prov('c', 'C', 'minimax', { primary: '33%' }),
+  ], { updatedAt: t0 });
+  world.render(viejo);
+  world.hidden(); // lo que se veia pasa a ser la base (con el orden ANTIGUO)
+  world.render(basePayload([
+    prov('c', 'C', 'minimax', { primary: '34%' }),
+    prov('a', 'A', 'claude', { primary: '12%' }),
+    prov('b', 'B', 'claude', { primary: '23%' }),
+  ], { updatedAt: t0 + 300000 }));
+  world.shown();
+  assert.deepStrictEqual(names(world), ['C', 'A', 'B'], 'al abrir ya sale en el orden nuevo');
+  // Cada fila lleva el dato de SU cuenta (la clave es el id, no la posicion).
+  const values = findAll(world.byId.rows, '.value').map((v) => v.textContent);
+  assert.deepStrictEqual(values, ['33%', '11%', '22%'], 'datos viejos de cada cuenta, en el sitio nuevo');
+  world.advance(1500);
+  world.flushFrames();
+  assert.deepStrictEqual(names(world), ['C', 'A', 'B']);
+});
+
+const CATALOG = [
+  { id: 'minimax', label: 'Minimax', color: '#f00', url: 'https://m', keysUrl: null, credential: { field: 'apiKey', label: 'k', placeholder: '', hint: '' } },
+  { id: 'claude', label: 'Claude', color: '#0f0', url: 'https://c', keysUrl: null, credential: { field: 'apiKey', label: 'k', placeholder: '', hint: '' } },
+];
+const ACCOUNTS = [
+  { id: 'a1', provider: 'minimax', label: 'Uno', enabled: true, credentials: { apiKey: 'k1' } },
+  { id: 'a2', provider: 'claude', label: 'Dos', enabled: false, credentials: { apiKey: 'k2' } },
+  { id: 'a3', provider: 'minimax', label: 'Tres', enabled: true, credentials: { apiKey: 'k3' } },
+];
+const rowIds = (world) => world.byId.accounts.querySelectorAll('.account').map((r) => r._data.id);
+const btn = (world, index, which) => world.byId.accounts.querySelectorAll('.account')[index].querySelector(`.${which}`);
+
+t.check('la funcion pura moveItem mueve uno y respeta los limites', () => {
+  const { context } = loadSettings();
+  const move = context.moveItem;
+  assert.strictEqual(typeof move, 'function');
+  assert.deepStrictEqual(Array.from(move(['a', 'b', 'c'], 1, -1)), ['b', 'a', 'c']);
+  assert.deepStrictEqual(Array.from(move(['a', 'b', 'c'], 1, 1)), ['a', 'c', 'b']);
+  assert.deepStrictEqual(Array.from(move(['a', 'b', 'c'], 0, -1)), ['a', 'b', 'c'], 'el primero no sube');
+  assert.deepStrictEqual(Array.from(move(['a', 'b', 'c'], 2, 1)), ['a', 'b', 'c'], 'el ultimo no baja');
+  assert.deepStrictEqual(Array.from(move(['a', 'b', 'c'], 5, -1)), ['a', 'b', 'c'], 'un indice raro no rompe nada');
+  const original = ['a', 'b'];
+  move(original, 0, 1);
+  assert.deepStrictEqual(original, ['a', 'b'], 'no toca la lista original');
+});
+
+t.check('cada cuenta tiene ▲ ▼ accesibles; el primero no sube y el ultimo no baja', async () => {
+  const world = loadSettings({ catalog: CATALOG, accounts: ACCOUNTS });
+  await settle();
+  assert.deepStrictEqual(rowIds(world), ['a1', 'a2', 'a3']);
+  for (let i = 0; i < 3; i += 1) {
+    assert.ok(btn(world, i, 'up'), `la fila ${i} tiene boton subir`);
+    assert.ok(btn(world, i, 'down'), `la fila ${i} tiene boton bajar`);
+    assert.ok(/subir/i.test(btn(world, i, 'up').getAttribute('aria-label')), 'aria-label de subir');
+    assert.ok(/bajar/i.test(btn(world, i, 'down').getAttribute('aria-label')), 'aria-label de bajar');
+    assert.strictEqual(btn(world, i, 'up').type, 'button');
+  }
+  assert.strictEqual(btn(world, 0, 'up').disabled, true);
+  assert.strictEqual(btn(world, 0, 'down').disabled, false);
+  assert.strictEqual(btn(world, 1, 'up').disabled, false);
+  assert.strictEqual(btn(world, 1, 'down').disabled, false);
+  assert.strictEqual(btn(world, 2, 'down').disabled, true);
+});
+
+t.check('pulsar ▼/▲ mueve la fila, actualiza los extremos y NO guarda hasta pulsar Guardar', async () => {
+  const world = loadSettings({ catalog: CATALOG, accounts: ACCOUNTS });
+  await settle();
+  btn(world, 0, 'down').listeners.click({});
+  assert.deepStrictEqual(rowIds(world), ['a2', 'a1', 'a3']);
+  assert.strictEqual(btn(world, 0, 'up').disabled, true, 'la nueva primera no sube');
+  assert.strictEqual(btn(world, 1, 'up').disabled, false);
+  btn(world, 2, 'up').listeners.click({});
+  assert.deepStrictEqual(rowIds(world), ['a2', 'a3', 'a1']);
+  assert.strictEqual(btn(world, 2, 'down').disabled, true, 'la nueva ultima no baja');
+  assert.strictEqual(world.bridge.saved, null, 'mover no guarda');
+  await world.byId.save.listeners.click({});
+  await settle();
+  const enviado = JSON.parse(JSON.stringify(world.bridge.saved.accounts));
+  assert.deepStrictEqual(enviado.map((a) => a.id), ['a2', 'a3', 'a1'], 'el orden viaja en el payload');
+  assert.deepStrictEqual(
+    enviado.map((a) => [a.label, a.enabled, a.credentials.apiKey]),
+    [['Dos', false, 'k2'], ['Tres', true, 'k3'], ['Uno', true, 'k1']],
+    'lo editado va con su cuenta'
+  );
+});
+
+t.check('Cancelar no guarda nada (el orden se descarta)', async () => {
+  const world = loadSettings({ catalog: CATALOG, accounts: ACCOUNTS });
+  await settle();
+  btn(world, 0, 'down').listeners.click({});
+  world.byId.cancel.listeners.click({});
+  assert.strictEqual(world.bridge.closed, 1);
+  assert.strictEqual(world.bridge.saved, null);
+});
+
+t.check('una cuenta nueva se añade al final y el que era ultimo ya puede bajar; borrar actualiza los extremos', async () => {
+  const world = loadSettings({ catalog: CATALOG, accounts: ACCOUNTS });
+  await settle();
+  world.byId.add.listeners.click({});
+  const ids = rowIds(world);
+  assert.strictEqual(ids.length, 4);
+  assert.strictEqual(ids[3].startsWith('new-'), true);
+  assert.strictEqual(btn(world, 2, 'down').disabled, false, 'a3 ya no es el ultimo');
+  assert.strictEqual(btn(world, 3, 'down').disabled, true);
+  // Borrar la ultima devuelve el extremo.
+  world.byId.accounts.querySelectorAll('.account')[3].querySelector('.del').listeners.click({});
+  assert.strictEqual(btn(world, 2, 'down').disabled, true);
+});
+
+/* ----------------------------------- ventana del tooltip por cuenta */
+
+t.section('ventana del tooltip por cuenta (ventana de configuracion):');
+
+const CAT2 = [
+  { ...CATALOG[0], tooltipWindows: true },
+  { id: 'deepseek', label: 'DeepSeek', color: '#00f', url: 'https://d', keysUrl: null, tooltipWindows: false, credential: { field: 'apiKey', label: 'k', placeholder: '', hint: '' } },
+];
+const ACC2 = [
+  { id: 'm1', provider: 'minimax', label: 'MM', enabled: true, credentials: { apiKey: 'k' }, tooltipWindow: 'weekly' },
+  { id: 'd1', provider: 'deepseek', label: 'DS', enabled: true, credentials: { apiKey: 'k' }, tooltipWindow: 'auto' },
+  { id: 'm2', provider: 'minimax', label: 'MM2', enabled: true, credentials: { apiKey: 'k' } },
+];
+const tipRow = (world, i) => world.byId.accounts.querySelectorAll('.account')[i].querySelector('.tip-row');
+const tipSel = (world, i) => world.byId.accounts.querySelectorAll('.account')[i].querySelector('.tipwin');
+
+t.check('el selector «Tooltip» solo sale en cuentas cuyo proveedor tiene ventanas de 5 h y semanal', async () => {
+  const world = loadSettings({ catalog: CAT2, accounts: ACC2 });
+  await settle();
+  assert.strictEqual(tipRow(world, 0).hidden, false);
+  assert.strictEqual(tipRow(world, 1).hidden, true, 'DeepSeek (saldo) no lo tiene');
+  assert.strictEqual(tipRow(world, 2).hidden, false);
+  assert.strictEqual(tipSel(world, 0).value, 'weekly', 'muestra lo guardado');
+  assert.strictEqual(tipSel(world, 2).value, 'auto', 'sin clave guardada = Automatico');
+  assert.ok(tipSel(world, 0).getAttribute('aria-label'), 'es accesible');
+  const opciones = tipSel(world, 0).children.map((o) => [o.value, o.textContent]);
+  assert.deepStrictEqual(opciones, [['auto', 'Automático'], ['5h', '5 h'], ['weekly', 'Semanal'], ['both', 'Ambos']]);
+});
+
+t.check('el valor elegido viaja al guardar, con su cuenta (tambien tras reordenar)', async () => {
+  const world = loadSettings({ catalog: CAT2, accounts: ACC2 });
+  await settle();
+  tipSel(world, 2).value = 'both';
+  tipSel(world, 2).listeners.change({});
+  btn(world, 2, 'up').listeners.click({});
+  await world.byId.save.listeners.click({});
+  await settle();
+  const enviado = JSON.parse(JSON.stringify(world.bridge.saved.accounts));
+  assert.deepStrictEqual(enviado.map((a) => [a.id, a.tooltipWindow]), [['m1', 'weekly'], ['m2', 'both'], ['d1', 'auto']]);
+});
+
+t.check('cambiar de proveedor muestra u oculta el selector', async () => {
+  const world = loadSettings({ catalog: CAT2, accounts: ACC2 });
+  await settle();
+  const sel = world.byId.accounts.querySelectorAll('.account')[0].querySelector('.prov');
+  sel.value = 'deepseek';
+  sel.listeners.change({});
+  assert.strictEqual(tipRow(world, 0).hidden, true);
+  sel.value = 'minimax';
+  sel.listeners.change({});
+  assert.strictEqual(tipRow(world, 0).hidden, false);
 });
 
 t.finish('OK: el renderer pasa');

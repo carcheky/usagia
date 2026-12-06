@@ -93,6 +93,8 @@ module.exports = {
   id: 'minimax',
   label: 'Minimax',
   color: '#ff6a3d',
+  // Expone ventanas de 5 h y semanal (metric.window): el tooltip puede elegir.
+  tooltipWindows: true,
   // El plan es global (minimax.io): la cuenta china (minimaxi.com) no sirve.
   // El uso está en /console/usage y la clave en Plan Details (/console/plan).
   url: 'https://platform.minimax.io/console/usage',

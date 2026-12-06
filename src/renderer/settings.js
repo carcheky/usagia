@@ -18,6 +18,9 @@ const applyUpdateEl = document.getElementById('applyUpdate');
 const updateStatusEl = document.getElementById('updateStatus');
 const versionInfoEl = document.getElementById('versionInfo');
 
+// Los valores de `tooltipWindow` (los mismos que tooltip.js; el renderer no puede require).
+const TOOLTIP_MODES = ['auto', '5h', 'weekly', 'both'];
+
 const state = {
   catalog: [],
   accounts: [],
@@ -212,6 +215,18 @@ function buildAccount(account) {
   toggle.appendChild(el('span', '', 'Activa'));
   top.appendChild(toggle);
 
+  // Orden: el de esta lista es el del panel, el del tooltip y el del menu.
+  // Solo se guarda al pulsar «Guardar».
+  const up = el('button', 'icon up');
+  up.type = 'button';
+  up.textContent = '▲';
+  top.appendChild(up);
+
+  const down = el('button', 'icon down');
+  down.type = 'button';
+  down.textContent = '▼';
+  top.appendChild(down);
+
   const del = el('button', 'icon del');
   del.type = 'button';
   del.title = 'Eliminar esta cuenta';
@@ -247,6 +262,25 @@ function buildAccount(account) {
 
   row.appendChild(bottom);
 
+  // Que ventana ensena el tooltip del icono para esta cuenta. Solo existe en
+  // proveedores con ventanas de 5 h y semanal; el panel siempre las ensena todas.
+  const tipRow = el('div', 'tip-row');
+  const tipLabel = el('label', 'tip-label', 'Tooltip');
+  const tipSelect = el('select', 'tipwin');
+  tipSelect.setAttribute('aria-label', 'Ventana que muestra el tooltip del icono para esta cuenta');
+  for (const [value, text] of [['auto', 'Automático'], ['5h', '5 h'], ['weekly', 'Semanal'], ['both', 'Ambos']]) {
+    const option = el('option', '', text);
+    option.value = value;
+    tipSelect.appendChild(option);
+  }
+  tipSelect.value = TOOLTIP_MODES.includes(account.tooltipWindow) ? account.tooltipWindow : 'auto';
+  tipLabel.appendChild(tipSelect);
+  tipRow.appendChild(tipLabel);
+  tipRow.appendChild(
+    el('span', 'tip-hint', 'Automático = la ventana más gastada. Solo cambia el tooltip; el panel enseña todo.')
+  );
+  row.appendChild(tipRow);
+
   const hint = el('p', 'acc-hint');
   row.appendChild(hint);
 
@@ -259,6 +293,7 @@ function buildAccount(account) {
     label: account.label || '',
     enabled: account.enabled !== false,
     credentials: { apiKey: account.credentials?.apiKey || '' },
+    tooltipWindow: tipSelect.value,
   };
 
   let siteUrl = '';
@@ -271,6 +306,7 @@ function buildAccount(account) {
     cred.title = meta.credential.hint || '';
     hint.textContent = meta.credential.hint || '';
     select.value = data.provider;
+    tipRow.hidden = !meta.tooltipWindows;
     siteUrl = meta.keysUrl || meta.url || '';
     site.hidden = !siteUrl;
     site.textContent = meta.keysUrl ? 'Obtener token ↗' : 'Página del proveedor ↗';
@@ -289,12 +325,18 @@ function buildAccount(account) {
     if (autoNamed && next) data.label = next.label;
     if (autoNamed) name.value = data.label;
     applyMeta();
+    refreshMoveButtons();
     note.textContent = '';
     note.className = 'acc-note';
   });
 
+  tipSelect.addEventListener('change', () => {
+    data.tooltipWindow = tipSelect.value;
+  });
+
   name.addEventListener('input', () => {
     data.label = name.value;
+    refreshMoveButtons();
   });
 
   enabled.addEventListener('change', () => {
@@ -353,11 +395,15 @@ function buildAccount(account) {
     }
   });
 
+  up.addEventListener('click', () => moveRow(row, -1));
+  down.addEventListener('click', () => moveRow(row, 1));
+
   del.addEventListener('click', () => {
     const index = state.accounts.findIndex((a) => a.id === data.id);
     if (index >= 0) state.accounts.splice(index, 1);
     row.remove();
     updateEmpty();
+    refreshMoveButtons();
   });
 
   row.classList.toggle('disabled', !data.enabled);
@@ -371,12 +417,71 @@ function updateEmpty() {
   emptyEl.hidden = state.accounts.length > 0;
 }
 
+/**
+ * Mueve el elemento `index` de la lista `delta` puestos (-1 sube, +1 baja).
+ * Funcion pura: devuelve una lista NUEVA; en un limite (o con un indice que no
+ * existe) devuelve una copia igual.
+ */
+function moveItem(list, index, delta) {
+  const out = Array.from(list);
+  const target = index + delta;
+  if (!Number.isInteger(index) || index < 0 || index >= out.length || target < 0 || target >= out.length) {
+    return out;
+  }
+  const [item] = out.splice(index, 1);
+  out.splice(target, 0, item);
+  return out;
+}
+
+/** Las filas de cuentas, en el orden en que se ven (que es el que se guarda). */
+function accountRows() {
+  return Array.from(accountsEl.querySelectorAll('.account'));
+}
+
+/** Habilita ▲ ▼ segun el sitio de cada fila y pone su nombre accesible. */
+function refreshMoveButtons() {
+  const rows = accountRows();
+  rows.forEach((row, i) => {
+    const up = row.querySelector('.up');
+    const down = row.querySelector('.down');
+    const meta = providerMeta(row._data.provider);
+    const name = row._data.label || (meta && meta.label) || 'cuenta';
+    if (up) {
+      up.disabled = i === 0;
+      up.setAttribute('aria-label', `Subir ${name}`);
+      up.title = 'Subir (el orden de esta lista es el del panel)';
+    }
+    if (down) {
+      down.disabled = i === rows.length - 1;
+      down.setAttribute('aria-label', `Bajar ${name}`);
+      down.title = 'Bajar (el orden de esta lista es el del panel)';
+    }
+  });
+}
+
+/** Mueve una fila arriba o abajo en pantalla. No guarda: eso lo hace «Guardar». */
+function moveRow(row, delta) {
+  const rows = accountRows();
+  const next = moveItem(rows, rows.indexOf(row), delta);
+  if (next.every((r, i) => r === rows[i])) return;
+  // appendChild MUEVE un nodo que ya esta dentro: se conservan sus textos,
+  // el resultado de «Probar» y lo escrito.
+  for (const r of next) accountsEl.appendChild(r);
+  refreshMoveButtons();
+  // Al mover, el navegador suelta el foco: se devuelve al boton que se pulso
+  // (o al contrario si ya no se puede seguir en esa direccion).
+  const wanted = row.querySelector(delta < 0 ? '.up' : '.down');
+  const other = row.querySelector(delta < 0 ? '.down' : '.up');
+  (wanted && !wanted.disabled ? wanted : other)?.focus();
+}
+
 function render() {
   accountsEl.textContent = '';
   for (const account of state.accounts) {
     accountsEl.appendChild(buildAccount(account));
   }
   updateEmpty();
+  refreshMoveButtons();
 }
 
 /* ------------------------------------------------------------- acciones */
@@ -391,6 +496,7 @@ function collect() {
       label: data.label,
       enabled: data.enabled,
       credentials: { apiKey: data.credentials.apiKey },
+      tooltipWindow: data.tooltipWindow,
     });
   }
   return accounts;
@@ -405,11 +511,13 @@ document.getElementById('add').addEventListener('click', () => {
     label: '',
     enabled: true,
     credentials: { apiKey: '' },
+    tooltipWindow: 'auto',
   };
   state.accounts.push(account);
   const row = buildAccount(account);
   accountsEl.appendChild(row);
   updateEmpty();
+  refreshMoveButtons();
   row.querySelector('.name').focus();
 });
 
