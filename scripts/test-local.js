@@ -193,6 +193,35 @@ t.check('dentro, fuera y en el margen', () => {
   assert.strictEqual(hover.inside({ x: 112, y: 212 }, null), false, 'sin ancla no hay zona');
 });
 
+// Botones reales de la barra de tareas (volcado de UI Automation del
+// 2026-12-06 en la maquina del usuario, panel abierto): Usagia esta ANCLADA a
+// la barra de tareas y su boton de tarea se llama "Usagia: ...". El icono de
+// la bandeja va sin nombre con el panel abierto (tooltip vacio).
+const TASKBAR_DUMP = [
+  { name: 'Usagia: 1 ventana en ejecución anclado', cls: 'Taskbar.TaskListButtonAutomationPeer', x: 1892, y: 1032, w: 44, h: 48 },
+  { name: 'Mostrar iconos ocultos', cls: 'SystemTray.NormalButton', x: 1994, y: 1032, w: 32, h: 48 },
+  { name: '', cls: 'SystemTray.NormalButton', x: 2026, y: 1032, w: 32, h: 48 },
+  { name: ' Claude', cls: 'SystemTray.NormalButton', x: 2058, y: 1032, w: 32, h: 48 },
+  { name: 'Reloj 18:35', cls: 'SystemTray.OmniButton', x: 2474, y: 1032, w: 70, h: 48 },
+];
+
+t.check('pickTrayIcon: el boton de la barra de tareas "Usagia: ..." NO es el icono de la bandeja', () => {
+  const buttons = TASKBAR_DUMP.map((b) => (b.x === 2026 ? { ...b, name: 'Usagia\nClaude: 12%' } : b));
+  const res = hover.pickTrayIcon(buttons, 'Usagia');
+  assert.deepStrictEqual(res, { rect: { x: 2026, y: 1032, width: 32, height: 48 }, hidden: false });
+});
+
+t.check('pickTrayIcon: sin el icono en la bandeja visible es "oculto" (area de la bandeja), aunque este anclada', () => {
+  const res = hover.pickTrayIcon(TASKBAR_DUMP, 'Usagia');
+  assert.strictEqual(res.hidden, true);
+  assert.deepStrictEqual(res.rect, { x: 1994, y: 1032, width: 2544 - 1994, height: 48 });
+});
+
+t.check('pickTrayIcon: sin botones de bandeja no hay ancla', () => {
+  assert.deepStrictEqual(hover.pickTrayIcon([], 'Usagia'), { rect: null, hidden: false });
+  assert.deepStrictEqual(hover.pickTrayIcon(null, 'Usagia'), { rect: null, hidden: false });
+});
+
 /* ------------------------------------------------------- frescura */
 
 t.section('frescura de los datos (al abrir la tarjeta):');

@@ -621,6 +621,7 @@ function buildMenu() {
 let warnedHidden = false;
 // Ultimo motivo trazado de por que el panel sigue abierto (ver handlePointer).
 let lastCloseReason = null;
+let lastAnchorTrace = '';
 let anchorFallback = false;
 
 function currentAnchor() {
@@ -628,7 +629,15 @@ function currentAnchor() {
 }
 
 async function refreshAnchor() {
+  // Con el panel a la vista el tooltip va vacio, y el icono se localiza por el
+  // texto del tooltip: buscarlo ahora lo daria por "oculto" y perderia el
+  // ancla buena. Se conserva la ultima; al abrir (panel aun oculto) se busca.
+  if (card.isVisible()) return;
   const { rect, hidden } = await hover.getTrayAnchor(tray, MARKER);
+  if (JSON.stringify({ rect, hidden }) !== lastAnchorTrace) {
+    lastAnchorTrace = JSON.stringify({ rect, hidden });
+    panelTrace('ancla', { rect, oculto: hidden });
+  }
   if (hidden) {
     // El icono esta en "iconos ocultos": no hay zona fiable de hover, asi que
     // solo queda el tooltip nativo del sistema.
