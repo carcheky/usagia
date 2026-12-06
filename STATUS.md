@@ -18,34 +18,48 @@
 <!-- índice-de-secciones: generado con `node scripts/docs-metrics.js --index <fichero>` -->
 | Sección | Línea |
 |---|---|
-| Lo último: refresco y animación al abrir la tarjeta (2026-12-06) | 50 |
-| Lo último: no se avisa de una versión sin binario para el sistema (2026-12-06) | 84 |
-| Lo último: la nota del reparto semanal ya no confunde consumo con cuota (2026-12-06) | 104 |
-| Lo último: botón de refrescar en el pie de la tarjeta (2026-12-06) | 126 |
-| Lo último: enlaces al uso y tokens en la tarjeta (2026-12-06) | 143 |
-| Lo último: Claude sin cuota en el equipo PCCK (2026-12-06) | 181 |
-| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 190 |
-| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 204 |
-| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 232 |
-| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 252 |
-| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 293 |
-| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 332 |
-| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 365 |
-| Resumen en una línea | 387 |
-| Sesiones activas en este repo (2026-11-16 18:45) | 398 |
-| Versiones | 462 |
-| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 494 |
-| Qué funciona (verificado) | 514 |
-| Pendiente / siguiente | 533 |
-| Puntos abiertos y riesgos conocidos | 556 |
-| Límites del entorno de DSH al medir (no son fallos de la app) | 580 |
-| Reparto entre sesiones (acuerdo) | 607 |
-| Cómo mantener este fichero | 629 |
-| Decisiones que son del usuario | 642 |
-| Notas para quien siga | 649 |
-| Retomar (en 5 minutos) | 656 |
-| Actualización automática desde la app (2026-11-16 18:45) | 678 |
+| Lo último: renovar el token caducado de Claude (2026-12-06) | 51 |
+| Lo último: refresco y animación al abrir la tarjeta (2026-12-06) | 64 |
+| Lo último: no se avisa de una versión sin binario para el sistema (2026-12-06) | 98 |
+| Lo último: la nota del reparto semanal ya no confunde consumo con cuota (2026-12-06) | 118 |
+| Lo último: botón de refrescar en el pie de la tarjeta (2026-12-06) | 140 |
+| Lo último: enlaces al uso y tokens en la tarjeta (2026-12-06) | 157 |
+| Lo último: Claude sin cuota en el equipo PCCK (2026-12-06) | 195 |
+| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 204 |
+| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 218 |
+| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 246 |
+| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 266 |
+| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 307 |
+| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 346 |
+| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 379 |
+| Resumen en una línea | 401 |
+| Sesiones activas en este repo (2026-11-16 18:45) | 412 |
+| Versiones | 477 |
+| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 509 |
+| Qué funciona (verificado) | 529 |
+| Pendiente / siguiente | 548 |
+| Puntos abiertos y riesgos conocidos | 571 |
+| Límites del entorno de DSH al medir (no son fallos de la app) | 595 |
+| Reparto entre sesiones (acuerdo) | 622 |
+| Cómo mantener este fichero | 644 |
+| Decisiones que son del usuario | 657 |
+| Notas para quien siga | 664 |
+| Retomar (en 5 minutos) | 671 |
+| Actualización automática desde la app (2026-11-16 18:45) | 693 |
 <!-- fin-índice -->
+
+## Lo último: renovar el token caducado de Claude (2026-12-06)
+
+- **Cambio:** [2026-12-06-claude-renovar-token](openspec/changes/2026-12-06-claude-renovar-token/proposal.md),
+  rama `fix/claude-renovar-token`. Si el token de `~/.claude` está caducado y no hay token manual,
+  la app ejecuta `claude -p "/usage"` una vez (límite 30 s, enfriamiento global 10 min, binario
+  por el PATH o `~/.local/bin`), relee el fichero y sigue con el token nuevo. La nota de la
+  tarjeta dice el motivo si no se pudo (no instalado / tiempo agotado / sin efecto).
+- **Pruebas:** `test-local.js` (`claude-cli`) y `test-providers.js` (renovación, enfriamiento,
+  dos cuentas a la vez). Detalles medidos en [FINDINGS.md](FINDINGS.md).
+- **Pendiente (tarea 3.3):** la verificación con la app real **no concluyó**: con ~19 procesos
+  `claude` abiertos el token se renueva solo en 1-2 s, antes de que la app actúe. Repetirla sin
+  ningún Claude Code abierto. Hasta entonces el cambio **no se ha archivado** (tarea 3.4).
 
 ## Lo último: refresco y animación al abrir la tarjeta (2026-12-06)
 
@@ -414,6 +428,7 @@ ficheros aquí y fusiona en lugar de pisar.
 | `session-enlaces` (**esta**) | Enlaces al uso en la tarjeta y a crear token en Configuración; tokens 24 h de Claude | `src/renderer/card.*` · `src/renderer/settings.js` · `src/main/providers/{minimax,deepseek,claude}.js` · `src/main/{instances,main,settings}.js` · `src/preload/settings-preload.js` · `scripts/test-{renderer,accounts,providers}.js` · `README.md` · `STATUS.md` |
 | `session-refresh` (**esta**) | Botón `↻` de refrescar en el pie de la tarjeta, al lado del `⚙` (ver *Lo último*) | `src/renderer/card.html` · `src/renderer/card.css` · `src/renderer/card.js` · `scripts/test-renderer.js` · `README.md` (interacción) · `STATUS.md` |
 | `session-reparto` (**esta**) | Nota del reparto semanal de Claude: `percent` es consumo y `percent_of_limit` es cuota (ver *Lo último*) | `src/main/providers/claude.js` · `scripts/test-parsers.js` · `FINDINGS.md` · `STATUS.md` |
+| `session-renovar-token` (**esta**) | Renovar el token caducado de Claude con `claude -p "/usage"` (ver *Lo último*) | `src/main/providers/claude.js` · `src/main/local/claude-cli.js` · `scripts/test-providers.js` · `scripts/test-local.js` (bloque `claude-cli`) · `FINDINGS.md` (sección 2) · `STATUS.md` · `openspec/README.md` (su fila) |
 | `session-abrir-anim` (**esta**) | Refresco al abrir (>1 min) y animación de barras/contadores con ritmo de tokens (ver *Lo último*) | `src/main/freshness.js` · `src/main/main.js` · `src/main/providers/{claude,deepseek}.js` · `src/renderer/card.*` · `scripts/test-{local,providers,renderer}.js` · `eslint.config.js` · `README.md` · `STATUS.md` |
 | `session-actualizaciones` (**esta**) | No avisar de una versión que aún no tiene binario para el sistema (ver *Lo último*). Nota: el árbol tenía a la vez los cambios a medias de otra sesión (frescura/animación), que no se tocaron | `src/main/updates.js` · `src/renderer/settings.js` · `scripts/test-updates.js` · `STATUS.md` |
 

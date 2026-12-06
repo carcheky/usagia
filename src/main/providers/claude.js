@@ -30,6 +30,7 @@ const path = require('path');
 const { fetchJson, pct100, tone, sortMetrics, formatTokens } = require('../http');
 const creds = require('../credentials');
 const ps = require('../local/ps');
+const claudeCli = require('../local/claude-cli');
 const scriptPath = require('../local/script-path');
 const { aggregate, claudeProjectsDir } = require('../local/jsonl-tokens');
 
@@ -67,6 +68,55 @@ function isOauthToken(value) {
   return /^sk-ant-oat/i.test(String(value || '').trim());
 }
 
+// Renovacion del token de Claude Code. Claude Code solo lo renueva cuando se
+// usa, y esta app corre dias: si nadie lo usa en toda la noche, el token
+// caduca. `claude -p "/usage"` es un comando local (sin turno de modelo, 0
+// tokens) que renueva y GUARDA el par nuevo (medido el 2026-12-06, ver
+// FINDINGS.md). La app NUNCA escribe en ~/.claude/.credentials.json ni llama
+// ella al endpoint OAuth: la rotacion del refresh token es de Claude Code.
+//
+// El enfriamiento es GLOBAL (el fichero es uno, tenga las cuentas que tenga) y
+// cuenta desde el FINAL del intento, tenga exito o no. Y una promesa en vuelo
+// compartida hace que dos cuentas pidiendo a la vez lancen un solo proceso.
+const RENEW_COOLDOWN_MS = 10 * 60 * 1000;
+let renewal = { at: 0, reason: null, inflight: null };
+
+/** Solo para las pruebas: olvida el enfriamiento y el ultimo motivo. */
+function resetRenewal() {
+  renewal = { at: 0, reason: null, inflight: null };
+}
+
+/** Por que no se pudo renovar, en lenguaje llano (sin volcar la salida del comando). */
+const RENEW_REASONS = {
+  'no-instalado': 'Claude Code no está instalado o no está en el PATH',
+  tiempo: 'la renovación no terminó a tiempo (tiempo agotado)',
+  error: 'la renovación falló',
+  'sin-efecto': 'la sesión de Claude Code ha caducado: inicia sesión con `claude`',
+};
+
+async function renewClaudeCodeToken() {
+  if (renewal.inflight) return renewal.inflight;
+  if (renewal.at && Date.now() - renewal.at < RENEW_COOLDOWN_MS) return undefined;
+  const attempt = (async () => {
+    let reason = null;
+    try {
+      const res = await claudeCli.run(['-p', '/usage'], claudeCli.TIMEOUT_MS);
+      if (!res.ok) {
+        reason = res.reason;
+      } else {
+        // Salio bien: si el token sigue caducado, no ha servido de nada.
+        const after = creds.claudeCodeToken();
+        if (!after || isExpired(after.expiresAt)) reason = 'sin-efecto';
+      }
+    } catch {
+      reason = 'error';
+    }
+    renewal = { at: Date.now(), reason, inflight: null };
+  })();
+  renewal.inflight = attempt;
+  return attempt;
+}
+
 /**
  * Candidatos de credencial, en orden de preferencia.
  *
@@ -102,7 +152,13 @@ async function resolve(ctx) {
   //    ("llm-pi-ai/anthropic") es la misma sesion de Claude Code, pero la
   //    copia que el harness renueva: suele estar mas al dia que el fichero
   //    de ~/.claude.
-  const oauth = creds.claudeCodeToken();
+  //    Si el de Claude Code esta caducado, se le pide a Claude Code que lo
+  //    renueve (`claude -p "/usage"`) y se vuelve a leer el fichero.
+  let oauth = creds.claudeCodeToken();
+  if (oauth && isExpired(oauth.expiresAt)) {
+    await renewClaudeCodeToken();
+    oauth = creds.claudeCodeToken();
+  }
   if (oauth && !isExpired(oauth.expiresAt)) {
     candidates.push({ ...oauth, kind: 'oauth', ignored });
   }
@@ -469,7 +525,10 @@ async function fetchUsage(ctx) {
     // El motivo de fondo suele ser este, y el error del respaldo no lo dice.
     const cli = creds.claudeCodeToken();
     if (cli && isExpired(cli.expiresAt)) {
-      warnings.unshift('token de Claude Code caducado: ejecuta `claude` para renovarlo');
+      const why = RENEW_REASONS[renewal.reason];
+      warnings.unshift(
+        why ? `token de Claude Code caducado: ${why}` : 'token de Claude Code caducado: ejecuta `claude` para renovarlo'
+      );
     }
     const local = localUsage();
     if (!local) {
@@ -514,4 +573,5 @@ module.exports = {
   isOauthToken,
   isExpired,
   desktopDir,
+  resetRenewal,
 };

@@ -63,6 +63,23 @@ ps.runScript = async () => {
   return { ok: false, stdout: '', stderr: 'HTTP 401 Unauthorized' };
 };
 
+// `claude -p "/usage"` (renovar el token) tampoco se ejecuta de verdad: el
+// lanzador se sustituye por un simulador que cuenta las llamadas. Por defecto
+// "no esta instalado". Cada prueba lo cambia con `renewWith`.
+const claudeLauncher = require(path.join(root, 'local', 'claude-cli'));
+let renewCalls = [];
+let renewBehaviour = async () => ({ ok: false, reason: 'no-instalado' });
+claudeLauncher.run = async (args, timeout) => {
+  renewCalls.push({ args, timeout });
+  return renewBehaviour();
+};
+/** Reinicia el contador y el enfriamiento global, y fija que hace el lanzador. */
+function renewWith(behaviour) {
+  claude.resetRenewal();
+  renewCalls = [];
+  renewBehaviour = behaviour;
+}
+
 let ctxCounter = 0;
 /** Contexto de llamada con un id de cuenta nuevo (la cache de Claude va por cuenta). */
 function ctx(provider, credentials = {}, id) {
@@ -369,6 +386,104 @@ t.check('si TODOS los candidatos fallan de autenticacion, se intenta Claude Desk
   assert.strictEqual(r.status, 'warning');
   assert.ok(r.note.includes('Claude Code: revoked'), r.note);
   assert.ok(r.note.includes('harness DSH: revoked'), r.note);
+});
+
+/* ------------------------------- claude: renovar el token caducado */
+
+t.section('claude (renovar el token con `claude -p /usage`):');
+
+t.check('token caducado: se lanza `claude -p /usage` UNA vez, se relee el fichero y se usa el token nuevo', async () => {
+  claudeCli('sk-ant-oat01-viejo', PAST);
+  renewWith(async () => {
+    claudeCli('sk-ant-oat01-renovado', FUTURE); // lo que haria Claude Code
+    return { ok: true };
+  });
+  const calls = t.mockFetch(() => ({ body: claudeBody }));
+  const r = await claude.fetchUsage(ctx('claude'));
+  assert.strictEqual(renewCalls.length, 1);
+  assert.deepStrictEqual(renewCalls[0].args, ['-p', '/usage']);
+  assert.strictEqual(r.status, 'ok', r.note);
+  assert.strictEqual(r.source, 'Claude Code');
+  assert.strictEqual(calls[0].headers.Authorization, 'Bearer sk-ant-oat01-renovado');
+});
+
+t.check('token vigente: NO se lanza ningun proceso `claude`', async () => {
+  claudeCli('sk-ant-oat01-vigente', FUTURE);
+  renewWith(async () => ({ ok: true }));
+  t.mockFetch(() => ({ body: claudeBody }));
+  await claude.fetchUsage(ctx('claude'));
+  assert.strictEqual(renewCalls.length, 0);
+});
+
+t.check('token manual (sk-ant-oat): NO se lanza ningun proceso `claude`, aunque el de ~/.claude este caducado', async () => {
+  claudeCli('sk-ant-oat01-viejo', PAST);
+  renewWith(async () => ({ ok: true }));
+  t.mockFetch(() => ({ body: claudeBody }));
+  const r = await claude.fetchUsage(ctx('claude', { apiKey: 'sk-ant-oat01-manual' }));
+  assert.strictEqual(r.status, 'ok', r.note);
+  assert.strictEqual(renewCalls.length, 0);
+});
+
+t.check('sin fichero de credenciales de Claude Code: no hay nada que renovar', async () => {
+  fs.rmSync(path.join(home, '.claude', '.credentials.json'), { force: true });
+  renewWith(async () => ({ ok: true }));
+  t.mockFetch(() => ({ body: claudeBody }));
+  await claude.resolve(ctx('claude'));
+  assert.strictEqual(renewCalls.length, 0);
+});
+
+t.check('fallo: enfriamiento global de 10 min; la nota dice por que y la fila cae al respaldo', async () => {
+  claudeCli('sk-ant-oat01-viejo', PAST);
+  renewWith(async () => ({ ok: false, reason: 'no-instalado' }));
+  t.mockFetch(() => ({ status: 401, body: { error: { message: 'revoked' } } })); // tampoco sirve el del harness
+  const first = await claude.fetchUsage(ctx('claude'));
+  assert.strictEqual(renewCalls.length, 1);
+  assert.notStrictEqual(first.status, 'ok');
+  assert.ok(first.note.includes('token de Claude Code caducado'), first.note);
+  assert.ok(first.note.includes('Claude Code no está instalado o no está en el PATH'), first.note);
+  // Otro refresco (otra cuenta, a los 2 min): el enfriamiento es GLOBAL.
+  const second = await conRelojAdelantado(2 * 60 * 1000, () => claude.fetchUsage(ctx('claude')));
+  assert.strictEqual(renewCalls.length, 1, 'dentro de los 10 min no se repite');
+  assert.ok(second.note.includes('no está instalado'), 'la nota conserva el motivo: ' + second.note);
+  await conRelojAdelantado(9 * 60 * 1000, () => claude.fetchUsage(ctx('claude')));
+  assert.strictEqual(renewCalls.length, 1, 'a los 9 min sigue en enfriamiento');
+  await conRelojAdelantado(10 * 60 * 1000 + 1000, () => claude.fetchUsage(ctx('claude')));
+  assert.strictEqual(renewCalls.length, 2, 'pasados los 10 min se reintenta');
+});
+
+t.check('fallo por tiempo agotado: la nota lo dice', async () => {
+  claudeCli('sk-ant-oat01-viejo', PAST);
+  renewWith(async () => ({ ok: false, reason: 'tiempo' }));
+  t.mockFetch(() => ({ status: 401, body: { error: { message: 'revoked' } } }));
+  const r = await claude.fetchUsage(ctx('claude'));
+  assert.ok(r.note.includes('tiempo agotado'), r.note);
+});
+
+t.check('el comando sale bien pero el token sigue caducado: nota "sin efecto" y enfriamiento', async () => {
+  claudeCli('sk-ant-oat01-viejo', PAST);
+  renewWith(async () => ({ ok: true })); // no toca el fichero
+  t.mockFetch(() => ({ status: 401, body: { error: { message: 'revoked' } } }));
+  const r = await claude.fetchUsage(ctx('claude'));
+  assert.notStrictEqual(r.status, 'ok');
+  assert.ok(r.note.includes('la sesión de Claude Code ha caducado'), r.note);
+  assert.ok(r.note.includes('`claude`'), r.note);
+  await claude.fetchUsage(ctx('claude'));
+  assert.strictEqual(renewCalls.length, 1, 'el enfriamiento cuenta desde el final del intento, tenga exito o no');
+});
+
+t.check('dos cuentas de Claude a la vez comparten UN solo proceso', async () => {
+  claudeCli('sk-ant-oat01-viejo', PAST);
+  renewWith(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    claudeCli('sk-ant-oat01-compartido', FUTURE);
+    return { ok: true };
+  });
+  const calls = t.mockFetch(() => ({ body: claudeBody }));
+  const [a, b] = await Promise.all([claude.fetchUsage(ctx('claude')), claude.fetchUsage(ctx('claude'))]);
+  assert.strictEqual(renewCalls.length, 1);
+  assert.strictEqual(a.status, 'ok', a.note);
+  assert.strictEqual(b.status, 'ok', b.note);
+  assert.ok(calls.every((c) => c.headers.Authorization === 'Bearer sk-ant-oat01-compartido'));
 });
 
 t.check('Claude Desktop instalado como MSIX: se encuentra su config.json redirigido', async () => {
