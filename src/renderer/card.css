@@ -254,7 +254,10 @@ body {
 
 .metric-value {
   font-size: 11px;
-  width: 80px;
+  /* min-width, no width: el valor en negrita ("100% usado", 78,9 px) casi
+     llena 80 px y con overflow:hidden se recortaba. Si el texto lo pide, la
+     caja crece. */
+  min-width: 80px;
   text-align: right;
   flex: none;
   white-space: nowrap;
@@ -272,6 +275,16 @@ body {
   justify-content: flex-end;
   gap: 6px;
   flex: none;
+}
+
+/* Hueco del ritmo (%/h): siempre ocupa su ancho, haya ritmo o no, para que la
+   barra (lo unico que se estira) mida lo mismo antes y durante la
+   actualizacion. */
+.metric-slot {
+  display: inline-block;
+  width: 52px;
+  flex: none;
+  text-align: right;
 }
 
 .metric-reset {

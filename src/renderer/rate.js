@@ -38,7 +38,25 @@
     return `+${Math.round(rate)} %/h`;
   }
 
-  const api = { MIN_RATE_MS, pctPerHour, formatPctPerHour };
+  // Relleno minimo con el que arranca la animacion de una barra (fraccion
+  // 0..1). Por debajo, la barra parece vacia: el relleno de un 2 % son 1,7 px
+  // sobre una pista casi transparente.
+  const MIN_START_PCT = 0.1;
+
+  /**
+   * Donde arranca el relleno de una barra que se anima de `fromPct` a `toPct`.
+   * Si venia casi vacia, arranca en un tramo visible (nunca por encima del
+   * destino) para que la barra no parezca desaparecer mientras se llena.
+   * @returns {number} fraccion 0..1
+   */
+  function startPct(fromPct, toPct) {
+    if (typeof toPct !== 'number' || !Number.isFinite(toPct)) return 0;
+    if (typeof fromPct !== 'number' || !Number.isFinite(fromPct)) return toPct;
+    if (fromPct >= MIN_START_PCT || fromPct >= toPct) return fromPct;
+    return Math.min(toPct, MIN_START_PCT);
+  }
+
+  const api = { MIN_RATE_MS, MIN_START_PCT, pctPerHour, formatPctPerHour, startPct };
   if (typeof module === 'object' && module && module.exports) module.exports = api;
   else root.UsagiaRate = api;
 })(typeof window !== 'undefined' ? window : globalThis);

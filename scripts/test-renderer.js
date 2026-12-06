@@ -860,6 +860,77 @@ t.check('la tarjeta enseña el %/h junto a cada % que sube (no en saldo ni sin b
   assert.strictEqual(metrics[2].querySelector('.metric-rate'), null, 'el saldo no es consumo de cuota');
 });
 
+/* ------------------------- barras que no se estrechan ni se quedan en un pelo */
+
+t.section('barra durante la actualizacion (startPct y hueco del ritmo):');
+
+t.check('startPct: si la barra venia casi vacia arranca en un tramo visible', () => {
+  assert.ok(rate.startPct(0, 0.5) >= rate.MIN_START_PCT, 'desde 0 no se arranca en un pelo');
+  assert.ok(rate.startPct(0.01, 0.5) >= rate.MIN_START_PCT);
+  assert.strictEqual(rate.startPct(0, 0.5), rate.MIN_START_PCT);
+});
+
+t.check('startPct: valores normales y casos de borde', () => {
+  assert.strictEqual(rate.startPct(0.4, 0.6), 0.4, 'un valor viejo visible se respeta');
+  assert.strictEqual(rate.startPct(0, 0.03), 0.03, 'nunca arranca por encima del destino');
+  assert.strictEqual(rate.startPct(0, 0), 0, 'sin cambio no se inventa relleno');
+  assert.strictEqual(rate.startPct(0.9, 0.1), 0.9, 'una ventana que baja arranca donde estaba');
+  assert.strictEqual(rate.startPct(NaN, 0.5), 0.5);
+});
+
+t.check('la barra que venia a 0 arranca con relleno visible y llega al valor nuevo', () => {
+  const world = loadCard();
+  const t0 = 1700000000000;
+  const datos = (p) => [
+    {
+      id: 'claude',
+      label: 'Claude',
+      status: 'ok',
+      primary: '',
+      metrics: [{ label: 'ventana 5 h', value: `${Math.round(p * 100)}% usado`, pct: p, tone: 'ok' }],
+    },
+  ];
+  world.render(basePayload(datos(0), { updatedAt: t0 }));
+  world.render(basePayload(datos(0.4), { updatedAt: t0 + 3 * 60 * 1000 }));
+  const metric = metricsOf(findAll(world.byId.rows, '.row')[0])[0];
+  const fill = metric.querySelector('.bar').children[0];
+  assert.ok(parseFloat(fill.style.width) >= rate.MIN_START_PCT * 100, `arranca en ${fill.style.width}`);
+  world.flushFrames();
+  assert.strictEqual(fill.style.width, '40%');
+});
+
+t.check('el ritmo ocupa un hueco que ya existe sin ritmo: la barra no cede ancho', () => {
+  const world = loadCard();
+  const t0 = 1700000000000;
+  const datos = (p) => [
+    {
+      id: 'claude',
+      label: 'Claude',
+      status: 'ok',
+      primary: '',
+      metrics: [{ label: 'ventana 5 h', value: `${Math.round(p * 100)}% usado`, pct: p, tone: 'ok' }],
+    },
+  ];
+  world.render(basePayload(datos(0.2), { updatedAt: t0 }));
+  let metric = metricsOf(findAll(world.byId.rows, '.row')[0])[0];
+  assert.ok(metric.querySelector('.metric-slot'), 'el hueco existe aunque no haya ritmo');
+  assert.strictEqual(metric.querySelector('.metric-rate'), null);
+
+  world.render(basePayload(datos(0.5), { updatedAt: t0 + 90 * 60 * 1000 }));
+  metric = metricsOf(findAll(world.byId.rows, '.row')[0])[0];
+  const slot = metric.querySelector('.metric-slot');
+  assert.ok(slot, 'sigue el hueco');
+  assert.ok(findAll(slot, '.metric-rate').length === 1, 'el ritmo va DENTRO del hueco');
+});
+
+t.check('el CSS: el valor crece si lo pide (min-width) y el hueco tiene ancho fijo', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'card.css'), 'utf8');
+  const value = /\.metric-value\s*\{[^}]*\}/.exec(css)[0];
+  assert.ok(/min-width:\s*80px/.test(value), 'min-width, no width fijo');
+  assert.ok(!/(^|[\s;])width:\s*80px/.test(value), 'sin width fijo de 80 px');
+  assert.ok(/\.metric-slot\s*\{[^}]*width:\s*\d+px/.test(css), 'el hueco del ritmo tiene ancho');
+});
+
 /* --------------------------------- datos de la ultima visualizacion */
 
 t.section('datos de la ultima visualizacion y animacion diferida:');
