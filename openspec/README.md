@@ -59,6 +59,7 @@ openspec archive <id>             # fusiona el delta en specs/ y mueve el cambio
 | [2026-12-06-panel-refresco-intensidad](changes/archive/2026-12-06-panel-refresco-intensidad/proposal.md) | Panel de uso: refresco a 30 s, cierre a 6 s, datos viejos primero, %/h y tooltip fuera de en medio | **Archivado** (2026-12-06) con la 4.3 **sin verificar en Windows real**; spec `panel-uso` |
 | [2026-12-06-boton-instalar-actualizacion](changes/archive/2026-12-06-boton-instalar-actualizacion/proposal.md) | El botón de instalar solo sale si hay una actualización lista | **Archivado** (2026-12-06); spec `ajustes-actualizaciones` |
 | [2026-12-06-destacar-durante-la-animacion](changes/archive/2026-12-06-destacar-durante-la-animacion/proposal.md) | Los datos que se animan se destacan mientras se mueven | **Archivado** (2026-12-06) con la 3.1 (comprobación visual) **sin verificar**; spec `panel-uso` |
+| [2026-12-06-debug-comprobar-actualizaciones-al-mostrar-el-panel](changes/archive/2026-12-06-debug-comprobar-actualizaciones-al-mostrar-el-panel/proposal.md) | En modo debug, se comprueban actualizaciones cada vez que se muestra el panel | **Archivado** (2026-12-06); el enganche en la app real queda **sin verificar**; spec `ajustes-actualizaciones` |
 | [2026-11-16-docs-carga-selectiva](changes/archive/2026-11-16-docs-carga-selectiva/proposal.md) | La documentación, con índice y carga selectiva; `STATUS.md` partido | Archivado; spec `documentacion` |
 
 ## Qué NO es este directorio
