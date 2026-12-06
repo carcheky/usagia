@@ -447,6 +447,18 @@ t.check('el marcador de fallo se puede consultar por version', () => {
 t.check('las rutas de descarga no se pueden escapar de la carpeta del actualizador', () => {
   const dir = updateInstall.updaterDir('C:\\datos');
   assert.strictEqual(dir, path.join('C:\\datos', 'updater'));
+  // En POSIX `\` es un caracter normal, no un separador: se comprueba con el
+  // separador de la plataforma para que la suite valga tambien fuera de
+  // Windows (el job `verify` corre en Windows; esto es para el que la lance
+  // en Linux/WSL).
+  if (process.platform !== 'win32') {
+    assert.strictEqual(
+      updateInstall.downloadPath('C:\\datos', '../../evil.exe'),
+      path.join(dir, 'evil.exe'),
+      'solo el nombre del fichero'
+    );
+    return;
+  }
   assert.strictEqual(
     updateInstall.downloadPath('C:\\datos', '..\\..\\evil.exe'),
     path.join(dir, 'evil.exe'),
