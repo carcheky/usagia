@@ -309,12 +309,6 @@ async function checkForUpdates({ manual = false, channel } = {}) {
       if (cfg.updateAutoDownload && autoUpdateSupport().ok) startDownload();
       return result;
     }
-    if (result.sameCode) {
-      // La beta instalada es el mismo código que la estable: no se ofrece.
-      // Queda en el registro para que se pueda ver por qué no salta.
-      updateLog(`no se ofrece ${result.sameCode}: es el mismo código que la beta instalada (${currentVersion()})`);
-      console.log(`[usagia] no se ofrece ${result.sameCode}: mismo código que la beta instalada`);
-    }
     if (result.error) {
       // No se pudo preguntar: lo que se sabia sigue valiendo.
       restoreUpdateState(before);
