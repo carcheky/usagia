@@ -104,8 +104,8 @@ function loadCard() {
   card.className = 'card';
   body.appendChild(card);
   const byId = {};
-  for (const id of ['rows', 'updated', 'hint', 'gear', 'updateBanner', 'updateText', 'updateLink']) {
-    const el = new FakeElement(id === 'updateLink' ? 'button' : 'div');
+  for (const id of ['rows', 'updated', 'hint', 'gear', 'refresh', 'updateBanner', 'updateText', 'updateLink']) {
+    const el = new FakeElement(id === 'updateLink' || id === 'gear' || id === 'refresh' ? 'button' : 'div');
     el.id = id;
     byId[id] = el;
     card.appendChild(el);
@@ -115,7 +115,7 @@ function loadCard() {
     createElement: (tag) => new FakeElement(tag),
     querySelector: (selector) => body.querySelector(selector),
   };
-  const bridge = { stateHandler: null, sizes: [], ready: 0, settingsOpened: 0, opened: [], updates: 0 };
+  const bridge = { stateHandler: null, sizes: [], ready: 0, settingsOpened: 0, opened: [], updates: 0, refreshes: 0 };
   const window = {
     usagia: {
       onState: (fn) => {
@@ -127,6 +127,9 @@ function loadCard() {
       },
       settings: () => {
         bridge.settingsOpened += 1;
+      },
+      refresh: () => {
+        bridge.refreshes += 1;
       },
       open: (url) => bridge.opened.push(url),
       applyUpdate: () => {
@@ -177,6 +180,27 @@ t.check('al cargar avisa de que esta lista y se suscribe al estado', () => {
   world.byId.gear.listeners.click({ stopPropagation: () => (stopped = true) });
   assert.strictEqual(world.bridge.settingsOpened, 1);
   assert.ok(stopped);
+});
+
+t.check('el boton de refrescar esta al lado del de configuracion y pide datos sin esperar al ciclo', () => {
+  const world = loadCard();
+  // Sin refresco en marcha: se puede pulsar y avisa al proceso principal.
+  let stopped = false;
+  world.render(basePayload([]));
+  assert.strictEqual(world.byId.refresh.disabled, false);
+  assert.ok(!world.byId.refresh.classList.contains('busy'));
+  world.byId.refresh.listeners.click({ stopPropagation: () => (stopped = true) });
+  assert.strictEqual(world.bridge.refreshes, 1);
+  assert.ok(stopped, 'el clic no debe propagarse');
+
+  // Refrescando: gira, queda deshabilitado y no se repite la peticion.
+  world.render(basePayload([], { refreshing: true }));
+  assert.strictEqual(world.byId.refresh.disabled, true);
+  assert.ok(world.byId.refresh.classList.contains('busy'));
+  assert.strictEqual(world.byId.refresh.title, 'Actualizando…');
+  world.render(basePayload([]));
+  assert.strictEqual(world.byId.refresh.disabled, false);
+  assert.strictEqual(world.byId.refresh.title, 'Actualizar ahora');
 });
 
 t.check('una fila con cuotas: punto con el tono de la cuota, barra llena con lo CONSUMIDO y reinicio al lado', () => {
@@ -436,7 +460,13 @@ t.check('el boton de configuracion esta en el PIE de la tarjeta, al lado de la p
   assert.ok(footer, 'la tarjeta tiene que seguir con un pie');
   assert.ok(
     /id="gear"/.test(footer[1]),
-    'el boton de configuracion va en el pie: es el unico boton clicable y asi queda a la vista'
+    'el boton de configuracion va en el pie, junto a la pista y al de refrescar'
+  );
+  // El de refrescar va JUSTO ANTES: mismo sitio, misma pinta, sin competir.
+  assert.ok(/id="refresh"/.test(footer[1]), 'el boton de refrescar va en el pie, junto al de configuracion');
+  assert.ok(
+    footer[1].indexOf('id="refresh"') < footer[1].indexOf('id="gear"'),
+    'el boton de refrescar queda al lado (a la izquierda) del de configuracion'
   );
   // Y NO esta en la cabecera: la cabecera solo lleva el titulo y la hora.
   const head = html.match(/<header class="head">([\s\S]*?)<\/header>/);

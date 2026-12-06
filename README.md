@@ -335,6 +335,7 @@ en el binario (`--config.extraMetadata.version=`); en `package.json` queda
 | **Pasar el ratón** por el icono | Aparece la tarjeta; se oculta al apartar el ratón |
 | **Clic** en el icono | Fija la tarjeta (toggle): se queda abierta hasta otro clic |
 | **⚙** en la tarjeta | Abre la ventana de configuración (cuentas y ajustes). Está en el **pie**, junto a la pista |
+| **↻** en la tarjeta | Refresca ya los datos, sin esperar al ciclo automático. Gira mientras consulta |
 | **Nombre del proveedor** en la tarjeta | Abre su **página de uso** en la web (lleva una flecha ↗) |
 | **Clic derecho** en el icono | Menú con el resumen de cada IA (clic en uno abre su panel), refresco, configuración y salida |
 

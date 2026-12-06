@@ -4,6 +4,7 @@ const rowsEl = document.getElementById('rows');
 const updatedEl = document.getElementById('updated');
 const hintEl = document.getElementById('hint');
 const gearEl = document.getElementById('gear');
+const refreshEl = document.getElementById('refresh');
 const updateBannerEl = document.getElementById('updateBanner');
 const updateTextEl = document.getElementById('updateText');
 const updateLinkEl = document.getElementById('updateLink');
@@ -21,6 +22,14 @@ gearEl?.addEventListener('click', (event) => {
   event.stopPropagation();
   console.log('clic en el boton de configuracion');
   window.usagia?.settings();
+});
+
+// Boton de refrescar, al lado del de configuracion: pide los datos ya, sin
+// esperar al siguiente ciclo automatico. Mientras el proceso principal tiene
+// un refresco en marcha (`payload.refreshing`) el boton gira y no responde.
+refreshEl?.addEventListener('click', (event) => {
+  event.stopPropagation();
+  window.usagia?.refresh();
 });
 
 // Boton de descarga de la actualizacion. Si el binario se actualiza solo,
@@ -264,9 +273,15 @@ function render(payload) {
   }
 
   updatedEl.textContent = payload.refreshing ? 'actualizando…' : relativeTime(payload.updatedAt);
+  if (refreshEl) {
+    const busy = Boolean(payload.refreshing);
+    refreshEl.classList.toggle('busy', busy);
+    refreshEl.disabled = busy;
+    refreshEl.title = busy ? 'Actualizando…' : 'Actualizar ahora';
+  }
   if (hintEl) {
-    // El boton de configuracion va al pie, al lado de esta pista: no hace
-    // falta nombrarlo en el texto.
+    // Los botones de refrescar y configuracion van al pie, al lado de esta
+    // pista: no hace falta nombrarlos en el texto.
     hintEl.textContent = payload.pinned
       ? 'Fijado · pasa el ratón o haz clic en el icono para soltarlo'
       : 'Actualización automática · pasa el ratón por el icono · clic para fijar';

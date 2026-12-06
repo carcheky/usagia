@@ -52,7 +52,8 @@ body {
   gap: 8px;
 }
 
-.gear {
+.gear,
+.refresh {
   background: transparent;
   border: none;
   color: var(--fg-dim);
@@ -64,9 +65,27 @@ body {
   flex: none;
 }
 
-.gear:hover {
+.gear:hover,
+.refresh:hover {
   color: var(--fg);
   background: rgba(255, 255, 255, 0.09);
+}
+
+/* Mientras hay un refresco en marcha el boton gira y no se puede volver a
+   pulsar: el estado lo manda el proceso principal (`refreshing`). */
+.refresh.busy {
+  animation: spin 0.9s linear infinite;
+  cursor: progress;
+}
+
+.refresh:disabled {
+  opacity: 0.55;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .title {
@@ -287,9 +306,9 @@ body {
   color: var(--warning);
 }
 
-/* El pie lleva la pista y, a su derecha, el boton de configuracion: es el
-   unico boton clicable de la tarjeta, asi que queda a la vista, al lado de la
-   frase que explica como se usa. */
+/* El pie lleva la pista y, a su derecha, los botones de refrescar y de
+   configuracion: son los botones clicables de la tarjeta, asi que quedan a la
+   vista, al lado de la frase que explica como se usa. */
 .foot {
   display: flex;
   align-items: center;

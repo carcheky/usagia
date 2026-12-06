@@ -1,8 +1,8 @@
 # Estado de Usagia
 
 > **Última actualización:** 2026-12-06 (Europe/Madrid).
-> **Quién escribe este fichero ahora mismo:** sesión enlaces al uso y tokens.
-> Ver [Lo último: enlaces al uso y tokens en la tarjeta](#lo-último-enlaces-al-uso-y-tokens-en-la-tarjeta-2026-12-06).
+> **Quién escribe este fichero ahora mismo:** sesión botón de refrescar.
+> Ver [Lo último: botón de refrescar en el pie de la tarjeta](#lo-último-botón-de-refrescar-en-el-pie-de-la-tarjeta-2026-12-06).
 > **Ojo: hay otra sesión activa** en este repo (la del *onboarding* de cuentas, con su
 > propuesta en `openspec/changes/2026-11-16-onboarding-cuentas/`): **no se ha tocado nada
 > suyo**. Este fichero se ha **fusionado**, no reescrito.
@@ -18,30 +18,48 @@
 <!-- índice-de-secciones: generado con `node scripts/docs-metrics.js --index <fichero>` -->
 | Sección | Línea |
 |---|---|
-| Lo último: enlaces al uso y tokens en la tarjeta (2026-12-06) | 46 |
-| Lo último: Claude sin cuota en el equipo PCCK (2026-12-06) | 84 |
-| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 93 |
-| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 107 |
-| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 135 |
-| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 155 |
-| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 196 |
-| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 235 |
-| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 268 |
-| Resumen en una línea | 290 |
-| Sesiones activas en este repo (2026-11-16 18:45) | 301 |
-| Versiones | 350 |
-| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 382 |
-| Qué funciona (verificado) | 402 |
-| Pendiente / siguiente | 421 |
-| Puntos abiertos y riesgos conocidos | 444 |
-| Límites del entorno de DSH al medir (no son fallos de la app) | 468 |
-| Reparto entre sesiones (acuerdo) | 487 |
-| Cómo mantener este fichero | 509 |
-| Decisiones que son del usuario | 522 |
-| Notas para quien siga | 529 |
-| Retomar (en 5 minutos) | 536 |
-| Actualización automática desde la app (2026-11-16 18:45) | 551 |
+| Lo último: botón de refrescar en el pie de la tarjeta (2026-12-06) | 47 |
+| Lo último: enlaces al uso y tokens en la tarjeta (2026-12-06) | 64 |
+| Lo último: Claude sin cuota en el equipo PCCK (2026-12-06) | 102 |
+| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 111 |
+| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 125 |
+| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 153 |
+| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 173 |
+| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 214 |
+| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 253 |
+| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 286 |
+| Resumen en una línea | 308 |
+| Sesiones activas en este repo (2026-11-16 18:45) | 319 |
+| Versiones | 369 |
+| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 401 |
+| Qué funciona (verificado) | 421 |
+| Pendiente / siguiente | 440 |
+| Puntos abiertos y riesgos conocidos | 463 |
+| Límites del entorno de DSH al medir (no son fallos de la app) | 487 |
+| Reparto entre sesiones (acuerdo) | 506 |
+| Cómo mantener este fichero | 528 |
+| Decisiones que son del usuario | 541 |
+| Notas para quien siga | 548 |
+| Retomar (en 5 minutos) | 555 |
+| Actualización automática desde la app (2026-11-16 18:45) | 570 |
 <!-- fin-índice -->
+
+## Lo último: botón de refrescar en el pie de la tarjeta (2026-12-06)
+
+**Encargo:** "añade botón de actualizar al lado del botón de config".
+
+- **Tarjeta**: `↻` en el **pie**, justo antes del `⚙`. Pide
+  `window.usagia.refresh()` (IPC `card:refresh` → `refresh()` del proceso
+  principal), así que consulta los proveedores ya, sin esperar al ciclo.
+- **Mientras refresca**: gira (`busy`), queda deshabilitado y el tooltip pasa a
+  "Actualizando…". El estado lo manda el proceso principal (`payload.refreshing`):
+  no hay temporizador propio en el renderer.
+- **Pruebas**: `test-renderer.js` fija el clic (sin propagarse), el giro y el
+  deshabilitado, y que el `↻` va antes del `⚙` en el pie. `npm run lint` limpio,
+  `npm test` → 12 suites en verde y `preview-card.png` regenerado con los dos
+  botones.
+- **Documentación**: fila nueva en la tabla de *Interacción* de
+  [README.md](README.md).
 
 ## Lo último: enlaces al uso y tokens en la tarjeta (2026-12-06)
 
@@ -315,6 +333,7 @@ ficheros aquí y fusiona en lugar de pisar.
 | `session-lead` | **Activa**: el ⚙ de la tarjeta baja al pie, al lado de la pista (ver *Lo último*), y la documentación del entorno tras el cambio de política de aprobación | `src/renderer/card.html` · `src/renderer/card.css` · `src/renderer/card.js` · `scripts/test-renderer.js` · `README.md` (interacción) · `STATUS.md` · `FINDINGS.md` (sección de entorno) |
 | `session-cuota` (**esta**) | Cuota y extras: el tope con ámbito de Claude no cuenta para la media, la cabecera ni el icono | `src/main/availability.js` · `src/main/summary.js` · `src/main/tooltip.js` · `src/main/providers/claude.js` · `scripts/test-parsers.js` · `scripts/test-local.js` · `FINDINGS.md` (semántica del extra) · `STATUS.md` |
 | `session-enlaces` (**esta**) | Enlaces al uso en la tarjeta y a crear token en Configuración; tokens 24 h de Claude | `src/renderer/card.*` · `src/renderer/settings.js` · `src/main/providers/{minimax,deepseek,claude}.js` · `src/main/{instances,main,settings}.js` · `src/preload/settings-preload.js` · `scripts/test-{renderer,accounts,providers}.js` · `README.md` · `STATUS.md` |
+| `session-refresh` (**esta**) | Botón `↻` de refrescar en el pie de la tarjeta, al lado del `⚙` (ver *Lo último*) | `src/renderer/card.html` · `src/renderer/card.css` · `src/renderer/card.js` · `scripts/test-renderer.js` · `README.md` (interacción) · `STATUS.md` |
 
 El detalle de cada sesión (qué hizo, con qué commits) está en
 [docs/historial.md](docs/historial.md#pausa-del-día-2026-11-16-0200-qué-le-queda-a-cada-sesión).
