@@ -230,6 +230,11 @@ scripts/             scripts de PowerShell/Node auxiliares
   (también si no llegó a entrar); si vuelve, la cuenta se cancela, y no cuenta
   mientras se arrastra. Pulsar la chincheta con el panel abierto cancela la
   cuenta; quitarla la rearma.
+- Al abrirlo sin chincheta sale **delante de todo** aunque otra app esté en
+  primer plano: se sube a `alwaysOnTop` un instante y se suelta
+  (`card.js` → `raiseOnce`; `moveTop()` solo no basta en Windows con una
+  ventana `focusable:false`). Queda como ventana normal y no roba el foco;
+  en `debug.log` deja `al-frente`.
 - El clic simple en ↻ sale medio segundo después, por si era el primer clic de
   un doble clic; el doble clic solo alterna el refresco rápido.
 - La tarjeta no intercepta el ratón mientras no tengas el puntero encima: en

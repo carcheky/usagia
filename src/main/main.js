@@ -908,6 +908,7 @@ function createCard() {
   const cfg = config.load();
   card.setPinned(cfg.pinned);
   card.setSavedPosition(cfg.panelPosition);
+  card.onTrace(panelTrace);
   // Un arrastre deja el panel en otro sitio: se guarda para reabrirlo ahi
   // (tambien tras reiniciar), con chincheta o sin ella.
   card.onMoved((pos) => {

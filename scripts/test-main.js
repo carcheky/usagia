@@ -107,11 +107,17 @@ function makeElectron(userData, displays) {
       this.ignoring = null;
       this.sent = [];
       this.raised = 0;
+      // Orden de las llamadas que tocan el z-order/visibilidad (traer al frente).
+      this.calls = [];
       this.webContents = { on() {}, send: (channel, payload) => this.sent.push([channel, payload]), isDestroyed: () => false };
       fake.windows.push(this);
     }
     setIgnoreMouseEvents(value) { this.ignoring = value; }
-    setAlwaysOnTop(value, level) { this.aot = Boolean(value); this.aotLevel = value ? level || null : null; }
+    setAlwaysOnTop(value, level) {
+      this.aot = Boolean(value);
+      this.aotLevel = value ? level || null : null;
+      this.calls.push(value ? `aot:true:${level || ''}` : 'aot:false');
+    }
     isAlwaysOnTop() { return this.aot; }
     loadURL() {}
     on() {}
@@ -119,11 +125,11 @@ function makeElectron(userData, displays) {
     removeMenu() {}
     isDestroyed() { return false; }
     isVisible() { return this.shown; }
-    showInactive() { this.shown = true; }
-    show() { this.shown = true; }
-    hide() { this.shown = false; }
-    focus() {}
-    moveTop() { this.raised += 1; }
+    showInactive() { this.shown = true; this.calls.push('showInactive'); }
+    show() { this.shown = true; this.calls.push('show'); }
+    hide() { this.shown = false; this.calls.push('hide'); }
+    focus() { this.calls.push('focus'); }
+    moveTop() { this.raised += 1; this.calls.push('moveTop'); }
     close() {}
     getBounds() { return { ...this.box }; }
     setBounds(box) { this.box = { ...this.box, ...box }; }
@@ -446,6 +452,89 @@ t.check('al arrancar sin chincheta la ventana NO va siempre encima, pero sale ar
   assert.ok(h.win().raised > 0, 'al abrir se trae al frente (moveTop)');
 });
 
+/**
+ * Llamadas a la ventana hechas por `fn` (un clic, fijar...). Sirve para ver
+ * el ORDEN: en Windows, `moveTop()` (HWND_TOP) no pasa por delante de la
+ * ventana en primer plano de otra app; lo que si lo hace es subirla a
+ * TOPMOST y soltarla (HWND_NOTOPMOST la deja la primera de las normales).
+ */
+async function callsDuring(h, fn) {
+  const from = h.win().calls.length;
+  await fn();
+  return h.win().calls.slice(from);
+}
+
+/** ¿`calls` sube el panel al frente sin dejarlo siempre encima? */
+function assertRaisedOnce(calls, what) {
+  const up = calls.indexOf('aot:true:screen-saver');
+  const shown = calls.indexOf('showInactive');
+  const top = calls.lastIndexOf('moveTop');
+  const down = calls.lastIndexOf('aot:false');
+  assert.ok(up >= 0, `${what}: se sube a siempre encima para pasar por delante: ${JSON.stringify(calls)}`);
+  assert.ok(shown > up && top > up, `${what}: se muestra/sube estando encima de todo: ${JSON.stringify(calls)}`);
+  assert.ok(down > shown && down > top, `${what}: y despues se suelta (alwaysOnTop false): ${JSON.stringify(calls)}`);
+  assert.ok(!calls.includes('focus'), `${what}: sin robar el foco: ${JSON.stringify(calls)}`);
+}
+
+t.check('sin chincheta: abrir lo sube por delante de todo (topmost -> mostrar -> soltar) y queda alwaysOnTop false', async () => {
+  const h = await boot();
+  const calls = await callsDuring(h, () => click(h));
+  assert.strictEqual(h.visible(), true);
+  assertRaisedOnce(calls, 'clic');
+  assert.strictEqual(h.win().aot, false, 'no se queda siempre encima');
+});
+
+t.check('sin chincheta: clic cierra (toggle igual) y reabrir lo vuelve a subir al frente', async () => {
+  const h = await boot();
+  await click(h);
+  const closing = await callsDuring(h, () => click(h));
+  assert.strictEqual(h.visible(), false, 'el segundo clic lo cierra');
+  assert.ok(!closing.some((c) => c.startsWith('aot:true')), `cerrar no sube nada: ${JSON.stringify(closing)}`);
+  const reopen = await callsDuring(h, () => click(h));
+  assert.strictEqual(h.visible(), true);
+  assertRaisedOnce(reopen, 'reabrir');
+  assert.strictEqual(h.win().aot, false);
+});
+
+t.check('sin chincheta: con el panel abierto, refrescos y el rearmado del cierre no lo vuelven a subir', async () => {
+  const h = await boot();
+  await click(h);
+  const later = await callsDuring(h, async () => {
+    h.setCursor(AWAY);
+    await advance(3000);
+    h.setCursor(cardPoint(h));
+    await advance(300);
+    h.ipc['card:refresh']({});
+    await advance(2000);
+  });
+  assert.strictEqual(h.visible(), true);
+  assert.ok(!later.some((c) => c.startsWith('aot:true')), `sin subidas extra: ${JSON.stringify(later)}`);
+});
+
+t.check('con chincheta: abrir no lo baja nunca (alwaysOnTop true screen-saver todo el rato)', async () => {
+  const h = await boot({ config: { ...BASE, pinned: true } });
+  assert.strictEqual(h.win().aot, true);
+  const calls = await callsDuring(h, () => click(h));
+  assert.strictEqual(h.visible(), true);
+  assert.ok(!calls.includes('aot:false'), `fijado no se suelta: ${JSON.stringify(calls)}`);
+  assert.strictEqual(h.win().aot, true);
+  assert.strictEqual(h.win().aotLevel, 'screen-saver');
+  assert.ok(!calls.includes('focus'));
+});
+
+t.check('fijar con el panel abierto lo deja encima y no lo baja; desfijar lo suelta', async () => {
+  const h = await boot();
+  await click(h);
+  const pin = await callsDuring(h, async () => {
+    h.ipc['card:pin']({});
+    await advance(5000);
+  });
+  assert.ok(!pin.includes('aot:false'), `fijar no lo baja: ${JSON.stringify(pin)}`);
+  assert.strictEqual(h.win().aot, true);
+  h.ipc['card:pin']({});
+  assert.strictEqual(h.win().aot, false);
+});
+
 t.check('chincheta -> alwaysOnTop true (screen-saver); quitarla -> false; se guarda', async () => {
   const h = await boot();
   await click(h);
@@ -704,7 +793,7 @@ t.check('abrir, fijar, mover, colocar junto al icono y cerrar quedan en debug.lo
     .filter(Boolean)
     .map((line) => JSON.parse(line).panel)
     .filter(Boolean);
-  for (const name of ['ancla', 'abierto-con-clic', 'fijar', 'arrastre-inicio', 'arrastre-fin', 'posicion-guardada', 'colocar-junto-al-icono', 'cerrado-con-clic']) {
+  for (const name of ['ancla', 'abierto-con-clic', 'al-frente', 'fijar', 'arrastre-inicio', 'arrastre-fin', 'posicion-guardada', 'colocar-junto-al-icono', 'cerrado-con-clic']) {
     assert.ok(events.includes(name), `falta ${name} en ${JSON.stringify(events)}`);
   }
 });

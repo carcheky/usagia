@@ -239,16 +239,58 @@ function show() {
     // que exista) o junto al icono, cuyo ancla puede haber cambiado.
     place();
   }
-  win.showInactive();
-  // Sin chincheta no va siempre encima, pero al abrirla tiene que salir
-  // arriba (luego otras ventanas pueden taparla). Sin robar el foco.
-  if (!pinned && typeof win.moveTop === 'function') win.moveTop();
+  if (pinned) {
+    // Fijada ya es TOPMOST ('screen-saver'): mostrarla basta y no se baja nunca.
+    win.showInactive();
+    trace('al-frente', { modo: 'fijado' });
+  } else {
+    raiseOnce();
+  }
   // El renderer enseña primero los datos de la ultima visualizacion y anima al
   // segundo 1: necesita saber cuando se abre (solo si estaba cerrada; un clic
   // para fijarla con la tarjeta ya abierta no reinicia nada). El IPC conserva
   // el orden, asi que llega antes que el `broadcast()` que sigue a show().
   if (!wasVisible) send('card:shown');
   notifyVisibility();
+}
+
+/**
+ * Sin chincheta: la muestra por delante de todo UNA vez y la suelta, sin
+ * robar el foco y sin dejarla siempre encima.
+ *
+ * Por que no basta `showInactive()` + `moveTop()`: en Windows `moveTop()` es
+ * `SetWindowPos(HWND_TOP, SWP_NOACTIVATE)` y `showInactive()` es
+ * `SW_SHOWNOACTIVATE`; ninguno activa la ventana, y una ventana que no se
+ * activa (y esta es `focusable:false`) no pasa por delante de la ventana en
+ * primer plano de otra app: el panel salia DETRAS. Lo que no depende del foco
+ * es la banda TOPMOST: `setAlwaysOnTop(true)` (HWND_TOPMOST) la pone encima
+ * de todas las normales, y `setAlwaysOnTop(false)` (HWND_NOTOPMOST) la saca
+ * de esa banda dejandola "por encima de todas las no-topmost", o sea, la
+ * primera de las normales. Luego cualquier ventana que se active la tapa,
+ * como a una ventana normal. Ninguna de las tres llamadas activa la ventana.
+ */
+function raiseOnce() {
+  win.setAlwaysOnTop(true, 'screen-saver');
+  win.showInactive();
+  if (typeof win.moveTop === 'function') win.moveTop();
+  win.setAlwaysOnTop(false);
+  trace('al-frente', { modo: 'subido-y-soltado' });
+}
+
+let traceListener = null;
+
+/** Traza del panel (panel-trace.js en el proceso principal): `fn(evento, detalles)`. */
+function onTrace(fn) {
+  traceListener = typeof fn === 'function' ? fn : null;
+}
+
+function trace(event, details) {
+  if (!traceListener) return;
+  try {
+    traceListener(event, details);
+  } catch {
+    // Una traza nunca rompe la apertura del panel.
+  }
 }
 
 /**
@@ -425,6 +467,7 @@ module.exports = {
   hide,
   isVisible,
   onVisibilityChange,
+  onTrace,
   send,
   bounds,
 };
