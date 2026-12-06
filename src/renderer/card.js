@@ -20,7 +20,32 @@ const MAX_METRICS = 4;
 // Animacion de los datos nuevos: la barra se rellena y los contadores suben
 // desde el valor anterior, para que el salto se VEA (si no, un "16.3 M" que
 // pasa a "16.4 M" cambia sin que nadie lo note).
-const ANIM_MS = 1800;
+// Antes de moverse el dato destella FLASH_MS; la animacion dura ANIM_MS (los
+// valores y la planificacion viven en rate.js: animationPlan).
+const FLASH_MS = 700;
+const ANIM_MS = 3600;
+// Temporizadores del destello/animacion en curso: se cancelan al repintar o
+// al cerrar el panel para que no quede nada colgado.
+const animTimers = new Set();
+function later(fn, ms) {
+  const id = setTimeout(() => {
+    animTimers.delete(id);
+    fn();
+  }, ms);
+  animTimers.add(id);
+  return id;
+}
+function cancelAnimations() {
+  for (const id of animTimers) clearTimeout(id);
+  animTimers.clear();
+}
+function reducedMotion() {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    Boolean(window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  );
+}
 // El ritmo es "desde el ultimo dato nuevo". Si el contador lleva mas de esto
 // sin moverse (una cache, una ventana de 24 h), el ritmo viejo ya no se
 // enseña: se quedaria pegado toda la tarde.
@@ -292,52 +317,84 @@ function pctRateOf(key, metric, payload) {
 /** Clase del dato que se esta moviendo: se pone al empezar y se quita al acabar. */
 const MOVING = 'actualizando';
 
+/** Clase del destello previo: el dato llama la atencion ANTES de moverse. */
+const FLASHING = 'destello';
+
+/** Planificacion del destaque (rate.animationPlan); respaldo si no esta rate.js. */
+function planFor(changed) {
+  if (rateLib) return rateLib.animationPlan({ changed, reducedMotion: reducedMotion() });
+  return changed
+    ? { flash: true, animate: true, flashMs: FLASH_MS, startMs: FLASH_MS, durationMs: ANIM_MS, totalMs: FLASH_MS + ANIM_MS }
+    : { flash: false, animate: false, flashMs: 0, startMs: 0, durationMs: 0, totalMs: 0 };
+}
+
 /**
- * Marca un nodo que acaba de recibir un dato nuevo (el ritmo `+N/min`). No
- * hay fotogramas que avisen del final, asi que la marca caduca sola a los
- * ANIM_MS. Sin requestAnimationFrame no hay animacion y tampoco marca.
+ * Destella un nodo y, pasado el destello, lo marca como "en movimiento"
+ * mientras dura la animacion. Devuelve false si no hay nada que animar.
+ * `onStart` se llama cuando acaba el destello (aqui arranca el movimiento).
+ */
+function flashThenMove(node, onStart) {
+  if (typeof requestAnimationFrame !== 'function' || typeof setTimeout !== 'function') return false;
+  const plan = planFor(true);
+  if (!plan.animate) return false;
+  node.classList.add(FLASHING);
+  later(() => {
+    node.classList.remove(FLASHING);
+    node.classList.add(MOVING);
+    if (onStart) onStart(plan);
+    later(() => node.classList.remove(MOVING), plan.durationMs);
+  }, plan.startMs);
+  return true;
+}
+
+/**
+ * Marca un nodo que acaba de recibir un dato nuevo (el ritmo `+N/min`): destella
+ * y luego queda destacado mientras dura la animacion. No hay fotogramas que
+ * avisen del final, asi que las marcas caducan solas. Sin requestAnimationFrame
+ * no hay animacion y tampoco marca.
  */
 function highlightFor(node) {
-  if (typeof requestAnimationFrame !== 'function' || typeof setTimeout !== 'function') return;
-  node.classList.add(MOVING);
-  setTimeout(() => node.classList.remove(MOVING), ANIM_MS);
+  flashThenMove(node, null);
 }
 
 function animateNumber(node, from, to, format, finalText) {
-  if (typeof requestAnimationFrame !== 'function' || from === to) {
+  if (typeof requestAnimationFrame !== 'function' || from === to || !planFor(true).animate) {
     node.textContent = finalText;
     return;
   }
+  // El numero espera en su valor viejo mientras destella.
   node.textContent = format(from);
-  node.classList.add(MOVING);
-  let start = null;
-  const step = (timestamp) => {
-    if (start === null) start = timestamp;
-    const t = Math.min(1, (timestamp - start) / ANIM_MS);
-    if (t >= 1) {
-      node.textContent = finalText;
-      node.classList.remove(MOVING);
-      return;
-    }
-    const eased = 1 - Math.pow(1 - t, 3);
-    node.textContent = format(from + (to - from) * eased);
+  flashThenMove(node, (plan) => {
+    let start = null;
+    const step = (timestamp) => {
+      if (start === null) start = timestamp;
+      const t = Math.min(1, (timestamp - start) / plan.durationMs);
+      if (t >= 1) {
+        node.textContent = finalText;
+        return;
+      }
+      const eased = 1 - Math.pow(1 - t, 3);
+      node.textContent = format(from + (to - from) * eased);
+      requestAnimationFrame(step);
+    };
     requestAnimationFrame(step);
-  };
-  requestAnimationFrame(step);
+  });
 }
 
-/** La barra arranca en el valor viejo y el CSS la lleva al nuevo. */
+/** La barra espera quieta en el valor viejo mientras el dato destella; despues el CSS la lleva al nuevo. */
 function animateBar(fill, fromPct, toPct) {
   const width = (pct) => `${Math.max(2, Math.min(1, pct) * 100)}%`;
-  if (typeof requestAnimationFrame !== 'function' || fromPct === toPct) {
+  if (typeof requestAnimationFrame !== 'function' || fromPct === toPct || !planFor(true).animate) {
     fill.style.width = width(toPct);
     return;
   }
   // Si venia casi vacia, arranca en un tramo visible (rate.startPct).
   fill.style.width = width(rateLib ? rateLib.startPct(fromPct, toPct) : fromPct);
-  requestAnimationFrame(() => {
-    fill.style.width = width(toPct);
-  });
+  later(() => {
+    requestAnimationFrame(() => {
+      fill.style.width = width(toPct);
+    });
+  }, planFor(true).startMs);
 }
 
 function animateMetricValue(node, previous, metric) {
@@ -449,6 +506,7 @@ function render(payload, previous) {
   );
   const beforeMetrics = isNewData ? metricMap(previous) : new Map();
 
+  cancelAnimations();
   rowsEl.textContent = '';
 
   // El tope de altura lo pone el proceso principal (la pantalla menos la
@@ -678,6 +736,7 @@ window.usagia?.onShown?.(() => {
 });
 // El panel se cierra: lo que se veia pasa a ser la base de la proxima apertura.
 window.usagia?.onHidden?.(() => {
+  cancelAnimations();
   if (phaseTimer) clearTimeout(phaseTimer);
   phaseTimer = null;
   phase = 'live';

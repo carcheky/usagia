@@ -137,6 +137,8 @@ function loadCard({ noRaf = false } = {}) {
   // puede comprobar que el primer fotograma pinta el valor VIEJO.
   const frames = [];
   const flushFrames = () => {
+    // El destello previo (FLASH_MS) corre antes de que arranque el movimiento.
+    advance(700);
     let ts = 0;
     for (let i = 0; i < 200 && frames.length; i += 1) {
       const callbacks = frames.splice(0);
@@ -258,6 +260,7 @@ function loadCard({ noRaf = false } = {}) {
     body,
     frames,
     flushFrames,
+    pendingTimers: () => timers.length,
     advance,
     render: (payload) => bridge.stateHandler(payload),
     // El proceso principal avisa de que el panel se abre / se cierra.
@@ -827,9 +830,15 @@ t.check('mientras se anima, el valor lleva "actualizando" y al terminar se quita
   assert.ok(!valuesOf(world)[0].classList.contains('actualizando'), 'la primera vez no hay nada que destacar');
   world.render(basePayload(destacarDatos(1200000, 0.25, '1.2 M'), { updatedAt: t0 + 120000 }));
   const [tokens, quota] = valuesOf(world);
+  assert.ok(tokens.classList.contains('destello'), 'tokens destellan antes de moverse');
+  assert.ok(quota.classList.contains('destello'), 'cuota destella antes de moverse');
+  assert.ok(!tokens.classList.contains('actualizando'), 'aun no se mueve');
+  world.advance(700);
   assert.ok(tokens.classList.contains('actualizando'), 'tokens destacados durante la animacion');
   assert.ok(quota.classList.contains('actualizando'), 'cuota destacada durante la animacion');
+  assert.ok(!tokens.classList.contains('destello'), 'el destello acaba cuando arranca el movimiento');
   world.flushFrames();
+  world.advance(3600);
   assert.ok(!tokens.classList.contains('actualizando'), 'tokens: la marca se quita al terminar');
   assert.ok(!quota.classList.contains('actualizando'), 'cuota: la marca se quita al terminar');
   assert.strictEqual(tokens.textContent, '1.2 M');
@@ -872,9 +881,9 @@ t.check('los ritmos ("+N/min", "+N %/h") se marcan con datos nuevos y la marca c
   world.render(basePayload(destacarDatos(1200000, 0.25, '1.2 M'), { updatedAt: t0 + 120000 }));
   const badges = badgesOf(world);
   assert.ok(badges.length >= 1, 'hay al menos el ritmo de tokens');
-  for (const b of badges) assert.ok(b.classList.contains('actualizando'), `${b.textContent} destacado`);
+  for (const b of badges) assert.ok(b.classList.contains('destello'), `${b.textContent} destella`);
   world.flushFrames();
-  world.advance(1800);
+  world.advance(3600);
   for (const b of badges) assert.ok(!b.classList.contains('actualizando'), 'la marca del ritmo caduca');
   // Un repintado posterior sin datos nuevos los pinta sin marca.
   world.render(basePayload(destacarDatos(1200000, 0.25, '1.2 M'), { updatedAt: t0 + 120000, refreshing: true }));
@@ -950,6 +959,79 @@ t.check('la tarjeta enseña el %/h junto a cada % que sube (no en saldo ni sin b
   assert.strictEqual(metrics[0].querySelector('.metric-rate').textContent, '+10 %/h');
   assert.strictEqual(metrics[1].querySelector('.metric-rate'), null, 'una ventana que baja no tiene ritmo');
   assert.strictEqual(metrics[2].querySelector('.metric-rate'), null, 'el saldo no es consumo de cuota');
+});
+
+/* ----------------------------------------------- destello previo a la animacion */
+
+t.section('destello previo y animacion mas larga:');
+
+t.check('animationPlan: destello de 700 ms y animacion del doble que antes (3600 ms)', () => {
+  const plan = rate.animationPlan({ changed: true });
+  assert.strictEqual(rate.FLASH_MS, 700);
+  assert.strictEqual(rate.ANIM_MS, 3600, 'el doble de los 1800 ms de antes');
+  assert.deepStrictEqual(
+    [plan.flash, plan.animate, plan.flashMs, plan.startMs, plan.durationMs, plan.totalMs],
+    [true, true, 700, 700, 3600, 4300]
+  );
+  assert.ok(plan.startMs >= plan.flashMs, 'el movimiento no arranca antes de acabar el destello');
+});
+
+t.check('animationPlan: sin cambio o con movimiento reducido no hay destello ni animacion', () => {
+  for (const opts of [{ changed: false }, { changed: true, reducedMotion: true }, undefined]) {
+    const plan = rate.animationPlan(opts);
+    assert.deepStrictEqual(
+      [plan.flash, plan.animate, plan.flashMs, plan.startMs, plan.durationMs, plan.totalMs],
+      [false, false, 0, 0, 0, 0]
+    );
+  }
+});
+
+t.check('el numero y la barra esperan quietos mientras el dato destella y luego se mueven', () => {
+  const world = loadCard();
+  const t0 = 1700000000000;
+  world.render(basePayload(destacarDatos(1000000, 0.2, '1.0 M'), { updatedAt: t0 }));
+  world.render(basePayload(destacarDatos(1200000, 0.25, '1.2 M'), { updatedAt: t0 + 120000 }));
+  const metrics = metricsOf(findAll(world.byId.rows, '.row')[0]);
+  const fill = metrics[1].querySelector('.bar').children[0];
+  const [tokens, quota] = valuesOf(world);
+  world.advance(699);
+  assert.strictEqual(world.frames.length, 0, 'ni un fotograma antes de que acabe el destello');
+  assert.strictEqual(tokens.textContent, '1.0 M', 'el numero sigue en su valor viejo');
+  assert.strictEqual(quota.textContent, '20% usado');
+  assert.strictEqual(fill.style.width, '20%', 'la barra sigue quieta');
+  world.advance(1);
+  assert.ok(world.frames.length > 0, 'a los 700 ms arranca el movimiento');
+  world.flushFrames();
+  assert.strictEqual(fill.style.width, '25%');
+  assert.strictEqual(tokens.textContent, '1.2 M');
+  assert.ok(tokens.classList.contains('actualizando'), 'sigue destacado mientras se mueve');
+  // flushFrames ya avanzo 700 ms mas: el movimiento acaba a los 700 + 3600 ms.
+  world.advance(4300 - 1400 - 1);
+  assert.ok(tokens.classList.contains('actualizando'), 'la animacion dura 3,6 s');
+  world.advance(1);
+  assert.ok(!tokens.classList.contains('actualizando'), 'a los 3,6 s se quita la marca');
+});
+
+t.check('si el panel se cierra durante el destello no queda nada colgado', () => {
+  const world = loadCard();
+  const t0 = 1700000000000;
+  world.render(basePayload(destacarDatos(1000000, 0.2, '1.0 M'), { updatedAt: t0 }));
+  world.render(basePayload(destacarDatos(1200000, 0.25, '1.2 M'), { updatedAt: t0 + 120000 }));
+  const nodes = [...valuesOf(world), ...badgesOf(world)];
+  assert.ok(nodes.some((n) => n.classList.contains('destello')), 'esta destellando');
+  world.hidden();
+  world.advance(10000);
+  assert.strictEqual(world.frames.length, 0, 'no arranca ninguna animacion tras cerrar');
+  assert.strictEqual(world.pendingTimers(), 0, 'no queda ningun temporizador');
+});
+
+t.check('un valor que no cambia no destella', () => {
+  const world = loadCard();
+  const t0 = 1700000000000;
+  world.render(basePayload(destacarDatos(1000000, 0.2, '1.0 M'), { updatedAt: t0 }));
+  world.render(basePayload(destacarDatos(1000000, 0.2, '1.0 M'), { updatedAt: t0 + 120000 }));
+  for (const node of valuesOf(world)) assert.ok(!node.classList.contains('destello'), 'sin cambio no destella');
+  assert.strictEqual(world.pendingTimers(), 0);
 });
 
 /* ------------------------- barras que no se estrechan ni se quedan en un pelo */
@@ -1090,7 +1172,9 @@ t.check('si los datos llegan a los 3 s, la animacion empieza al llegar', () => {
   assert.strictEqual(world.frames.length, 0);
   world.render(quota(0.25, T0 + 3 * MIN));
   assert.strictEqual(shownPct(world).text, '20% usado', 'al llegar arranca desde la base');
-  assert.ok(world.frames.length > 0, 'la animacion empieza al llegar, no hay que esperar otro segundo');
+  assert.strictEqual(world.frames.length, 0, 'primero destella: aun no hay fotogramas');
+  world.advance(700);
+  assert.ok(world.frames.length > 0, 'la animacion empieza al llegar (tras el destello), no hay que esperar otro segundo');
   world.flushFrames();
   assert.strictEqual(shownPct(world).text, '25% usado');
 });

@@ -56,7 +56,46 @@
     return Math.min(toPct, MIN_START_PCT);
   }
 
-  const api = { MIN_RATE_MS, MIN_START_PCT, pctPerHour, formatPctPerHour, startPct };
+  // Destaque de un dato que se anima: primero DESTELLA (el numero sigue en su
+  // valor viejo y la barra quieta) para llevar los ojos al sitio, y solo
+  // despues empieza a moverse. La animacion dura el doble que antes (1,8 s).
+  const FLASH_MS = 700;
+  const ANIM_MS = 3600;
+
+  /**
+   * Cuando destella, cuando arranca y cuanto dura la animacion de un dato.
+   * @param {{changed?: boolean, reducedMotion?: boolean}} opts
+   * @returns {{flash: boolean, animate: boolean, flashMs: number, startMs: number, durationMs: number, totalMs: number}}
+   *   `startMs` es el retraso hasta que arranca el movimiento; `totalMs` es
+   *   cuando se quita toda marca. Sin cambio, o con movimiento reducido, no
+   *   hay destello ni animacion (el valor final se pinta directo).
+   */
+  function animationPlan(opts) {
+    const changed = Boolean(opts && opts.changed);
+    const reduced = Boolean(opts && opts.reducedMotion);
+    if (!changed || reduced) {
+      return { flash: false, animate: false, flashMs: 0, startMs: 0, durationMs: 0, totalMs: 0 };
+    }
+    return {
+      flash: true,
+      animate: true,
+      flashMs: FLASH_MS,
+      startMs: FLASH_MS,
+      durationMs: ANIM_MS,
+      totalMs: FLASH_MS + ANIM_MS,
+    };
+  }
+
+  const api = {
+    MIN_RATE_MS,
+    MIN_START_PCT,
+    FLASH_MS,
+    ANIM_MS,
+    pctPerHour,
+    formatPctPerHour,
+    startPct,
+    animationPlan,
+  };
   if (typeof module === 'object' && module && module.exports) module.exports = api;
   else root.UsagiaRate = api;
 })(typeof window !== 'undefined' ? window : globalThis);
