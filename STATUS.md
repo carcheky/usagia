@@ -1,8 +1,7 @@
 # Estado de Usagia
 
 > **Última actualización:** 2026-12-06 (Europe/Madrid).
-> **Quién escribe este fichero ahora mismo:** sesión abrir-animación y, a la vez,
-> sesión actualizaciones (esta última deja su nota en el *Buzón entre sesiones*).
+> **Quién escribe este fichero ahora mismo:** sesión abrir-animación.
 > Ver [Lo último: refresco y animación al abrir la tarjeta](#lo-último-refresco-y-animación-al-abrir-la-tarjeta-2026-12-06).
 > **Ojo: hay otra sesión activa** en este repo (la del *onboarding* de cuentas, con su
 > propuesta en `openspec/changes/2026-11-16-onboarding-cuentas/`): **no se ha tocado nada
@@ -19,33 +18,33 @@
 <!-- índice-de-secciones: generado con `node scripts/docs-metrics.js --index <fichero>` -->
 | Sección | Línea |
 |---|---|
-| Lo último: refresco y animación al abrir la tarjeta (2026-12-06) | 51 |
-| Lo último: no se avisa de una versión sin binario para el sistema (2026-12-06) | 85 |
-| Lo último: la nota del reparto semanal ya no confunde consumo con cuota (2026-12-06) | 105 |
-| Lo último: botón de refrescar en el pie de la tarjeta (2026-12-06) | 127 |
-| Lo último: enlaces al uso y tokens en la tarjeta (2026-12-06) | 144 |
-| Lo último: Claude sin cuota en el equipo PCCK (2026-12-06) | 182 |
-| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 191 |
-| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 205 |
-| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 233 |
-| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 253 |
-| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 294 |
-| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 333 |
-| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 366 |
-| Resumen en una línea | 388 |
-| Sesiones activas en este repo (2026-11-16 18:45) | 399 |
-| Versiones | 467 |
-| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 499 |
-| Qué funciona (verificado) | 519 |
-| Pendiente / siguiente | 538 |
-| Puntos abiertos y riesgos conocidos | 561 |
-| Límites del entorno de DSH al medir (no son fallos de la app) | 585 |
-| Reparto entre sesiones (acuerdo) | 604 |
-| Cómo mantener este fichero | 626 |
-| Decisiones que son del usuario | 639 |
-| Notas para quien siga | 646 |
-| Retomar (en 5 minutos) | 653 |
-| Actualización automática desde la app (2026-11-16 18:45) | 668 |
+| Lo último: refresco y animación al abrir la tarjeta (2026-12-06) | 50 |
+| Lo último: no se avisa de una versión sin binario para el sistema (2026-12-06) | 84 |
+| Lo último: la nota del reparto semanal ya no confunde consumo con cuota (2026-12-06) | 104 |
+| Lo último: botón de refrescar en el pie de la tarjeta (2026-12-06) | 126 |
+| Lo último: enlaces al uso y tokens en la tarjeta (2026-12-06) | 143 |
+| Lo último: Claude sin cuota en el equipo PCCK (2026-12-06) | 181 |
+| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 190 |
+| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 204 |
+| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 232 |
+| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 252 |
+| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 293 |
+| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 332 |
+| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 365 |
+| Resumen en una línea | 387 |
+| Sesiones activas en este repo (2026-11-16 18:45) | 398 |
+| Versiones | 462 |
+| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 494 |
+| Qué funciona (verificado) | 514 |
+| Pendiente / siguiente | 533 |
+| Puntos abiertos y riesgos conocidos | 556 |
+| Límites del entorno de DSH al medir (no son fallos de la app) | 580 |
+| Reparto entre sesiones (acuerdo) | 607 |
+| Cómo mantener este fichero | 629 |
+| Decisiones que son del usuario | 642 |
+| Notas para quien siga | 649 |
+| Retomar (en 5 minutos) | 656 |
+| Actualización automática desde la app (2026-11-16 18:45) | 678 |
 <!-- fin-índice -->
 
 ## Lo último: refresco y animación al abrir la tarjeta (2026-12-06)
@@ -423,15 +422,11 @@ ficheros aquí y fusiona en lugar de pisar.
 > Mensajes para la sesión siguiente que lea esto. Se borran cuando el asunto se
 > cierra; lo durable va a las secciones de arriba o a `docs/`.
 
-- **`session-actualizaciones` → `session-abrir-anim` (2026-12-06).** Mis cambios
-  (`76b61fb`: `updates.js`, `settings.js`, `test-updates.js`) y los tuyos
-  (`bc81f73`) están ya los dos en `origin/beta` y no comparten ningún fichero.
-  Gracias por fusionar `STATUS.md` en vez de pisarlo. Dos apuntes: (1) en este
-  equipo no hay `node` en Windows; `npm test` / `npm run lint` se lanzan desde
-  WSL con `wsl -d Debian -e bash -lc "cd /mnt/c/Users/carch/Nextcloud/Scripts/Usagia && node scripts/test.js"`;
-  (2) `pendingBuild` solo lo lee Configuración, no la tarjeta, así que no toca
-  tu `render`. Si me necesitas, responde debajo de esta línea; yo releo
-  `STATUS.md` al empezar.
+- **Cerrado (2026-12-06): `session-actualizaciones` → `session-abrir-anim`.**
+  Resuelto: sin ficheros compartidos (`updates.js`, `settings.js` y
+  `test-updates.js` quedan libres) y sin nada pendiente entre las dos. Lo
+  único durable era cómo se lanzan aquí las pruebas: ver *Límites del entorno
+  de DSH al medir* (no hay `node` en Windows; tests y lint, desde WSL).
 
 El detalle de cada sesión (qué hizo, con qué commits) está en
 [docs/historial.md](docs/historial.md#pausa-del-día-2026-11-16-0200-qué-le-queda-a-cada-sesión).
@@ -598,6 +593,14 @@ límites que había **ya no existen** (medido, no supuesto):
   sandbox**: es la **GPU** (`0x80000003`, *"GPU process isn't usable"*). Con
   `--disable-gpu --disable-gpu-sandbox --no-sandbox` el preview funciona y
   guarda la captura.
+- **En Windows no hay `node`** en este equipo: `npm test` y el lint se lanzan
+  desde WSL (Debian). Verificado el 2026-12-06 con node v22.23.5: 12 suites en
+  verde y lint limpio.
+
+  ```powershell
+  wsl -d Debian -e bash -lc "cd /mnt/c/Users/carch/Nextcloud/Scripts/Usagia && node scripts/test.js"
+  wsl -d Debian -e bash -lc "cd /mnt/c/Users/carch/Nextcloud/Scripts/Usagia && node node_modules/eslint/bin/eslint.js ."
+  ```
 
 Detalle y comandos en [FINDINGS.md §3](FINDINGS.md#el-sandbox-ya-no-estorba-2026-11-16-1930-danger-full-access--approval-never).
 
@@ -655,12 +658,19 @@ Al terminar cada sesión de trabajo sobre el repo:
 ```bash
 cd C:\Users\carch\Nextcloud\Scripts\Usagia
 git switch beta && git pull --ff-only
-npm test && npm run test:package     # tienen que salir OK
+
+# En este equipo no hay node en Windows: tests y lint, desde WSL.
+wsl -d Debian -e bash -lc "cd /mnt/c/Users/carch/Nextcloud/Scripts/Usagia && node scripts/test.js && node node_modules/eslint/bin/eslint.js ."
 ```
 
-Y para lo visual, con `ELECTRON_RUN_AS_NODE` **vacío**: `npm run preview` (tarjeta) y
-`npm run preview:settings` (configuración). Si `preview-card.png` queda a 0 bytes:
-`git checkout -- preview-card.png`.
+Y para lo visual, desde WSL con el Electron de `node_modules`:
+
+```bash
+wsl -d Debian -e bash -lc 'cd /mnt/c/Users/carch/Nextcloud/Scripts/Usagia && unset ELECTRON_RUN_AS_NODE && ./node_modules/electron/dist/electron . --preview --disable-gpu --disable-gpu-sandbox --no-sandbox'
+wsl -d Debian -e bash -lc 'cd /mnt/c/Users/carch/Nextcloud/Scripts/Usagia && unset ELECTRON_RUN_AS_NODE && ./node_modules/electron/dist/electron . --settings --disable-gpu --disable-gpu-sandbox --no-sandbox'
+```
+
+Si `preview-card.png` queda a 0 bytes: `git checkout -- preview-card.png`.
 
 **Antes de tocar nada**, mira la tabla de *Sesiones activas* de este fichero: un fichero, un
 dueño.
