@@ -118,6 +118,17 @@ Todo se guarda en `%APPDATA%\Usagia\config.json` (ruta exacta en
   conserva el orden recibido (antes ordenaba por urgencia). Los ids no cambian al
   reordenar. Al guardar, `onSaved` rehace el tooltip y la tarjeta al momento.
   Sin campo de orden aparte: una config sin él sigue valiendo.
+- `tooltipWindow` (por cuenta, `auto` | `5h` | `weekly` | `both`): qué ventana
+  enseña el tooltip nativo de esa cuenta. Sus valores reutilizan los del campo
+  `window` de las métricas (`5h`, `weekly`) y es una clave de la cuenta (no
+  global) porque la elige cada cuenta. `instances.normalizeAccount` la sanea
+  (ausente o inválida = `auto`, que es el comportamiento de siempre) y viaja con
+  la cuenta, así que reordenar o guardar no la pierde. Solo la lee
+  `tooltip.tooltipLine(result, mode)` (la selección es pura; si falta la ventana
+  elegida sale «— 5 h» y lo que haya). El catálogo marca `tooltipWindows: true`
+  en los proveedores con ventanas de 5 h y semanal (Claude, Minimax,
+  Antigravity): solo ellos muestran el selector. Ni la tarjeta ni el menú
+  (`summary.js`) la usan.
 - `accounts` vacío = **autodetección**: una cuenta por proveedor, con las
   credenciales que ya haya en el sistema.
 - `credentials` dentro de una cuenta es **opcional**: si está vacío, esa cuenta

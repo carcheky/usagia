@@ -106,6 +106,7 @@ En la ventana de configuración (⚙):
 | Ajuste | Qué hace |
 |---|---|
 | Cuentas (▲ ▼) | El orden de la lista es el del panel, el tooltip y el menú (ver [Cuentas y proveedores](#cuentas-y-proveedores)) |
+| Tooltip (por cuenta) | Qué ventana enseña el tooltip del icono para esa cuenta: Automático (la más gastada, como siempre), 5 h, Semanal o Ambos. Solo sale en las IAs con ventanas de 5 h y semanal (Claude, Minimax y Antigravity). Si la ventana elegida no llega en la respuesta, sale como «— 5 h» junto a lo que haya. Solo cambia el tooltip: el panel enseña todo |
 | Actualizar cada (segundos) | Cada cuánto se piden los datos en segundo plano (2 minutos de serie) |
 | Refresco rápido cada (segundos) | El intervalo del refresco rápido que activas con doble clic en ↻ (30 s de serie, mínimo 15) |
 | Modo debug | Guarda un registro detallado para diagnosticar problemas y comprueba actualizaciones al abrir el panel |
