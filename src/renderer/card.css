@@ -248,7 +248,7 @@ body {
   background: var(--ok);
   /* La barra se RELLENA al llegar datos nuevos (card.js la arranca en el
      valor viejo): el salto tiene que verse, no ser un cambio instantaneo. */
-  transition: width 1.8s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: width 3.6s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .bar > i.warning {
@@ -303,7 +303,7 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Dato en movimiento: mientras card.js lo anima (1,8 s) lleva `actualizando`.
+/* Dato en movimiento: mientras card.js lo anima (3,6 s) lleva `actualizando`.
    Mas peso, color pleno y un halo suave que se apaga al terminar. La clase
    la quita card.js; el desvanecido de la transicion hace que no sea un corte. */
 .metric-value,
@@ -321,6 +321,36 @@ body {
   font-weight: 700;
   background-color: rgba(62, 207, 142, 0.22);
   box-shadow: 0 0 0 2px rgba(62, 207, 142, 0.22);
+}
+
+/* Destello previo: ANTES de que el dato se mueva (0,7 s, card.js) late dos
+   veces para llevar la vista hasta el. La barra sigue quieta y el numero en su
+   valor viejo; al acabar, card.js cambia `destello` por `actualizando`. */
+@keyframes destello {
+  0%,
+  100% {
+    color: inherit;
+    background-color: rgba(62, 207, 142, 0);
+    box-shadow: 0 0 0 0 rgba(62, 207, 142, 0);
+  }
+  50% {
+    color: #fff;
+    background-color: rgba(62, 207, 142, 0.5);
+    box-shadow: 0 0 8px 3px rgba(62, 207, 142, 0.55);
+  }
+}
+
+.metric-value.destello,
+.metric-delta.destello {
+  font-weight: 700;
+  animation: destello 0.35s ease-in-out 2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .metric-value.destello,
+  .metric-delta.destello {
+    animation: none;
+  }
 }
 
 .note {
