@@ -738,24 +738,25 @@ t.check('arrastreVigente: sin arrastre, no; con actividad reciente, si; sin mous
 
 t.section('clic en el icono con el panel tapado (panelLogic.accionAlClicar / covered.hwndOf):');
 
-t.check('accionAlClicar: cerrado abre; abierto y tapado sube; a la vista, fijado o sin saberlo, cierra', () => {
+t.check('accionAlClicar: cerrado abre; abierto y tapado sube (con chincheta o sin ella); a la vista o sin saberlo, cierra', () => {
   const accion = panelLogic.accionAlClicar;
   assert.strictEqual(typeof accion, 'function');
-  for (const covered of [true, false, null]) {
-    assert.strictEqual(accion({ visible: false, pinned: false, covered }), 'abrir', `cerrado (${covered})`);
-    assert.strictEqual(accion({ visible: false, pinned: true, covered }), 'abrir', `cerrado y fijado (${covered})`);
-    assert.strictEqual(accion({ visible: true, pinned: true, covered }), 'cerrar', `fijado (${covered}): va encima, cierra`);
+  for (const pinned of [false, true]) {
+    for (const covered of [true, false, null]) {
+      assert.strictEqual(accion({ visible: false, pinned, covered }), 'abrir', `cerrado (pinned ${pinned}, ${covered})`);
+    }
+    assert.strictEqual(accion({ visible: true, pinned, covered: true }), 'subir', `tapado (pinned ${pinned}): lo sube`);
+    assert.strictEqual(accion({ visible: true, pinned, covered: false }), 'cerrar', `a la vista (pinned ${pinned}): cierra`);
+    assert.strictEqual(accion({ visible: true, pinned, covered: null }), 'cerrar', `sin saberlo (pinned ${pinned}): cierra`);
+    assert.strictEqual(accion({ visible: true, pinned, covered: 'si' }), 'cerrar', 'solo true cuenta como tapado');
   }
-  assert.strictEqual(accion({ visible: true, pinned: false, covered: true }), 'subir', 'tapado: lo sube');
-  assert.strictEqual(accion({ visible: true, pinned: false, covered: false }), 'cerrar', 'a la vista: cierra');
-  assert.strictEqual(accion({ visible: true, pinned: false, covered: null }), 'cerrar', 'sin saberlo: lo de siempre');
-  assert.strictEqual(accion({ visible: true, pinned: false, covered: 'si' }), 'cerrar', 'solo true cuenta como tapado');
 });
 
-t.check('debeConsultarTapado: solo con el panel abierto y sin chincheta (si no, no se lanza el detector)', () => {
+t.check('debeConsultarTapado: con el panel abierto, tenga o no chincheta (una ventana siempre encima puede taparlo)', () => {
   assert.strictEqual(panelLogic.debeConsultarTapado({ visible: true, pinned: false }), true);
-  assert.strictEqual(panelLogic.debeConsultarTapado({ visible: true, pinned: true }), false);
+  assert.strictEqual(panelLogic.debeConsultarTapado({ visible: true, pinned: true }), true);
   assert.strictEqual(panelLogic.debeConsultarTapado({ visible: false, pinned: false }), false);
+  assert.strictEqual(panelLogic.debeConsultarTapado({ visible: false, pinned: true }), false);
   assert.ok(panelLogic.COVER_TIMEOUT_MS >= 500 && panelLogic.COVER_TIMEOUT_MS <= 2000, `tope razonable: ${panelLogic.COVER_TIMEOUT_MS}`);
 });
 
@@ -778,11 +779,99 @@ t.check('covered.check fuera de Windows: no se sabe (covered null) y no lanza Po
   try {
     const res = await covered.check(Buffer.alloc(8));
     assert.strictEqual(res.covered, null);
-    covered.warm(); // tampoco arranca nada
-    covered.stop();
   } finally {
     Object.defineProperty(process, 'platform', original);
   }
+});
+
+/** covered.js con un `execFile` falso y la plataforma en win32. */
+async function withFakeExec(fake, fn) {
+  const cp = require('child_process');
+  const original = cp.execFile;
+  const platform = Object.getOwnPropertyDescriptor(process, 'platform');
+  cp.execFile = fake;
+  Object.defineProperty(process, 'platform', { value: 'win32' });
+  try {
+    return await fn(require(path.join(root, 'covered')));
+  } finally {
+    cp.execFile = original;
+    Object.defineProperty(process, 'platform', platform);
+  }
+}
+
+/** Hijo falso: registra si se mato y si se cerro su stdin. */
+function fakeChild() {
+  const child = { killed: false, stdinClosed: false };
+  child.kill = () => { child.killed = true; return true; };
+  child.stdin = { end: () => { child.stdinClosed = true; }, on() {} };
+  return child;
+}
+
+const HWND = (() => {
+  const b = Buffer.alloc(8);
+  b.writeBigUInt64LE(1773454n);
+  return b;
+})();
+
+t.check('covered.check: una consulta = un PowerShell de consulta unica (-Hwnd, sin servidor) que sale solo', async () => {
+  const runs = [];
+  await withFakeExec((file, args, options, callback) => {
+    const child = fakeChild();
+    runs.push({ file, args, options, child });
+    setImmediate(() => callback(null, '{"ok":true,"covered":true,"fraction":0.5,"by":"Bloc [Notepad]"}\r\n', ''));
+    return child;
+  }, async (covered) => {
+    const a = await covered.check(HWND);
+    const b = await covered.check(HWND);
+    assert.deepStrictEqual(a, { covered: true, by: 'Bloc [Notepad]', fraction: 0.5 });
+    assert.strictEqual(b.covered, true);
+  });
+  assert.strictEqual(runs.length, 2, 'un proceso por consulta');
+  for (const run of runs) {
+    assert.strictEqual(run.file, 'powershell.exe');
+    assert.ok(run.args.some((a) => /panel-covered\.ps1$/.test(a)), JSON.stringify(run.args));
+    const at = run.args.indexOf('-Hwnd');
+    assert.ok(at >= 0 && run.args[at + 1] === '1773454', JSON.stringify(run.args));
+    assert.ok(!run.args.includes('-Serve'), 'sin modo servidor');
+    assert.strictEqual(run.options.windowsHide, true);
+    assert.strictEqual(run.child.stdinClosed, true, 'stdin cerrado: el script no espera nada');
+  }
+});
+
+t.check('covered.check: pasado el tope, mata el proceso y responde «no se sabe»', async () => {
+  let child = null;
+  const res = await withFakeExec(() => {
+    child = fakeChild();
+    return child; // no responde nunca
+  }, (covered) => covered.check(HWND, { timeoutMs: 30 }));
+  assert.strictEqual(res.covered, null);
+  assert.ok(/tiempo/.test(res.error || ''), JSON.stringify(res));
+  assert.strictEqual(child.killed, true, 'el hijo no se queda colgado');
+});
+
+t.check('covered.check: fallo del script o salida ilegible -> «no se sabe» con el motivo', async () => {
+  const res = await withFakeExec((file, args, options, callback) => {
+    setImmediate(() => callback(new Error('powershell no esta'), '', ''));
+    return fakeChild();
+  }, (covered) => covered.check(HWND));
+  assert.strictEqual(res.covered, null);
+  assert.ok(/powershell no esta/.test(res.error), JSON.stringify(res));
+  const bad = await withFakeExec((file, args, options, callback) => {
+    setImmediate(() => callback(null, '{"ok":false,"reason":"hwnd no valido"}', ''));
+    return fakeChild();
+  }, (covered) => covered.check(HWND));
+  assert.strictEqual(bad.covered, null);
+  assert.ok(/hwnd no valido/.test(bad.error), JSON.stringify(bad));
+});
+
+t.check('sin PowerShell residente: covered.js no tiene servidor (warm/release/stop) y el script no tiene -Serve', () => {
+  const covered = require(path.join(root, 'covered'));
+  for (const name of ['warm', 'release', 'stop', 'IDLE_MS']) {
+    assert.strictEqual(covered[name], undefined, `${name} ya no existe`);
+  }
+  const ps1 = fs.readFileSync(path.join(__dirname, 'panel-covered.ps1'), 'utf8');
+  assert.ok(!/Serve/i.test(ps1), 'panel-covered.ps1 sin modo servidor');
+  assert.ok(!/ReadLine/.test(ps1), 'ni bucle leyendo stdin');
 });
 
 t.section('trazas del panel (panel-trace):');
