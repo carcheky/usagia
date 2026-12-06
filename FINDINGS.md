@@ -17,8 +17,8 @@ consume tokens de IA).
 | 3. Valores verificados (2026-11-15 ~14:35) | 131 |
 | 4. Puntos abiertos (para el otro agente) | 359 |
 | 5. Comportamiento de la app | 410 |
-| 6. El paquete (asar): el fallo que no se veía en desarrollo | 709 |
-| 7. Guiones sueltos que ya funcionan | 751 |
+| 6. El paquete (asar): el fallo que no se veía en desarrollo | 736 |
+| 7. Guiones sueltos que ya funcionan | 778 |
 <!-- fin-índice -->
 
 ## 1. Convención de semántica (lo que más confunde)
@@ -705,6 +705,33 @@ la tarjeta o *Configuración…* en el menú del icono) donde se gestionan las
   `width: 80px` y `overflow: hidden` queda a 1,1 px del recorte. Se usa `min-width`.
 - **Regla:** la barra va en su propia línea a ancho completo (350 px); lo que aparece con datos
   nuevos va junto al valor. Estado y cifras: [STATUS.md](STATUS.md#lo-último-la-barra-de-cada-cuota-ocupa-todo-el-ancho-de-la-tarjeta-2026-12-06).
+
+### El `target_commitish` de las releases publicadas (2026-12-06)
+
+- Medido en la API de GitHub: las releases que crea `scripts/release.js` llevan
+  `target_commitish` = el **SHA de 40 hex** del commit etiquetado, que es lo que permite comparar el
+  código de la estable con el de las betas (regla `sameCode`). Las betas históricas
+  `v1.0.0-beta.0001..0010` **no** lo traen: se publicaron con el nombre de la rama, así que no hay
+  SHA fiable con el que comparar. Cómo se usa: [docs/releases.md](docs/releases.md#canales).
+
+### El ancla del icono en Windows 11 (UI Automation) (2026-12-06)
+
+- Con la app **anclada** a la barra de tareas, el botón de la tarea
+  (`Taskbar.TaskListButtonAutomationPeer`, nombre «Usagia: …») sale **antes** que los botones de la
+  bandeja en el volcado de UI Automation; por eso antes se cogía ese y el panel se colocaba, y medía
+  el hover, sobre el botón anclado en vez de sobre el icono.
+- El icono de la bandeja es `SystemTray.NormalButton` con **el tooltip como nombre** (y ese nombre
+  queda **vacío** con el panel abierto, porque la app vacía el tooltip). La elección la hace
+  `hover.pickTrayIcon`, que solo admite botones de clase `SystemTray.*`; probada en
+  `scripts/test-local.js` con el volcado real.
+
+### `config.json` ilegible se respalda antes de escribir (2026-12-06)
+
+- Si el `config.json` de disco no se puede leer (JSON cortado a media escritura, o algo que no es un
+  objeto), la app arranca con los valores por defecto y, **antes de escribir encima**, lo copia a
+  `config.ilegible-<fecha>.json` (con sufijo `-2`, `-3`… si ya existe). Un fichero vacío o
+  inexistente no se copia. Antes de esto, la chincheta y el arrastre (que ahora guardan) podían
+  pisar un fichero roto con las cuentas y sus credenciales sin aviso.
 
 ## 6. El paquete (asar): el fallo que no se veía en desarrollo
 

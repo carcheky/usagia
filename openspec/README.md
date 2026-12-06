@@ -10,7 +10,7 @@ que instalar para leer o escribir una propuesta). El esquema activo es `spec-dri
 - **Para quién:** cualquier sesión o persona que vaya a cambiar el comportamiento de la app.
 - **Responde a:** dónde se especifica un cambio antes de tocar `src/`.
 - **Verificado:** 2026-12-06 (estructura con CLI; único cambio vivo: *onboarding de cuentas*, de
-  otra sesión; el resto, archivado).
+  otra sesión; el resto, archivado — incluidas las tres de la ronda del panel, abajo).
 - **No cubre:** la documentación del proyecto (eso vive en [`docs/`](../docs/README.md)), el
   estado del proyecto ([`STATUS.md`](../STATUS.md)) ni los hechos medidos
   ([`FINDINGS.md`](../FINDINGS.md)).
@@ -55,6 +55,9 @@ openspec archive <id>             # fusiona el delta en specs/ y mueve el cambio
 | Cambio | Qué | Estado |
 |---|---|---|
 | [2026-11-16-onboarding-cuentas](changes/2026-11-16-onboarding-cuentas/proposal.md) | Conectar las cuentas sin adivinar | Propuesta (otra sesión) |
+| [2026-12-06-panel-movible-fijo](changes/archive/2026-12-06-panel-movible-fijo/proposal.md) | El panel se abre y se cierra con clic, se arrastra con posición guardada, chincheta y autocierre a los 10 s | **Archivado** (2026-12-06); specs `panel-uso` y `ajustes-actualizaciones`; el arrastre, la chincheta y el autocierre (4.4) quedan **sin verificar en Windows real** |
+| [2026-12-06-refresco-rapido](changes/archive/2026-12-06-refresco-rapido/proposal.md) | Doble clic en ↻ alterna un refresco rápido cada 30 s, con el botón marcado y persistente | **Archivado** (2026-12-06); spec `panel-uso`; el doble clic real (2.4) queda **sin verificar en Windows real** |
+| [2026-12-06-destello-previo-animacion](changes/archive/2026-12-06-destello-previo-animacion/proposal.md) | Los datos que van a animarse destellan 700 ms antes de moverse y la animación dura 3,6 s | **Archivado** (2026-12-06); spec `panel-uso`; la comprobación visual (3.2) queda **sin verificar en Windows real** |
 | [2026-12-06-claude-renovar-token](changes/archive/2026-12-06-claude-renovar-token/proposal.md) | Renovar el token caducado de Claude con `claude -p "/usage"` | **Archivado** (2026-12-06); verificado con la app real; spec `claude-credenciales` |
 | [2026-12-06-panel-refresco-intensidad](changes/archive/2026-12-06-panel-refresco-intensidad/proposal.md) | Panel de uso: refresco a 30 s, cierre a 6 s, datos viejos primero, %/h y tooltip fuera de en medio | **Archivado** (2026-12-06) con la 4.3 **sin verificar en Windows real**; spec `panel-uso` |
 | [2026-12-06-boton-instalar-actualizacion](changes/archive/2026-12-06-boton-instalar-actualizacion/proposal.md) | El botón de instalar solo sale si hay una actualización lista | **Archivado** (2026-12-06); spec `ajustes-actualizaciones` |

@@ -1,8 +1,8 @@
 # Estado de Usagia
 
 > **Última actualización:** 2026-12-06 (Europe/Madrid).
-> **Quién escribe este fichero ahora mismo:** sesión doc-barras (documentación de la ronda).
-> Ver [Lo último: la barra de cada cuota ocupa todo el ancho de la tarjeta (2026-12-06)](#lo-último-la-barra-de-cada-cuota-ocupa-todo-el-ancho-de-la-tarjeta-2026-12-06).
+> **Quién escribe este fichero ahora mismo:** sesión cierre-openspec (cierre de la ronda del panel).
+> Ver [Lo último: la ronda del panel se cierra (2026-12-06)](#lo-último-la-ronda-del-panel-se-cierra-2026-12-06).
 > **Ojo: hay otra sesión activa** en este repo (la del *onboarding* de cuentas, con su
 > propuesta en `openspec/changes/2026-11-16-onboarding-cuentas/`): **no se ha tocado nada
 > suyo**. Este fichero se ha **fusionado**, no reescrito.
@@ -18,44 +18,87 @@
 <!-- índice-de-secciones: generado con `node scripts/docs-metrics.js --index <fichero>` -->
 | Sección | Línea |
 |---|---|
-| Lo último: la barra de cada cuota ocupa todo el ancho de la tarjeta (2026-12-06) | 60 |
-| Lo último: en modo debug se comprueban actualizaciones al mostrar el panel (2026-12-06) | 90 |
-| Lo último: los datos que se animan se destacan (2026-12-06) | 101 |
-| Lo último: los tres cambios de la ronda, archivados (2026-12-06) | 123 |
-| Lo último: el botón de instalar solo sale si hay algo listo (2026-12-06) | 131 |
-| Lo último: el hover tiene un solo ajuste (2026-12-06) | 162 |
-| Lo último: el preview de la tarjeta ya enseña los datos (2026-12-06) | 206 |
-| Lo último: la release ya no se crea con los valores por defecto (2026-12-06) | 234 |
-| Lo último: renovar el token caducado de Claude (2026-12-06) | 262 |
-| Lo último: panel de uso: refresco a 30 s, cierre a 6 s, %/h y tooltip (2026-12-06) | 276 |
-| Lo último: refresco y animación al abrir la tarjeta (2026-12-06) | 294 |
-| Lo último: no se avisa de una versión sin binario para el sistema (2026-12-06) | 328 |
-| Lo último: la nota del reparto semanal ya no confunde consumo con cuota (2026-12-06) | 348 |
-| Lo último: botón de refrescar en el pie de la tarjeta (2026-12-06) | 370 |
-| Lo último: enlaces al uso y tokens en la tarjeta (2026-12-06) | 387 |
-| Lo último: Claude sin cuota en el equipo PCCK (2026-12-06) | 425 |
-| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 434 |
-| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 448 |
-| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 476 |
-| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 496 |
-| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 537 |
-| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 576 |
-| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 609 |
-| Resumen en una línea | 631 |
-| Sesiones activas en este repo (2026-11-16 18:45) | 642 |
-| Versiones | 712 |
-| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 744 |
-| Qué funciona (verificado) | 764 |
-| Pendiente / siguiente | 783 |
-| Puntos abiertos y riesgos conocidos | 827 |
-| Límites del entorno de DSH al medir (no son fallos de la app) | 851 |
-| Reparto entre sesiones (acuerdo) | 878 |
-| Cómo mantener este fichero | 900 |
-| Decisiones que son del usuario | 913 |
-| Notas para quien siga | 920 |
-| Retomar (en 5 minutos) | 927 |
-| Actualización automática desde la app (2026-11-16 18:45) | 949 |
+| Lo último: la ronda del panel se cierra (2026-12-06) | 61 |
+| Lo último: la barra de cada cuota ocupa todo el ancho de la tarjeta (2026-12-06) | 103 |
+| Lo último: en modo debug se comprueban actualizaciones al mostrar el panel (2026-12-06) | 133 |
+| Lo último: los datos que se animan se destacan (2026-12-06) | 144 |
+| Lo último: los tres cambios de la ronda, archivados (2026-12-06) | 166 |
+| Lo último: el botón de instalar solo sale si hay algo listo (2026-12-06) | 174 |
+| Lo último: el hover tiene un solo ajuste (2026-12-06) | 205 |
+| Lo último: el preview de la tarjeta ya enseña los datos (2026-12-06) | 249 |
+| Lo último: la release ya no se crea con los valores por defecto (2026-12-06) | 277 |
+| Lo último: renovar el token caducado de Claude (2026-12-06) | 305 |
+| Lo último: panel de uso: refresco a 30 s, cierre a 6 s, %/h y tooltip (2026-12-06) | 319 |
+| Lo último: refresco y animación al abrir la tarjeta (2026-12-06) | 337 |
+| Lo último: no se avisa de una versión sin binario para el sistema (2026-12-06) | 371 |
+| Lo último: la nota del reparto semanal ya no confunde consumo con cuota (2026-12-06) | 391 |
+| Lo último: botón de refrescar en el pie de la tarjeta (2026-12-06) | 413 |
+| Lo último: enlaces al uso y tokens en la tarjeta (2026-12-06) | 430 |
+| Lo último: Claude sin cuota en el equipo PCCK (2026-12-06) | 468 |
+| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 477 |
+| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 491 |
+| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 519 |
+| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 539 |
+| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 580 |
+| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 619 |
+| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 652 |
+| Resumen en una línea | 674 |
+| Sesiones activas en este repo (2026-11-16 18:45) | 685 |
+| Versiones | 755 |
+| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 787 |
+| Qué funciona (verificado) | 807 |
+| Pendiente / siguiente | 826 |
+| Puntos abiertos y riesgos conocidos | 878 |
+| Límites del entorno de DSH al medir (no son fallos de la app) | 902 |
+| Reparto entre sesiones (acuerdo) | 929 |
+| Cómo mantener este fichero | 951 |
+| Decisiones que son del usuario | 964 |
+| Notas para quien siga | 971 |
+| Retomar (en 5 minutos) | 978 |
+| Actualización automática desde la app (2026-11-16 18:45) | 1000 |
 <!-- fin-índice -->
+
+## Lo último: la ronda del panel se cierra (2026-12-06)
+
+Se archivan los tres cambios de OpenSpec de la ronda —[panel-movible-fijo](openspec/changes/archive/2026-12-06-panel-movible-fijo/proposal.md),
+[refresco-rapido](openspec/changes/archive/2026-12-06-refresco-rapido/proposal.md) y
+[destello-previo-animacion](openspec/changes/archive/2026-12-06-destello-previo-animacion/proposal.md)—,
+ya implementados, fusionados en `beta` y probados; sus deltas quedan en las specs `panel-uso` y
+`ajustes-actualizaciones`. El de onboarding de cuentas sigue vivo y no se ha tocado.
+
+**El modelo del panel, decidido por el usuario:**
+
+- **Clic para abrir y cerrar; hover solo tooltip.** El panel se abre y se cierra con un clic en el
+  icono; pasar el ratón solo enseña el tooltip nativo (y refresca datos viejos). Desaparecen el
+  ajuste `hoverMode`, su desplegable y el cierre configurable (`hoverCloseDelayMs`); una
+  configuración vieja que aún los traiga se sanea sin error.
+- **Sin chincheta se oculta a los 10 s** (`AUTO_HIDE_MS`, sin ajuste) con el ratón fuera del icono
+  y del panel; **con chincheta 📌 no se cierra solo** y va siempre encima (`alwaysOnTop`); sin
+  chincheta, `alwaysOnTop` queda en `false` y otras ventanas pueden taparlo. El pie lo dice.
+- **Posición arrastrada y guardada**: se arrastra desde cualquier punto que no sea un botón, se
+  guarda en `panelPosition` de `config.json` y **sobrevive al reinicio** (ajustada a un monitor que
+  exista). El menú ofrece «Colocar junto al icono», que borra la posición y vuelve al ancla. Un
+  arrastre sin `mouseup` caduca a los 2 s y se resetea al abrir.
+- **Refresco rápido**: doble clic en ↻ alterna un refresco cada `fastRefreshSeconds` (30 s por
+  defecto, mínimo 15), con el botón marcado y persistente (`fastRefresh` en `config.json`).
+- **Destello antes de animar**: al llegar datos nuevos, el valor destella ~700 ms (número y barra
+  quietos) y después se anima 3,6 s.
+- **Ancla corregida**: `find-tray-icon.ps1` cogía el botón de la app anclada a la barra de tareas
+  (`Taskbar.TaskListButtonAutomationPeer`) en vez del icono `SystemTray.*`; ahora `pickTrayIcon`
+  solo elige botones de la bandeja. Trazas del panel en `debug.log` con el modo debug.
+- **Actualizaciones**: «Buscar ahora» usa la búsqueda del proceso principal (y refleja el estado
+  real), «Actualizar a X» descarga si no está lista, apagar la búsqueda automática solo apaga lo
+  automático, un campo vacío no cambia nada y el menú no repite entradas. Además, una beta no salta
+  a la estable que es su mismo código (`sameCode`, comparando el `target_commitish`).
+- **Documentación**: el README queda para personas; lo técnico pasa a `docs/desarrollo.md` y
+  `docs/releases.md`; la migración desde la estable, en `docs/migracion-estable.md`.
+- **Pruebas nuevas**: `test-main.js` (el proceso principal entero, con Electron y reloj falsos) y
+  `test-migracion.js` + `test-migracion-main.js` (config.json reales de la v1.0.0).
+
+**Pendiente de verificación manual por el usuario** (las sesiones automáticas no tienen display ni
+ratón real): arrastre, chincheta y autocierre en Windows real (4.4 del panel), el doble clic real
+(2.4 del refresco) y el destello a ojo (3.2). Ver
+[Pendiente / siguiente](#pendiente--siguiente), punto 10.
 
 ## Lo último: la barra de cada cuota ocupa todo el ancho de la tarjeta (2026-12-06)
 
@@ -663,7 +706,7 @@ ficheros aquí y fusiona en lugar de pisar.
 | `session-actualizaciones` (**esta**) | No avisar de una versión que aún no tiene binario para el sistema (ver *Lo último*). Nota: el árbol tenía a la vez los cambios a medias de otra sesión (frescura/animación), que no se tocaron | `src/main/updates.js` · `src/renderer/settings.js` · `scripts/test-updates.js` · `STATUS.md` |
 | `session-panel-refresco` (**esta**) | Panel de uso: refresco a 30 s, cierre a 6 s, datos viejos primero, %/h y `hoverMode` (ver *Lo último*) | `src/main/{freshness,main,config,settings,card,tooltip}.js` · `src/renderer/{card.js,card.html,rate.js,settings.*}` · `src/preload/preload.js` · `scripts/test-{renderer,local,accounts}.js` · `README.md` (interacción) · `FINDINGS.md` (tooltip) · `STATUS.md` |
 | `session-release-preview` (**esta**) | La release no se crea con los valores por defecto (assets con la API, no con la acción) y el preview enseña los datos (ver *Lo último*) | `.github/workflows/release.yml` · `scripts/upload-assets.js` · `scripts/test-upload-assets.js` · `src/main/{card-state,card,main}.js` · `scripts/test-local.js` · `STATUS.md` |
-| `session-cierre-openspec` (**esta**) | Cierre de OpenSpec de la ronda: archiva los tres cambios del 2026-12-06 y deja la documentación al día (ver *Lo último*). Solo documentación, no toca `src/` | `openspec/` · `STATUS.md` · `FINDINGS.md` |
+| `session-cierre-openspec` (**esta**) | Cierre de OpenSpec de la ronda: archiva los tres cambios del 2026-12-06 y deja la documentación al día (ver *Lo último*). Solo documentación, no toca `src/` | `openspec/` · `STATUS.md` · `FINDINGS.md` · `AGENTS.md` |
 | `session-archivar-destacar` (**esta**) | Archiva el cambio de OpenSpec del destaque de los datos y deja STATUS y FINDINGS al día (ver *Lo último*). Solo documentación, no toca `src/` | `openspec/` · `STATUS.md` · `FINDINGS.md` |
 | `session-doc-barras` (**esta**) | Deja la documentación al día con la ronda del 2026-12-06: los dos fallos de las barras con sus cifras y el modo debug (ver *Lo último*). Solo documentación, no toca `src/` | `STATUS.md` · `FINDINGS.md` · `openspec/README.md` |
 
@@ -816,6 +859,14 @@ Verificado el 2026-11-16 20:50 sobre `4cdc332`: `npm test` → **12 suites en ve
 10. **Comprobaciones a mano que solo puede hacer el usuario** (las sesiones automáticas no tienen
     display ni ratón real, y `npm run preview` pinta una sola vez y no anima). Siguen **sin marcar**
     en los `tasks.md` archivados:
+    - **4.4** de `2026-12-06-panel-movible-fijo`: en Windows real, arrastrar desde varios puntos,
+      que los botones sigan funcionando, que la posición sobreviva a un reinicio, que sin chincheta
+      el panel quede tapado por otra ventana y con chincheta no, y que solo un clic en el icono lo
+      cierre.
+    - **2.4** de `2026-12-06-refresco-rapido`: en Windows real, que el doble clic (con el umbral del
+      sistema) alterne el refresco rápido sin refrescar y el clic simple refresque una vez.
+    - **3.2** de `2026-12-06-destello-previo-animacion`: el destello y la animación a ojo, con la
+      app en marcha (el preview no anima).
     - **4.3** de `2026-12-06-panel-refresco-intensidad`: en la app instalada, que el tooltip nativo
       **no** aparece encima del panel (el vaciado está cableado en `1beb18c`, con
       `tooltip.visibleText` y `card.onVisibilityChange`).
