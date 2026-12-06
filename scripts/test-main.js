@@ -916,6 +916,96 @@ t.check('modo debug: el hover no comprueba; abrir con clic si, y reabrir antes d
   assert.strictEqual(h.fetchCalls.length, 1, 'reabrir antes de 1 min no repite');
 });
 
+/* ------------------- cambiar de canal: instala la ultima de ese canal */
+
+t.section('cambiar el canal al guardar: descarga la ultima de ese canal (incluida una BAJADA):');
+
+const rel2 = (tag, assets = true) => ({
+  tag_name: tag,
+  prerelease: /-beta\./.test(tag),
+  html_url: `https://github.com/carcheky/usagia/releases/tag/${tag}`,
+  assets: assets ? [{ name: `Usagia-${tag.slice(1)}-linux-x86_64.AppImage`, size: 10, browser_download_url: `https://x/${tag}` }] : [],
+});
+// Instalada: 1.0.0-beta.0100. La estable 0.9.0 es MAS ANTIGUA (bajada).
+const releasesDe = (...tags) => async () => ({ ok: true, status: 200, text: async () => JSON.stringify(tags.map((tag) => (typeof tag === 'string' ? rel2(tag) : tag))) });
+const github = (h) => h.fetchCalls.filter((u) => u.includes('api.github.com')).length;
+
+t.check('auto -> stable con una beta instalada: baja la estable MAS ANTIGUA y queda en descarga, marcada como bajada', async () => {
+  process.env.APPIMAGE = '/tmp/Usagia.AppImage';
+  try {
+    const h = await boot({ config: { ...BASE, updateChannel: 'auto' }, packaged: true, fetch: releasesDe('v1.0.0-beta.0100', 'v0.9.0') });
+    const result = await h.handles['settings:save']({}, { accounts: BASE.accounts, general: { updateChannel: 'stable' } });
+    assert.strictEqual(result.ok, true);
+    assert.strictEqual(result.channelSwitch.available, true);
+    assert.strictEqual(result.channelSwitch.downgrade, true);
+    const snap = await h.handles['settings:get']({});
+    assert.strictEqual(snap.update.phase, 'downloading', 'no instala sola: baja y deja lista');
+    assert.strictEqual(snap.update.version, '0.9.0');
+    assert.strictEqual(snap.update.downgrade, true);
+    assert.strictEqual(snap.update.channel, 'stable');
+    assert.strictEqual(h.disk().updateChannel, 'stable');
+  } finally {
+    delete process.env.APPIMAGE;
+  }
+});
+
+t.check('...y si el instalador ya estaba bajado queda LISTA (la bajada no se rechaza: se instala al salir o con "Instalar ahora")', async () => {
+  process.env.APPIMAGE = '/tmp/Usagia.AppImage';
+  try {
+    const h = await boot({ config: { ...BASE, updateChannel: 'auto' }, packaged: true, fetch: releasesDe('v1.0.0-beta.0100', 'v0.9.0') });
+    const dir = path.join(userData, 'updater');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'Usagia-0.9.0-linux-x86_64.AppImage'), Buffer.alloc(10));
+    await h.handles['settings:save']({}, { accounts: BASE.accounts, general: { updateChannel: 'stable' } });
+    const snap = await h.handles['settings:get']({});
+    assert.strictEqual(snap.update.phase, 'ready');
+    assert.strictEqual(snap.update.downgrade, true);
+  } finally {
+    delete process.env.APPIMAGE;
+  }
+});
+
+t.check('stable -> beta con la ultima beta ya instalada: "ya tienes la ultima", sin descarga ni aviso', async () => {
+  const h = await boot({ config: { ...BASE, updateChannel: 'stable' }, packaged: true, fetch: releasesDe('v1.0.0-beta.0100', 'v0.9.0') });
+  const result = await h.handles['settings:save']({}, { accounts: BASE.accounts, general: { updateChannel: 'beta' } });
+  assert.strictEqual(result.channelSwitch.available, false);
+  assert.strictEqual(result.channelSwitch.upToDate, true);
+  assert.strictEqual((await h.handles['settings:get']({})).update.phase, 'idle');
+});
+
+t.check('guardar SIN cambiar el canal no busca nada', async () => {
+  const h = await boot({ config: { ...BASE, updateChannel: 'stable' }, packaged: true, fetch: releasesDe('v1.0.0-beta.0100', 'v0.9.0') });
+  const result = await h.handles['settings:save']({}, { accounts: BASE.accounts, general: { updateChannel: 'stable', refreshSeconds: 90 } });
+  assert.strictEqual(result.ok, true);
+  assert.strictEqual(result.channelSwitch, undefined);
+  assert.strictEqual(github(h), 0);
+});
+
+t.check('cambiar a auto no instala nada ni busca', async () => {
+  const h = await boot({ config: { ...BASE, updateChannel: 'stable' }, packaged: true, fetch: releasesDe('v1.0.0-beta.0100', 'v0.9.0') });
+  const result = await h.handles['settings:save']({}, { accounts: BASE.accounts, general: { updateChannel: 'auto' } });
+  assert.strictEqual(result.channelSwitch, undefined);
+  assert.strictEqual(github(h), 0);
+  assert.strictEqual((await h.handles['settings:get']({})).update.phase, 'idle');
+});
+
+t.check('canal sin ninguna release con binario: mensaje claro (noBinary), sin error ni descarga', async () => {
+  const h = await boot({ config: { ...BASE, updateChannel: 'auto' }, packaged: true, fetch: releasesDe({ ...rel2('v0.9.0', false) }, 'v1.0.0-beta.0100') });
+  const result = await h.handles['settings:save']({}, { accounts: BASE.accounts, general: { updateChannel: 'stable' } });
+  assert.strictEqual(result.ok, true);
+  assert.strictEqual(result.channelSwitch.noBinary, true);
+  assert.strictEqual(result.channelSwitch.error, null);
+  const snap = await h.handles['settings:get']({});
+  assert.strictEqual(snap.update.phase, 'idle');
+});
+
+t.check('un fallo de red al cambiar de canal NO impide guardar', async () => {
+  const h = await boot({ config: { ...BASE, updateChannel: 'auto' }, packaged: true });
+  const result = await h.handles['settings:save']({}, { accounts: BASE.accounts, general: { updateChannel: 'stable' } });
+  assert.strictEqual(result.ok, true);
+  assert.ok(result.channelSwitch.error, 'se cuenta el motivo');
+  assert.strictEqual(h.disk().updateChannel, 'stable', 'el canal se guarda igual');
+});
 /* -------------------------------------------------- ventana de ajustes */
 
 t.section('ventana de ajustes y configuracion:');

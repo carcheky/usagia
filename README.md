@@ -106,7 +106,7 @@ En la ventana de configuración (⚙):
 | Buscar actualizaciones automáticamente | Mira si hay versión nueva al arrancar y cada 6 horas |
 | Bajarla en cuanto haya una | Descarga la versión nueva sin preguntar |
 | Instalarla sola al cerrar la app | Instala lo descargado cuando cierras Usagia |
-| Canal de actualización | Automático, solo estables, o también betas |
+| Canal de actualización | Automático (el mismo tipo que tu versión), solo estables o solo betas |
 
 Si dejas un campo vacío, se queda el valor que tenía.
 
@@ -116,8 +116,22 @@ Con el instalador de Windows o el AppImage de Linux, **Usagia se actualiza
 sola**: baja la versión nueva en segundo plano y la instala al cerrarla. Si no
 quieres esperar, el aviso del panel tiene un botón para instalarla ya.
 
-- En *Automático*, una beta te avisa de betas nuevas y una estable solo de
-  estables.
+- **Betas solo avisan de betas; estables solo de estables.** En *Automático*,
+  Usagia mira qué tienes instalado: con una beta te avisa de betas nuevas, y con
+  una estable, de estables nuevas. Una beta nunca salta sola a la estable.
+- **Cambiar de canal instala la última versión de ese canal.** Al guardar un
+  canal distinto (*Estable* o *Beta*), Usagia busca la última versión publicada
+  de ese canal, la descarga y te pregunta antes de instalarla («Instalar ahora»;
+  si cierras la app, se instala según *Instalarla sola al cerrar la app*). Así
+  se sale de las betas (o se entra en ellas) sin esperar a que salga otra.
+- **Puede ser una bajada de versión.** Si la última del canal es más antigua que
+  la que tienes (por ejemplo, de la beta 1.2.0-beta.0003 a la estable 1.1.0),
+  se ofrece igual y la ventana lo dice: *«Bajar a 1.1.0 (la última del canal
+  Estable)»*. Una versión antigua puede no entender los ajustes nuevos: tu
+  configuración se conserva, pero lo nuevo se ignora.
+- Volver a *Automático* no instala nada: sigue la regla de arriba. Si el canal
+  elegido ya es el tuyo, o la última ya es la que tienes, te lo dice («Ya tienes
+  la última del canal Estable»).
 - Puedes buscar a mano cuando quieras: *Buscar actualizaciones* en el menú del
   icono o *Buscar ahora* en la configuración.
 - La versión portable y el `.deb` no se actualizan solos: el aviso te lleva a

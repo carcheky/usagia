@@ -86,11 +86,9 @@ ratón ahora tiene que hacer clic. Va en las notas (§7); no hay ajuste que lo d
   (estable → solo estables), descarga el `Usagia-Setup-*.exe` de la release y lo ejecuta con
   `/S --updated` al cerrar la app. No usa `latest.yml` ni electron-updater: lee la API de
   releases y elige el asset por nombre (`updates.assetFor`).
-- Quien lleve una **beta** con canal `auto` verá la 1.1.0 **si no es la última** (una estable es
-  mayor que cualquier beta de su base) y **desde entonces solo verá estables**. Para seguir en
-  betas hay que elegir el canal `beta` en Configuración. La **última** beta
-  (`v1.1.0-beta.0028`) **no salta a la 1.1.0**: es su mismo código (el fast-forward de `beta` a
-  `main`), y ofrecerla solo reinstalaría lo que ya tiene (ver [releases.md](releases.md)).
+- Quien lleve una **beta** con canal `auto` **seguirá en betas**: betas solo avisan de betas y
+  estables solo de estables, así que **no verá la 1.1.0**. Para pasar a la estable, elegir el canal **Estable** en Configuración: al guardar, la app descarga la última estable y pregunta antes de instalarla (si fuera más antigua que su beta sería una **bajada** y la ventana lo dice); o instalarla a mano
+  (ver [releases.md](releases.md)). Hay que decirlo en las notas de la release.
 - **Portable**: no se autoactualiza (avisa con enlace a la release). El nombre lleva la
   versión, así que un acceso directo al portable viejo seguirá abriendo el viejo.
 
@@ -144,6 +142,10 @@ La 1.0.0 no busca actualizaciones. Descarga `Usagia-Setup-1.1.0-win-x64.exe` y e
 se instala encima de la que tienes y conserva tus cuentas, credenciales y ajustes
 (`%APPDATA%\Usagia\config.json`). Desde esta versión, las siguientes se instalan solas.
 
+## Si usas una beta
+Seguirás en betas: las betas solo avisan de betas y las estables solo de estables. Para pasar
+a esta versión, elige el canal **Estable** en Configuración: al guardar, Usagia descarga la última\nestable y te pregunta antes de instalarla (o instálala a mano).
+
 ## Lo que cambia
 - **Pasar el ratón por el icono muestra el resumen; el panel se abre con un clic** y se
   cierra con otro. Ya no se cierra solo.
@@ -185,9 +187,8 @@ gh release edit v1.1.0 --notes-file notas.md
 
 **Prueba a mano** (lo que las pruebas no cubren): en una máquina o usuario con v1.0.0
 instalada y cuentas configuradas, ejecutar el Setup 1.1.0 → la app arranca con las mismas
-filas; `config.json` sigue con sus cuentas. Y en una beta instalada con canal `auto`
-**anterior a la última**: la tarjeta ofrece la 1.1.0 y al cerrar se instala. (La última beta
-no la ofrece: es su mismo código.)
+filas; `config.json` sigue con sus cuentas. Y en una beta instalada con canal `auto`:
+no ofrece la 1.1.0; al elegir el canal `stable` en Configuración, la tarjeta la ofrece y al cerrar se instala.
 
 **Si falla:**
 
