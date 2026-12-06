@@ -4,11 +4,13 @@
 
 The system SHALL mostrar solo el tooltip nativo de la bandeja al pasar el ratón por el icono,
 SHALL abrir el panel con un clic sobre el icono y cerrarlo con el siguiente clic sobre el icono
-(tenga o no la chincheta), salvo que, sin chincheta, otra ventana lo esté tapando: entonces el
-clic SHALL traerlo al frente sin cerrarlo, sin robar el foco y sin dejarlo siempre encima, y el
-ocultado sin chincheta SHALL volver a contar desde ese momento. Si no se puede saber si está
-tapado (sin detector en la plataforma, un fallo o más de 1,5 s), el clic SHALL cerrarlo como
-siempre. The system SHALL NOT cerrar el panel al perder el foco ni al hacer clic fuera; el único
+(tenga o no la chincheta), salvo que otra ventana lo esté tapando (con la chincheta, solo puede
+hacerlo otra ventana «siempre encima»): entonces el clic SHALL traerlo al frente sin cerrarlo y
+sin robar el foco, SHALL dejarlo siempre encima solo si tiene la chincheta, y el ocultado sin
+chincheta SHALL volver a contar desde ese momento. Si no se puede saber si está tapado (sin
+detector en la plataforma, un fallo o más de 1,5 s), el clic SHALL cerrarlo como siempre. La
+detección SHALL NOT dejar ningún proceso auxiliar en marcha: se lanza una vez por clic y, si
+pasa el tope, se termina. The system SHALL NOT cerrar el panel al perder el foco ni al hacer clic fuera; el único
 cierre automático es el ocultado sin chincheta (requisito «Ocultado automático sin chincheta»).
 SHALL vaciar el tooltip nativo mientras el panel esté visible y restaurarlo con los datos
 actuales al cerrarlo.
@@ -35,13 +37,16 @@ actuales al cerrarlo.
 - **AND** el ocultado a los 10 s cuenta de nuevo desde ese momento
 - **AND** el siguiente clic, ya a la vista, lo cierra
 
-#### Scenario: Clic con la chincheta
-- **WHEN** el usuario hace clic en el icono y el panel está abierto con la chincheta
-- **THEN** el panel se cierra (va siempre encima: no se considera tapado)
+#### Scenario: Clic con la chincheta y tapado por una ventana siempre encima
+- **WHEN** el usuario hace clic en el icono, el panel está abierto con la chincheta y otra ventana «siempre encima» tapa al menos el 10 % de él
+- **THEN** el panel sube por encima de esa ventana sin cerrarse ni robar el foco
+- **AND** sigue siempre encima
+- **AND** el siguiente clic, ya a la vista, lo cierra
 
 #### Scenario: No se sabe si está tapado
 - **WHEN** el usuario hace clic con el panel abierto y la detección falla, no existe en la plataforma o tarda más de 1,5 s
 - **THEN** el panel se cierra y queda constancia en la traza `clic-icono`
+- **AND** no queda ningún proceso de la detección en marcha
 
 #### Scenario: Clic durante la detección
 - **WHEN** llega otro clic en el icono mientras se está comprobando si el panel está tapado
