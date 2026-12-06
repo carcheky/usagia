@@ -210,9 +210,12 @@ jobs:
             dist/*.blockmap
 
   build-linux:
+    # Solo se generan binarios de Windows por decision del usuario (2026-12-06).
+    # Para reactivar Linux: quitar `if: false` y restaurar la condicion
+    # `needs.release.outputs.tag != ''`.
     name: Empaquetar para Linux
     needs: release
-    if: needs.release.outputs.tag != ''
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
