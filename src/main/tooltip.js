@@ -144,4 +144,13 @@ function buildTooltip(providers, marker = MARKER, max = TOOLTIP_MAX) {
   return [head, ...kept].join('\n');
 }
 
-module.exports = { TOOLTIP_MAX, MARKER, shortWindow, tooltipLine, fitTooltip, buildTooltip };
+/**
+ * Texto que se le da de verdad al tooltip nativo de la bandeja: con el panel
+ * visible va vacio (Windows lo pinta encima del panel y le tapa los botones);
+ * al cerrarlo vuelve el texto con los datos actuales.
+ */
+function visibleText(text, panelVisible) {
+  return panelVisible ? '' : text;
+}
+
+module.exports = { TOOLTIP_MAX, MARKER, shortWindow, tooltipLine, fitTooltip, buildTooltip, visibleText };

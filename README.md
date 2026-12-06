@@ -158,6 +158,7 @@ Todo se guarda en `%APPDATA%\Usagia\config.json` (ruta exacta en
   "refreshSeconds": 120,
   "showOnHover": true,
   "hoverCloseDelayMs": 6000,
+  "hoverMode": "panel",
   "updateCheck": true,
   "updateChannel": "auto",
   "updateAutoDownload": true,
@@ -333,6 +334,8 @@ en el binario (`--config.extraMetadata.version=`); en `package.json` queda
 | Gesto | Qué hace |
 |---|---|
 | **Pasar el ratón** por el icono | Aparece la tarjeta; se oculta 6 s después de apartar el ratón (`hoverCloseDelayMs`). Si los datos tienen más de 30 s, se refrescan al abrirla |
+| **Pasar el ratón** con `hoverMode: "tooltip"` | El hover solo enseña el tooltip del sistema (y deja los datos al día si tienen más de 30 s); el panel se abre con clic. Con el valor por defecto (`"panel"`) el hover abre el panel y el tooltip del sistema se oculta mientras está abierto, para que no tape sus botones |
+| **Abrir el panel** | Enseña primero lo que se veía al cerrarlo la última vez y, a 1 s, anima barras y números hasta los datos actuales; junto a cada porcentaje que sube aparece el ritmo en `%/h` (si pasaron al menos 2 min) |
 | **Clic** en el icono | Fija la tarjeta (toggle): se queda abierta hasta otro clic. También refresca si los datos tienen más de 30 s |
 | **⚙** en la tarjeta | Abre la ventana de configuración (cuentas y ajustes). Está en el **pie**, junto a la pista |
 | **↻** en la tarjeta | Refresca ya los datos, sin esperar al ciclo automático. Gira mientras consulta |

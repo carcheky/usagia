@@ -170,6 +170,7 @@ function show() {
   // para fijarla con la tarjeta ya abierta no reinicia nada). El IPC conserva
   // el orden, asi que llega antes que el `broadcast()` que sigue a show().
   if (!wasVisible) send('card:shown');
+  notifyVisibility();
 }
 
 function hide() {
@@ -179,6 +180,23 @@ function hide() {
   win.hide();
   // Lo que se veia al cerrar es la base de la proxima apertura y del %/h.
   if (wasVisible) send('card:hidden');
+  notifyVisibility();
+}
+
+let visibilityListener = null;
+
+/** Avisa al proceso principal de que el panel se ha abierto o cerrado (p. ej. para el tooltip). */
+function onVisibilityChange(fn) {
+  visibilityListener = typeof fn === 'function' ? fn : null;
+}
+
+function notifyVisibility() {
+  if (!visibilityListener) return;
+  try {
+    visibilityListener();
+  } catch (err) {
+    console.log(`[usagia] fallo al avisar del cambio de visibilidad: ${err.message}`);
+  }
 }
 
 function isVisible() {
@@ -213,6 +231,7 @@ module.exports = {
   show,
   hide,
   isVisible,
+  onVisibilityChange,
   send,
   bounds,
 };

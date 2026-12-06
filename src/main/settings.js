@@ -88,6 +88,7 @@ function snapshot() {
       refreshSeconds: cfg.refreshSeconds,
       showOnHover: cfg.showOnHover,
       hoverCloseDelayMs: cfg.hoverCloseDelayMs,
+      hoverMode: cfg.hoverMode,
       debug: cfg.debug,
       updateCheck: cfg.updateCheck,
       updateChannel: cfg.updateChannel,
@@ -115,6 +116,40 @@ function sanitizeAccounts(raw) {
   // Los ids tienen que ser unicos: son la clave de los resultados y de las
   // caches por cuenta (ver instances.uniqueIds).
   return instances.uniqueIds(accounts);
+}
+
+/** Ajustes generales que llegan del renderer, saneados (solo lo valido entra en el parche). */
+function generalPatch(raw) {
+  const general = raw || {};
+  const patch = {};
+  if (Number.isFinite(Number(general.refreshSeconds))) {
+    patch.refreshSeconds = Math.max(30, Math.round(Number(general.refreshSeconds)));
+  }
+  if (Number.isFinite(Number(general.hoverCloseDelayMs))) {
+    patch.hoverCloseDelayMs = Math.max(0, Math.round(Number(general.hoverCloseDelayMs)));
+  }
+  if (typeof general.showOnHover === 'boolean') {
+    patch.showOnHover = general.showOnHover;
+  }
+  if (typeof general.debug === 'boolean') {
+    patch.debug = general.debug;
+  }
+  if (typeof general.updateCheck === 'boolean') {
+    patch.updateCheck = general.updateCheck;
+  }
+  if (['auto', 'stable', 'beta'].includes(general.updateChannel)) {
+    patch.updateChannel = general.updateChannel;
+  }
+  if (typeof general.updateAutoDownload === 'boolean') {
+    patch.updateAutoDownload = general.updateAutoDownload;
+  }
+  if (typeof general.updateInstallOnQuit === 'boolean') {
+    patch.updateInstallOnQuit = general.updateInstallOnQuit;
+  }
+  if (config.HOVER_MODES.includes(general.hoverMode)) {
+    patch.hoverMode = general.hoverMode;
+  }
+  return patch;
 }
 
 /** Prueba una credencial sin guardarla. */
@@ -162,32 +197,7 @@ function register(hooks = {}) {
 
   ipcMain.handle('settings:save', (_event, payload) => {
     const accounts = sanitizeAccounts(payload?.accounts);
-    const general = payload?.general || {};
-    const patch = { accounts };
-    if (Number.isFinite(Number(general.refreshSeconds))) {
-      patch.refreshSeconds = Math.max(30, Math.round(Number(general.refreshSeconds)));
-    }
-    if (Number.isFinite(Number(general.hoverCloseDelayMs))) {
-      patch.hoverCloseDelayMs = Math.max(0, Math.round(Number(general.hoverCloseDelayMs)));
-    }
-    if (typeof general.showOnHover === 'boolean') {
-      patch.showOnHover = general.showOnHover;
-    }
-    if (typeof general.debug === 'boolean') {
-      patch.debug = general.debug;
-    }
-    if (typeof general.updateCheck === 'boolean') {
-      patch.updateCheck = general.updateCheck;
-    }
-    if (['auto', 'stable', 'beta'].includes(general.updateChannel)) {
-      patch.updateChannel = general.updateChannel;
-    }
-    if (typeof general.updateAutoDownload === 'boolean') {
-      patch.updateAutoDownload = general.updateAutoDownload;
-    }
-    if (typeof general.updateInstallOnQuit === 'boolean') {
-      patch.updateInstallOnQuit = general.updateInstallOnQuit;
-    }
+    const patch = { accounts, ...generalPatch(payload?.general) };
     try {
       config.save(patch);
     } catch (err) {
@@ -231,4 +241,4 @@ function register(hooks = {}) {
   ipcMain.handle('settings:applyUpdate', () => ({ ok: Boolean(applyUpdate()) }));
 }
 
-module.exports = { open, get, register, snapshot, test, sanitizeAccounts };
+module.exports = { open, get, register, snapshot, test, sanitizeAccounts, generalPatch };

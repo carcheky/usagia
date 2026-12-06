@@ -21,8 +21,8 @@
 
 ## 4. Tooltip nativo y `hoverMode`
 
-- [ ] 4.1 Escribir en `scripts/test-local.js` y `test-accounts.js` (rojo): `hoverMode` se sanea (`panel` por defecto, solo `panel` o `tooltip`), se guarda y se lee, y la función pura que decide el texto del tooltip devuelve `''` con el panel visible. Verificar: fallan solo esas pruebas.
-- [ ] 4.2 Implementar el ajuste en `src/main/config.js` y `src/main/settings.js`, el selector en `src/renderer/settings.*`, el vaciado del tooltip con el panel visible y el modo `tooltip` en el sondeo del puntero (`main.js`). Verificar: pruebas de 4.1 en verde y `npm run lint` limpio.
+- [x] 4.1 Escribir en `scripts/test-local.js` y `test-accounts.js` (rojo): `hoverMode` se sanea (`panel` por defecto, solo `panel` o `tooltip`), se guarda y se lee, y la función pura que decide el texto del tooltip devuelve `''` con el panel visible. Verificar: fallan solo esas pruebas.
+- [x] 4.2 Implementar el ajuste en `src/main/config.js` y `src/main/settings.js`, el selector en `src/renderer/settings.*`, el vaciado del tooltip con el panel visible y el modo `tooltip` en el sondeo del puntero (`main.js`). Verificar: pruebas de 4.1 en verde y `npm run lint` limpio.
 - [ ] 4.3 Verificar a mano con la app real (no la cubren las pruebas): en modo `panel` no sale el tooltip encima de `↻`, `⚙` ni del aviso de actualización; en modo `tooltip` el hover solo enseña el tooltip y el clic fija el panel. Dejar el resultado, incluido si Windows tarda en quitar un tooltip ya pintado, en `FINDINGS.md`. Verificar: captura o nota con la fecha en `FINDINGS.md` y `npm test` en verde.
 - [ ] 4.4 Commit `feat:` de 4.x. Verificar: `git status --porcelain` limpio.
 

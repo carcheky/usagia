@@ -12,6 +12,11 @@ const DEFAULTS = {
   showOnHover: true,
   // Segundos sin mover el ratón dentro de la zona del icono para cerrar la tarjeta.
   hoverCloseDelayMs: 6000,
+  // Que hace el hover sobre el icono: 'panel' abre el panel (y el tooltip del
+  // sistema se vacia mientras esta abierto, porque lo pinta encima y tapa sus
+  // botones); 'tooltip' solo ensena el tooltip del sistema y el panel se abre
+  // con clic.
+  hoverMode: 'panel',
   // Ajustes de una sola vez ya aplicados (ver migrate()).
   migrations: {},
   // Modo debug: guarda las respuestas de los proveedores en debug.log.
@@ -38,6 +43,8 @@ const DEFAULTS = {
   // a mano (siguen siendo la última fuente antes de las variables de entorno).
   credentials: {},
 };
+
+const HOVER_MODES = ['panel', 'tooltip'];
 
 let cache = null;
 
@@ -178,6 +185,7 @@ function normalize(file, decrypt = true) {
   if (typeof base.updateInstallOnQuit !== 'boolean') {
     base.updateInstallOnQuit = DEFAULTS.updateInstallOnQuit;
   }
+  if (!HOVER_MODES.includes(base.hoverMode)) base.hoverMode = DEFAULTS.hoverMode;
   const UPDATE_CHANNELS = ['auto', 'stable', 'beta'];
   if (!UPDATE_CHANNELS.includes(base.updateChannel)) base.updateChannel = DEFAULTS.updateChannel;
   return base;
@@ -244,4 +252,5 @@ module.exports = {
   userDataDir,
   isEncryptionAvailable: crypto.isAvailable,
   DEFAULTS,
+  HOVER_MODES,
 };

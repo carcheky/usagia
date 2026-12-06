@@ -21,6 +21,7 @@ const hover = require(path.join(root, 'hover'));
 const freshness = require(path.join(root, 'freshness'));
 const config = require(path.join(root, 'config'));
 const settings = require(path.join(root, 'settings'));
+const tooltip = require(path.join(root, 'tooltip'));
 const { assert } = t;
 
 /* ------------------------------------------------------------- summary */
@@ -362,6 +363,48 @@ t.check('test() prueba una credencial sin guardarla y no revienta con un proveed
   assert.ok(!JSON.stringify(config.load()).includes('sk-cp-prueba'));
 });
 
+/* ------------------------------------------------- hoverMode y tooltip */
+
+t.section('hoverMode y tooltip nativo con el panel abierto:');
+
+t.check('hoverMode: por defecto "panel", solo acepta "panel" o "tooltip"', () => {
+  t.writeFile(config.configPath(), {});
+  config.invalidate();
+  assert.strictEqual(config.DEFAULTS.hoverMode, 'panel');
+  assert.strictEqual(config.load().hoverMode, 'panel');
+
+  t.writeFile(config.configPath(), { hoverMode: 'tooltip' });
+  config.invalidate();
+  assert.strictEqual(config.load().hoverMode, 'tooltip');
+
+  for (const raro of ['Tooltip', 'raton', 3, null, true]) {
+    t.writeFile(config.configPath(), { hoverMode: raro });
+    config.invalidate();
+    assert.strictEqual(config.load().hoverMode, 'panel', `${String(raro)} vuelve al defecto`);
+  }
+});
+
+t.check('settings: generalPatch sanea hoverMode y snapshot lo devuelve', () => {
+  assert.strictEqual(settings.generalPatch({ hoverMode: 'tooltip' }).hoverMode, 'tooltip');
+  assert.strictEqual(settings.generalPatch({ hoverMode: 'panel' }).hoverMode, 'panel');
+  assert.ok(!('hoverMode' in settings.generalPatch({ hoverMode: 'otro' })), 'un valor raro no se guarda');
+  assert.ok(!('hoverMode' in settings.generalPatch({})));
+  // El resto de ajustes sigue pasando por el mismo saneado.
+  const patch = settings.generalPatch({ refreshSeconds: 5, hoverCloseDelayMs: 0, showOnHover: false });
+  assert.strictEqual(patch.refreshSeconds, 30, 'minimo 30 s');
+  assert.strictEqual(patch.hoverCloseDelayMs, 0);
+  assert.strictEqual(patch.showOnHover, false);
+
+  t.writeFile(config.configPath(), { hoverMode: 'tooltip' });
+  config.invalidate();
+  assert.strictEqual(settings.snapshot().general.hoverMode, 'tooltip');
+});
+
+t.check('el texto del tooltip nativo se vacia con el panel visible y vuelve al cerrarlo', () => {
+  assert.strictEqual(tooltip.visibleText('Usagia · Claude: 40%', true), '');
+  assert.strictEqual(tooltip.visibleText('Usagia · Claude: 40%', false), 'Usagia · Claude: 40%');
+  assert.strictEqual(tooltip.visibleText('', false), '');
+});
 t.finish('OK: los modulos locales pasan', () => {
   t.restoreFetch();
   t.removeDir(home);

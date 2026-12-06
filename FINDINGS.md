@@ -17,8 +17,8 @@ consume tokens de IA).
 | 3. Valores verificados (2026-11-15 ~14:35) | 102 |
 | 4. Puntos abiertos (para el otro agente) | 330 |
 | 5. Comportamiento de la app | 381 |
-| 6. El paquete (asar): el fallo que no se veía en desarrollo | 605 |
-| 7. Guiones sueltos que ya funcionan | 647 |
+| 6. El paquete (asar): el fallo que no se veía en desarrollo | 623 |
+| 7. Guiones sueltos que ya funcionan | 665 |
 <!-- fin-índice -->
 
 ## 1. Convención de semántica (lo que más confunde)
@@ -601,6 +601,24 @@ la tarjeta o *Configuración…* en el menú del icono) donde se gestionan las
   le sirve a otra. Lo mismo con `ctx.instance` en el `ctx` de cada proveedor.
 - Las pruebas de este modelo están en `scripts/test-accounts.js` (Node puro) y
   las ejecuta el job `verify` del pipeline.
+
+### El tooltip nativo de la bandeja y el panel (2026-12-06)
+
+- **Problema:** `tray.setToolTip(text)` lo pinta Windows encima del panel y tapa sus
+  botones (`↻`, `⚙` y el aviso de actualización).
+- **Qué hace la app ahora:** `updateTooltip()` calcula el texto siempre, pero
+  `applyTooltip()` solo se lo da al tray si el panel está oculto
+  (`tooltip.visibleText(text, panelVisible)`); `card.onVisibilityChange` lo reaplica al
+  abrir y al cerrar. Ajuste `hoverMode`: `panel` (defecto) o `tooltip` (el hover solo
+  enseña el tooltip y el panel se abre con clic).
+- **Verificado (WSL + Xvfb, Electron en Linux, arnés temporal):** con el panel abierto
+  `setToolTip` recibe `""` (también si llega un refresco con el panel abierto) y al
+  cerrarlo recibe de nuevo el texto con las líneas por proveedor.
+- **SIN verificar:** que **Windows quite de pantalla un tooltip ya pintado** al
+  vaciar el texto, y el modo `tooltip` con ratón real. Hace falta Windows con sesión
+  gráfica y puntero real; las pruebas de Node y Xvfb no lo cubren. Si Windows no lo
+  quita, el plan de `design.md` es retrasar 150 ms la aparición del panel o cerrar el
+  tooltip moviendo el puntero. Hasta que se mire, no darlo por hecho.
 
 ## 6. El paquete (asar): el fallo que no se veía en desarrollo
 
