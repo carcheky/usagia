@@ -9,9 +9,9 @@
 
 ## 2. %/h por métrica
 
-- [ ] 2.1 Escribir en `scripts/test-renderer.js` (rojo) las pruebas de `src/renderer/rate.js`: subida de 41 % a 56 % en 1,5 h da +10 %/h, % que baja no da ritmo, menos de 2 min no da ritmo, métricas sin `pct` se ignoran, formato con un decimal por debajo de 10. Verificar: fallan solo esas pruebas.
-- [ ] 2.2 Implementar `src/renderer/rate.js` y enseñar el ritmo junto a cada porcentaje en `src/renderer/card.js` (reusa el estilo del `+N/min` de tokens). Verificar: pruebas de 2.1 en verde y `npm run preview` con la captura mostrando el `%/h`.
-- [ ] 2.3 Commit `feat:` de 2.x. Verificar: `git status --porcelain` limpio.
+- [x] 2.1 Escribir en `scripts/test-renderer.js` (rojo) las pruebas de `src/renderer/rate.js`: subida de 41 % a 56 % en 1,5 h da +10 %/h, % que baja no da ritmo, menos de 2 min no da ritmo, métricas sin `pct` se ignoran, formato con un decimal por debajo de 10. Verificar: fallan solo esas pruebas.
+- [x] 2.2 Implementar `src/renderer/rate.js` y enseñar el ritmo junto a cada porcentaje en `src/renderer/card.js` (reusa el estilo del `+N/min` de tokens). Verificar: pruebas de 2.1 en verde y `npm run preview` con la captura mostrando el `%/h`.
+- [x] 2.3 Commit `feat:` de 2.x. Verificar: `git status --porcelain` limpio.
 
 ## 3. Datos de la última visualización y animación diferida
 

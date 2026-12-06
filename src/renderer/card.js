@@ -29,6 +29,12 @@ const MIN_RATE_MINUTES = 0.5;
 let tokenRates = new Map(); // clave -> {delta, minutes, rate, at}
 const tokenBaseline = new Map(); // clave -> {count, at} del ultimo valor distinto
 
+// Ritmo de cuota en %/h (rate.js, funciones puras). Se mide contra la BASE: los
+// datos de la ultima visualizacion ({updatedAt, metrics}); se siembra con el
+// primer payload.
+const rateLib = (typeof window !== 'undefined' && window.UsagiaRate) || null;
+let baseline = null;
+
 // Boton de configuracion. La tarjeta es "click-through" (para no tapar la
 // barra de tareas), asi que el boton solo recibe clics cuando el raton esta
 // encima de la tarjeta: el proceso principal la vuelve interactiva entonces.
@@ -165,6 +171,21 @@ function updateTokenRates(payload) {
       tokenBaseline.set(key, { count: metric.count, at });
     }
   }
+}
+
+/** La base del ritmo arranca con el primer payload con hora. */
+function seedBaseline(payload) {
+  const at = Number(payload.updatedAt) || 0;
+  if (baseline || !at) return;
+  baseline = { updatedAt: at, metrics: metricMap(payload) };
+}
+
+/** Ritmo en %/h de una metrica en %, contra la base. null si no hay que ensenarlo. */
+function pctRateOf(key, metric, payload) {
+  if (!rateLib || !baseline || metric.kind === 'balance') return null;
+  const base = baseline.metrics.get(key);
+  if (!base) return null;
+  return rateLib.pctPerHour(base.pct, metric.pct, baseline.updatedAt, Number(payload.updatedAt));
 }
 
 function animateNumber(node, from, to, format, finalText) {
@@ -311,6 +332,7 @@ function render(payload, previous) {
   // La base del ritmo se siembra ya con el PRIMER payload (si no, el segundo
   // refresco solo serviria para tomar la referencia y no enseñaria nada).
   updateTokenRates(payload);
+  seedBaseline(payload);
   const beforeMetrics = isNewData ? metricMap(previous) : new Map();
 
   rowsEl.textContent = '';
@@ -437,6 +459,15 @@ function render(payload, previous) {
           const rate = tokenRates.get(key);
           const at = Number(payload.updatedAt) || 0;
           if (rate && at && at - rate.at <= RATE_MAX_AGE_MS) right.appendChild(deltaBadge(rate));
+        }
+        // El ritmo de cuota ("+10 %/h") desde la ultima visualizacion.
+        if (hasPct) {
+          const text = rateLib ? rateLib.formatPctPerHour(pctRateOf(key, metric, payload)) : '';
+          if (text) {
+            const badge = el('span', 'metric-delta metric-rate', text);
+            badge.title = `Ritmo de cuota desde la última visualización (${text.slice(1)})`;
+            right.appendChild(badge);
+          }
         }
         if (metric.reset) {
           right.appendChild(el('span', 'metric-reset', `↻ ${metric.reset}`));

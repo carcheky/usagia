@@ -169,8 +169,11 @@ function loadCard({ noRaf = false } = {}) {
       return frames.length;
     };
   }
-  const code = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'card.js'), 'utf8');
-  vm.runInNewContext(code, context, { filename: 'card.js' });
+  vm.createContext(context);
+  for (const file of ['rate.js', 'card.js']) {
+    const code = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', file), 'utf8');
+    vm.runInContext(code, context, { filename: file });
+  }
   return { card, byId, bridge, frames, flushFrames, render: (payload) => bridge.stateHandler(payload) };
 }
 
@@ -638,6 +641,77 @@ t.check('sin requestAnimationFrame (o sin cambio) se pinta el valor final sin an
   const metric = metricsOf(findAll(world.byId.rows, '.row')[0])[0];
   assert.strictEqual(metric.querySelector('.metric-value').textContent, '1.2 M');
   assert.strictEqual(metric.querySelector('.metric-delta').textContent, '+200 k/min');
+});
+
+/* ------------------------------------------------------------ %/h */
+
+t.section('ritmo de cuota en %/h (rate.js y tarjeta):');
+
+const rate = require('../src/renderer/rate');
+
+t.check('rate: 41 % -> 56 % en 1,5 h son +10 %/h', () => {
+  const t0 = 1700000000000;
+  const r = rate.pctPerHour(0.41, 0.56, t0, t0 + 90 * 60 * 1000);
+  assert.ok(Math.abs(r - 10) < 1e-9, String(r));
+  assert.strictEqual(rate.formatPctPerHour(r), '+10 %/h');
+});
+
+t.check('rate: un % que baja (ventana reiniciada) o que no se mueve no da ritmo', () => {
+  const t0 = 1700000000000;
+  assert.strictEqual(rate.pctPerHour(0.8, 0.1, t0, t0 + 3600000), null);
+  assert.strictEqual(rate.pctPerHour(0.5, 0.5, t0, t0 + 3600000), null);
+});
+
+t.check('rate: menos de 2 min no da ritmo; con 2 min justos si', () => {
+  const t0 = 1700000000000;
+  assert.strictEqual(rate.pctPerHour(0.1, 0.2, t0, t0 + 119999), null);
+  assert.ok(rate.pctPerHour(0.1, 0.2, t0, t0 + 120000) > 0);
+});
+
+t.check('rate: las metricas sin pct (o sin hora) se ignoran', () => {
+  const t0 = 1700000000000;
+  assert.strictEqual(rate.pctPerHour(null, 0.5, t0, t0 + 3600000), null);
+  assert.strictEqual(rate.pctPerHour(0.1, undefined, t0, t0 + 3600000), null);
+  assert.strictEqual(rate.pctPerHour(0.1, NaN, t0, t0 + 3600000), null);
+  assert.strictEqual(rate.pctPerHour(0.1, 0.5, 0, NaN), null);
+});
+
+t.check('rate: formato con un decimal por debajo de 10 y sin ruido en lo minusculo', () => {
+  assert.strictEqual(rate.formatPctPerHour(4.5), '+4.5 %/h');
+  assert.strictEqual(rate.formatPctPerHour(9.96), '+10 %/h', 'no sale "+10.0"');
+  assert.strictEqual(rate.formatPctPerHour(37.4), '+37 %/h');
+  assert.strictEqual(rate.formatPctPerHour(0.01), '');
+  assert.strictEqual(rate.formatPctPerHour(null), '');
+});
+
+t.check('la tarjeta enseña el %/h junto a cada % que sube (no en saldo ni sin base)', () => {
+  const world = loadCard();
+  const t0 = 1700000000000;
+  const datos = (p5h, sem, saldo) => [
+    {
+      id: 'claude',
+      label: 'Claude',
+      status: 'ok',
+      primary: '',
+      metrics: [
+        { label: 'ventana 5 h', value: `${Math.round(p5h * 100)}% usado`, pct: p5h, tone: 'ok' },
+        { label: 'semanal', value: `${Math.round(sem * 100)}% usado`, pct: sem, tone: 'ok' },
+        { label: 'saldo', value: '$1', pct: saldo, tone: 'ok', kind: 'balance' },
+      ],
+    },
+  ];
+  // Primera lectura: sin base no hay ritmo.
+  world.render(basePayload(datos(0.41, 0.5, 0.2), { updatedAt: t0 }));
+  let metrics = metricsOf(findAll(world.byId.rows, '.row')[0]);
+  assert.strictEqual(metrics[0].querySelector('.metric-rate'), null);
+
+  // 1,5 h despues: la ventana de 5 h sube 15 puntos; la semanal baja (reinicio).
+  world.render(basePayload(datos(0.56, 0.1, 0.5), { updatedAt: t0 + 90 * 60 * 1000 }));
+  world.flushFrames();
+  metrics = metricsOf(findAll(world.byId.rows, '.row')[0]);
+  assert.strictEqual(metrics[0].querySelector('.metric-rate').textContent, '+10 %/h');
+  assert.strictEqual(metrics[1].querySelector('.metric-rate'), null, 'una ventana que baja no tiene ritmo');
+  assert.strictEqual(metrics[2].querySelector('.metric-rate'), null, 'el saldo no es consumo de cuota');
 });
 
 t.finish('OK: el renderer pasa');
