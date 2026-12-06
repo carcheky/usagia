@@ -15,6 +15,7 @@ const availability = require('./availability');
 const freshness = require('./freshness');
 const tooltip = require('./tooltip');
 const updates = require('./updates');
+const updateCheckPolicy = require('./update-check-policy');
 // Instalacion de la actualizacion (descarga, instalador y relanzado): la
 // parte con efectos, aparte de la decision de `updates.js`.
 const install = require('./update-install');
@@ -59,6 +60,25 @@ let anchorTimer = null;
 let pollTimer = null;
 let hideTimer = null;
 let updateCheckTimer = null;
+let lastPanelUpdateCheckAt = 0;
+
+/**
+ * En modo debug, comprueba actualizaciones cada vez que se muestra el panel
+ * (con enfriamiento). No se espera: el panel sale al instante. La hora se
+ * anota al lanzarla, para que un fallo de red tampoco provoque ráfagas.
+ */
+function checkUpdatesOnPanelShown() {
+  const cfg = config.load();
+  const now = Date.now();
+  if (!updateCheckPolicy.debeComprobarActualizaciones({
+    debug: cfg.debug,
+    updateCheck: cfg.updateCheck,
+    ultimoChequeoMs: lastPanelUpdateCheckAt,
+    ahoraMs: now,
+  })) return;
+  lastPanelUpdateCheckAt = now;
+  checkForUpdates().catch((e) => console.log(`[usagia] comprobación al mostrar el panel: ${e.message}`));
+}
 let pinned = false;
 let suppressHover = false;
 let lastPointerLog = 0;
@@ -689,6 +709,7 @@ function handlePointer() {
     card.show();
     console.log(`[usagia] tarjeta visible (ancla ${JSON.stringify(rect)})`);
     broadcast();
+    checkUpdatesOnPanelShown();
   }
   if (accion.refrescar) {
     // Si los datos son viejos, se refresca al vuelo.
@@ -808,6 +829,7 @@ function createTray() {
         card.show();
         broadcast();
         refreshIfStale();
+        checkUpdatesOnPanelShown();
       });
     } else {
       card.hide();
@@ -1153,6 +1175,7 @@ app.on('activate', () => {
     card.show();
     broadcast();
     refreshIfStale();
+    checkUpdatesOnPanelShown();
   }
 });
 

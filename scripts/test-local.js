@@ -24,6 +24,7 @@ const cardState = require(path.join(root, 'card-state'));
 const config = require(path.join(root, 'config'));
 const settings = require(path.join(root, 'settings'));
 const tooltip = require(path.join(root, 'tooltip'));
+const updateCheckPolicy = require(path.join(root, 'update-check-policy'));
 const { assert } = t;
 
 /* ------------------------------------------------------------- summary */
@@ -654,6 +655,26 @@ t.check('snapshot() lleva el estado de la actualizacion, saneado', () => {
   settings.setUpdateStateHook(null);
 });
 
+/* ------------------------------------------- comprobar al mostrar el panel */
+
+t.check('debeComprobarActualizaciones: solo con debug, updateCheck y enfriamiento cumplido', () => {
+  const ahora = 1700000000000;
+  const base = { debug: true, updateCheck: true, ultimoChequeoMs: 0, ahoraMs: ahora };
+  assert.strictEqual(updateCheckPolicy.INTERVALO_MINIMO_MS, 60 * 1000);
+  assert.strictEqual(updateCheckPolicy.debeComprobarActualizaciones({ ...base, debug: false }), false, 'sin debug no');
+  assert.strictEqual(updateCheckPolicy.debeComprobarActualizaciones(base), true, 'debug y nunca comprobado');
+  assert.strictEqual(
+    updateCheckPolicy.debeComprobarActualizaciones({ ...base, ultimoChequeoMs: ahora - 30 * 1000 }),
+    false, 'dentro del enfriamiento');
+  assert.strictEqual(
+    updateCheckPolicy.debeComprobarActualizaciones({ ...base, ultimoChequeoMs: ahora - 60 * 1000 }),
+    true, 'justo al minuto ya vale');
+  assert.strictEqual(
+    updateCheckPolicy.debeComprobarActualizaciones({ ...base, updateCheck: false }), false, 'updateCheck apagado');
+  assert.strictEqual(
+    updateCheckPolicy.debeComprobarActualizaciones({ ...base, ultimoChequeoMs: ahora - 5000, intervaloMinimoMs: 1000 }),
+    true, 'el intervalo se puede cambiar');
+});
 t.finish('OK: los modulos locales pasan', () => {
   t.restoreFetch();
   t.removeDir(home);
