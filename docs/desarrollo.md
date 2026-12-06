@@ -2,7 +2,7 @@
 
 > **Para quién:** quien va a tocar el código: arrancarlo desde el repo, añadir un proveedor, cambiar la configuración guardada o el empaquetado.
 > **Responde a:** comandos, de dónde saca cada proveedor su credencial, el esquema de `config.json`, el contrato de un proveedor, la estructura de carpetas y los detalles finos del panel.
-> **Verificado:** 2026-12-06 · contenido movido del README principal sin cambios de fondo.
+> **Verificado:** 2026-12-06 · contenido movido del README principal sin cambios de fondo; el clic que sube el panel tapado, probado en Windows real con `panel-covered.ps1`.
 > **No cubre:** releases y actualizaciones ([releases.md](releases.md)), reglas de trabajo ([AGENTS.md](../AGENTS.md)) ni la semántica de cada endpoint ([FINDINGS.md](../FINDINGS.md)).
 
 ## Arrancar desde el código
@@ -202,6 +202,7 @@ src/main/
   settings.js        ventana de configuración (cuentas y ajustes)
   instances.js       cuentas: normalización, catálogo y lista efectiva
   hover.js           localiza el icono de la bandeja (ancla del panel) según plataforma
+  covered.js         ¿tapan otras ventanas el panel? (panel-covered.ps1 en Windows)
   config.js          configuración persistente
   credentials.js     resolución de credenciales en cascada
   http.js            fetch con timeout y helpers de formato
@@ -235,6 +236,17 @@ scripts/             scripts de PowerShell/Node auxiliares
   (`card.js` → `raiseOnce`; `moveTop()` solo no basta en Windows con una
   ventana `focusable:false`). Queda como ventana normal y no roba el foco;
   en `debug.log` deja `al-frente`.
+- Si está abierto sin chincheta y otra ventana lo ha **tapado**, el clic en el
+  icono lo sube (`raiseOnce`) en vez de cerrarlo, y el ocultado a los 10 s
+  vuelve a contar desde ahí. Lo decide `panelLogic.accionAlClicar`; el «tapado»
+  lo mide `scripts/panel-covered.ps1` (vía `covered.js`): recorre el z-order
+  desde arriba hasta el HWND del panel y suma lo que tapan las ventanas
+  visibles, no minimizadas, no *cloaked*, sin `WS_EX_TOOLWINDOW`/`TRANSPARENT`,
+  que no son de Usagia ni del shell; tapado = ≥ 10 % del panel. Corre como
+  servidor de PowerShell arrancado al abrir el panel (~0,4 s en frío, ~1 ms por
+  consulta) y se para a los 60 s de cerrarlo. Si falla o tarda más de 1,5 s,
+  el clic cierra como siempre. Traza: `clic-icono` `{accion, covered, por, ms}`.
+  En macOS/Linux no hay detector: el clic abre y cierra.
 - El clic simple en ↻ sale medio segundo después, por si era el primer clic de
   un doble clic; el doble clic solo alterna el refresco rápido.
 - La tarjeta no intercepta el ratón mientras no tengas el puntero encima: en
