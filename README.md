@@ -1,8 +1,8 @@
 # Usagia
 
 App de escritorio (Electron) para **ver el uso actual de tus IAs de un vistazo**:
-un icono en la bandeja del sistema y, al pasar el ratón por encima, una
-tarjeta con la cuota restante de cada proveedor.
+un icono en la bandeja del sistema con el resumen en su tooltip al pasar el
+ratón y, con un clic, un panel con la cuota restante de cada proveedor.
 
 ![Tarjeta de Usagia](preview-card.png)
 
@@ -15,14 +15,14 @@ Proveedores incluidos ahora mismo:
 | **Antigravity** | % restante por grupo de modelos (Gemini, Claude/GPT) y por ventana | `cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary` |
 | **DeepSeek** | saldo, bonus, gasto del mes y tokens consumidos | `platform.deepseek.com/api/v0/...` |
 
-Funciona en **Windows y Linux** (Electron). El comportamiento del hover
-se adapta a cada sistema:
+Funciona en **Windows y Linux** (Electron). Al pasar el ratón por el icono sale
+el tooltip nativo del sistema (multilínea en Windows); un clic en el icono abre
+el panel y el siguiente clic lo cierra (ver [Interacción](#interacción)):
 
-- **Windows**: tooltip nativo del sistema (multilínea) + tarjeta rica. Para que
-  salga la tarjeta, el icono tiene que estar en la **zona visible** de la
-  bandeja (en Windows 11 los iconos nuevos empiezan en "iconos ocultos":
-  arrástralo a la barra y listo).
-- **Linux**: la tarjeta aparece sobre el icono de la barra de menús.
+- **Windows**: el panel se coloca junto al icono si está en la **zona visible**
+  de la bandeja (en Windows 11 los iconos nuevos empiezan en "iconos ocultos":
+  arrástralo a la barra y listo). Si no, sale en la esquina de la pantalla.
+- **Linux**: el panel aparece junto al icono de la barra.
 
 ## Instalación y arranque
 
@@ -85,13 +85,18 @@ de la tarjeta (o *Configuración…* en el menú del clic derecho). Ahí se pued
   borrarla. *Obtener token* abre la web del proveedor donde se crea la clave
   (Minimax y DeepSeek); en Claude y Antigravity, donde el token no se crea en
   una web, abre su página de cuenta/uso.
-- Ajustar los valores generales (cada cuánto se refresca, si se muestra al
-  pasar el ratón, cuánto tarda en cerrarse).
-- Activar el **modo debug**: guarda las respuestas de los proveedores en
-  `debug.log` (en la carpeta de datos de la app). Útil para diagnosticar
-  problemas: actívalo, espera un refresco y envía el archivo.
+- Ajustar cada cuánto se refrescan los datos. (El ratón no tiene ajustes: el
+  hover saca el tooltip y el clic abre o cierra el panel. Un campo que dejes
+  vacío no cambia el valor guardado.)
+- Activar el **modo debug**: guarda las respuestas de los proveedores y lo que
+  hace el panel (abrir, cerrar, chincheta, arrastre, posición) en `debug.log`
+  (en la carpeta de datos de la app), y comprueba actualizaciones al abrir el
+  panel (como mucho una vez por minuto). Útil para diagnosticar problemas:
+  actívalo, reproduce el problema y envía el archivo.
 - Elegir el **canal de actualización** (automático, solo estables o con
-  betas) y comprobar a mano si hay una versión nueva (_Buscar ahora_).
+  betas) y comprobar a mano si hay una versión nueva (_Buscar ahora_, con el
+  canal que haya en el desplegable; funciona aunque la búsqueda automática
+  esté apagada).
 
 Las **credenciales se cifran** con el almacén seguro del sistema (DPAPI en
 Windows, Keychain en macOS, keyring en Linux). En el archivo `config.json`
@@ -109,8 +114,11 @@ actualizada. A mano no hay que hacer nada.
   v1.1.0-beta.0003 disponible`, `Descargando v1.1.0-beta.0003… 42 %`,
   `v1.1.0-beta.0003 lista para instalar` (botón *Reiniciar e instalar`) o el
   motivo del fallo (con el enlace a la release como salida).
-- **Menú del icono**: *Buscar actualizaciones*, *Actualizar a …* /
-  *Reiniciar e instalar …* y la versión instalada.
+- **Menú del icono**: *Buscar actualizaciones* (a mano: funciona aunque la
+  búsqueda automática esté apagada), *Actualizar a …* (empieza la descarga) /
+  *Reiniciar e instalar …* (ya descargada) y la versión instalada.
+- Apagar *Buscar actualizaciones automáticamente* solo apaga la búsqueda
+  automática: no borra el aviso que ya hubiera ni lo ya descargado.
 - **Ventana de configuración**: buscar, bajar e instalar al cerrar (los tres
   interruptores), el canal, la versión instalada y si ese binario concreto se
   actualiza solo.
@@ -156,8 +164,8 @@ Todo se guarda en `%APPDATA%\Usagia\config.json` (ruta exacta en
 ```json
 {
   "refreshSeconds": 120,
-  "hoverCloseDelayMs": 6000,
   "pinned": false,
+  "panelPosition": null,
   "updateCheck": true,
   "updateChannel": "auto",
   "updateAutoDownload": true,
@@ -269,7 +277,7 @@ src/main/
   card.js            ventana de la tarjeta (sin foco, no roba clics)
   settings.js        ventana de configuración (cuentas y ajustes)
   instances.js       cuentas: normalización, catálogo y lista efectiva
-  hover.js           detección de la zona del icono según plataforma
+  hover.js           localiza el icono de la bandeja (ancla del panel) según plataforma
   config.js          configuración persistente
   credentials.js     resolución de credenciales en cascada
   http.js            fetch con timeout y helpers de formato
@@ -333,16 +341,15 @@ en el binario (`--config.extraMetadata.version=`); en `package.json` queda
 | Gesto | Qué hace |
 |---|---|
 | **Pasar el ratón** por el icono | Solo el tooltip nativo del sistema (con el resumen de cada IA). Si los datos tienen más de 30 s, se refrescan al entrar. El hover **no** abre el panel y no hay ajuste para cambiarlo |
-| **Clic** en el icono | Abre o cierra el panel (también si está fijado). Al abrirlo refresca los datos si tienen más de 30 s y el tooltip nativo se vacía mientras está abierto, para que no tape sus botones |
-| **Apartar el ratón** | El panel abierto sin fijar se cierra 6 s después de apartar el ratón del icono y del panel (`hoverCloseDelayMs`). Fijado, no se cierra solo |
-| **Abrir el panel** | Enseña primero lo que se veía al cerrarlo la última vez y, a 1 s, anima barras y números hasta los datos actuales; junto a cada porcentaje que sube aparece el ritmo en `%/h` (si pasaron al menos 2 min) |
-| **Arrastrar** el panel | Se mueve agarrándolo desde cualquier punto que no sea un botón. Se recuerda mientras esté abierto o fijado; al cerrarlo y reabrirlo sin fijar vuelve junto al icono |
-| **📌 Fijar** (pie del panel) | Alterna «siempre encima»: el panel no se cierra al apartar el ratón ni al hacer clic fuera, y conserva el sitio donde lo dejaste. Se guarda en `config.json` (`pinned`) y sobrevive a reinicios |
+| **Clic** en el icono | Abre el panel; el **siguiente clic** lo cierra (también si tiene la chincheta). **No se cierra solo**: ni al apartar el ratón, ni al perder el foco, ni al hacer clic fuera. Al abrirlo refresca los datos si tienen más de 30 s y el tooltip nativo se vacía mientras está abierto, para que no tape sus botones |
+| **Abrir el panel** | Enseña primero lo que se veía al cerrarlo la última vez y, a 1 s, anima barras y números hasta los datos actuales; junto a cada porcentaje que sube aparece el ritmo en `%/h` (si pasaron al menos 2 min). Un refresco que llegue a mitad no reinicia la animación |
+| **Arrastrar** el panel | Se mueve agarrándolo desde cualquier punto que no sea un botón. La posición se guarda en `config.json` (`panelPosition`) y se respeta al reabrirlo y tras reiniciar, con chincheta o sin ella; si esa pantalla ya no está (o cambia la resolución), se recoloca dentro de la pantalla visible |
+| **📌 Chincheta** (pie del panel) | Pulsada: el panel va **siempre encima** de las demás ventanas. Sin pulsar: al abrirlo sale arriba, pero otras ventanas pueden ponerse encima. No tiene nada que ver con cerrarlo. Se guarda en `config.json` (`pinned`) y sobrevive a reinicios |
 | **⬇ Releases** (pie del panel) | Abre `https://github.com/carcheky/usagia/releases` en el navegador predeterminado |
 | **⚙** en la tarjeta | Abre la ventana de configuración (cuentas y ajustes). Está en el **pie**, junto a la pista |
 | **↻** en la tarjeta | Refresca ya los datos, sin esperar al ciclo automático. Gira mientras consulta |
 | **Nombre del proveedor** en la tarjeta | Abre su **página de uso** en la web (lleva una flecha ↗) |
-| **Clic derecho** en el icono | Menú con el resumen de cada IA (clic en uno abre su panel), refresco, configuración y salida |
+| **Clic derecho** en el icono | Menú con el resumen de cada IA (clic en uno abre su página de uso), *Refrescar ahora*, *Buscar actualizaciones*, *Colocar junto al icono* (olvida la posición guardada y devuelve el panel al icono), configuración, versión y salida |
 
 La tarjeta no intercepta el ratón mientras no tengas el puntero encima: puedes
 seguir usando lo que hay debajo. En cuanto el puntero entra en la tarjeta, ésta
@@ -362,7 +369,8 @@ desde la última medida.
   completa.
 - La tarjeta es de solo lectura y no intercepta el ratón: puedes seguir
   usando lo que hay debajo (salvo cuando el puntero está encima de la tarjeta,
-  que entonces se vuelve interactiva para poder pulsar su ⚙).
+  que entonces se vuelve interactiva para poder pulsar sus botones o
+  arrastrarla).
 - Los scripts de `scripts/` (`get-claude-usage.ps1`, `get-deepseek-balance.ps1`,
   `Get-AntigravityQuota.ps1`, `antigravity-quota.mjs`) también funcionan sueltos
   por consola.
@@ -371,5 +379,5 @@ desde la última medida.
   `get-claude-usage.ps1`) tienen que ir **desempaquetados** del `asar` (`build.files`
   + `build.asarUnpack`) y su ruta se resuelve con
   `src/main/local/script-path.js`. Sin eso, la app instalada arranca pero **la
-  tarjeta nunca sale al pasar el ratón**. Lo comprueba `npm run test:package`,
+  app no localiza el icono** (el panel no se coloca junto a él). Lo comprueba `npm run test:package`,
   que corre en el job `verify` del pipeline.
