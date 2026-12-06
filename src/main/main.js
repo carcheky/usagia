@@ -9,6 +9,7 @@ const card = require('./card');
 const cardState = require('./card-state');
 const hover = require('./hover');
 const panelLogic = require('./panel-logic');
+const { createPanelTrace } = require('./panel-trace');
 const instances = require('./instances');
 const settings = require('./settings');
 const availability = require('./availability');
@@ -58,7 +59,6 @@ const canal = cardState.createCardState((payload) => card.send('state', payload)
 let refreshTimer = null;
 let anchorTimer = null;
 let pollTimer = null;
-let hideTimer = null;
 let updateCheckTimer = null;
 let lastPanelUpdateCheckAt = 0;
 
@@ -94,6 +94,18 @@ function orderedResults() {
     })
     .filter((entry) => entry.provider);
 }
+
+/**
+ * Trazas del panel (abrir y cerrar con clic, chincheta, arrastre, posicion,
+ * ancla): en debug.log con el modo
+ * debug, y por consola con --verbose (ver panel-trace.js).
+ */
+const panelTrace = createPanelTrace({
+  isDebug: () => config.load().debug,
+  isVerbose: () => process.argv.includes('--verbose'),
+  logPath: () => path.join(config.userDataDir(), 'debug.log'),
+  append: (file, text) => fs.appendFileSync(file, text, 'utf8'),
+});
 
 /**
  * Escribe los resultados en debug.log si el modo debug esta activo.
@@ -239,27 +251,37 @@ function autoUpdateSupport() {
 let notifiedVersion = null;
 
 /**
- * Comprueba si hay una versión nueva y actualiza el estado.
- * Si hay una y se puede instalar sola, empieza la descarga.
+ * Comprueba si hay una versión nueva y actualiza el estado (el aviso del
+ * panel, la fase y la zona de la ventana de ajustes). Si hay una y se puede
+ * instalar sola, empieza la descarga (si está activada la descarga sola).
+ *
+ * `updateCheck` apagado SOLO apaga la búsqueda automática: la manual
+ * («Buscar actualizaciones» del menú, «Buscar ahora» de los ajustes) funciona
+ * igual, y apagarlo no borra el aviso ni lo ya descargado.
+ *
+ * @param {object} [opts]
+ * @param {boolean} [opts.manual] la pide el usuario
+ * @param {string} [opts.channel] canal a usar (el del desplegable de ajustes);
+ *   por defecto el guardado
+ * @returns {Promise<object|null>} el resultado de `updates.checkForUpdates`,
+ *   o null si no se busco
  */
-async function checkForUpdates() {
+async function checkForUpdates({ manual = false, channel } = {}) {
   const cfg = config.load();
-  if (!cfg.updateCheck) {
-    state.updateInfo = null;
-    updateState = { phase: 'idle', version: '', percent: 0, error: '' };
-    broadcast();
-    return;
-  }
+  if (!cfg.updateCheck && !manual) return null;
+  const effectiveChannel = ['auto', 'stable', 'beta'].includes(channel) ? channel : cfg.updateChannel;
 
   // Un re-chequeo (cambio de canal, guardar ajustes) no puede pisar lo que ya
   // está en marcha: si se está bajando o ya está lista, se respeta la fase.
   const busy = ['downloading', 'ready', 'installing'].includes(updateState.phase);
+  const before = { ...updateState, info: state.updateInfo };
   if (updateState.phase === 'idle') {
     updateState = { phase: 'available', version: '', percent: 0, error: '' };
   }
 
+  let result = null;
   try {
-    const result = await updates.checkForUpdates(currentVersion(), cfg.updateChannel);
+    result = await updates.checkForUpdates(currentVersion(), effectiveChannel);
     if (result.available && result.latest) {
       state.updateInfo = result.latest;
       // Si esta versión ya falló al instalarse, no se reintenta en bucle: se
@@ -275,7 +297,7 @@ async function checkForUpdates() {
         updateLog(`la instalación de ${result.latest.version} falló antes; no se reintenta sola`);
         console.log(`[usagia] la instalación de ${result.latest.version} falló antes; no se reintenta sola`);
         broadcast();
-        return;
+        return result;
       }
       if (!busy) updateState = { phase: 'available', version: result.latest.version, percent: 0, error: '' };
       console.log(`[usagia] nueva versión disponible: ${result.latest.version}`);
@@ -285,22 +307,37 @@ async function checkForUpdates() {
       // Desatendido: si se puede instalar sola, se baja ya y queda lista
       // para instalarse al salir (o al pulsar el aviso).
       if (cfg.updateAutoDownload && autoUpdateSupport().ok) startDownload();
-      return;
+      return result;
     }
-    // Al cambiar de canal o tras actualizar, el aviso viejo ya no vale.
-    state.updateInfo = null;
-    updateState = { phase: 'idle', version: '', percent: 0, error: '' };
     if (result.error) {
+      // No se pudo preguntar: lo que se sabia sigue valiendo.
+      restoreUpdateState(before);
       console.log(`[usagia] error al buscar actualizaciones: ${result.error}`);
       updateLog(`no se pudo comprobar: ${result.error}`);
+    } else if (!busy) {
+      // Al cambiar de canal o tras actualizar, el aviso viejo ya no vale. Lo
+      // que se esta bajando o ya esta bajado se respeta.
+      state.updateInfo = null;
+      updateState = { phase: 'idle', version: '', percent: 0, error: '' };
     }
   } catch (err) {
-    state.updateInfo = null;
-    updateState = { phase: 'idle', version: '', percent: 0, error: '' };
+    restoreUpdateState(before);
     console.log(`[usagia] error al buscar actualizaciones: ${err.message}`);
     updateLog(`no se pudo comprobar: ${err.message}`);
   }
   broadcast();
+  return result;
+}
+
+/** Vuelve al estado de la actualizacion de antes de una busqueda fallida. */
+function restoreUpdateState(before) {
+  const { info, ...phase } = before;
+  state.updateInfo = info || null;
+  updateState = phase;
+  // «Disponible» sin version que lo respalde no es un estado real.
+  if (!state.updateInfo && updateState.phase === 'available') {
+    updateState = { phase: 'idle', version: '', percent: 0, error: '' };
+  }
 }
 
 /**
@@ -558,12 +595,14 @@ function buildMenu() {
     click: () => refresh(),
   });
   items.push({
+    // Manual: funciona aunque la búsqueda automática esté apagada.
     label: 'Buscar actualizaciones',
-    click: () => checkForUpdates(),
+    click: () => checkForUpdates({ manual: true }),
   });
   items.push({
-    label: 'Actualizar datos',
-    click: () => refresh(),
+    // Olvida la posición a la que se arrastró el panel y lo vuelve al icono.
+    label: 'Colocar junto al icono',
+    click: () => placeNextToIcon(),
   });
   items.push({
     label: 'Configuración…',
@@ -594,7 +633,9 @@ function buildMenu() {
       label: auto
         ? `Actualizar a ${state.updateInfo.version}`
         : `Descargar ${state.updateInfo.version} (este binario no se actualiza solo)`,
-      click: () => (auto ? installUpdate({ relaunch: true }) : shell.openExternal(state.updateInfo.url)),
+      // Disponible pero sin bajar: la descarga empieza ahora (queda lista para
+      // «Reiniciar e instalar»). Si no se actualiza solo, se abre la release.
+      click: () => (auto ? startDownload() : shell.openExternal(state.updateInfo.url)),
     });
   }
   items.push({ label: `Versión ${version}`, enabled: false });
@@ -604,9 +645,21 @@ function buildMenu() {
   return Menu.buildFromTemplate(items);
 }
 
+/** «Colocar junto al icono»: borra la posición guardada y vuelve al ancla. */
+function placeNextToIcon() {
+  try {
+    config.save({ panelPosition: null });
+  } catch (err) {
+    console.log(`[usagia] no se pudo borrar la posicion del panel: ${err.message}`);
+  }
+  card.resetPosition();
+  panelTrace('colocar-junto-al-icono', { ancla: currentAnchor() });
+}
+
 /* ------------------------------------------------------------------- hover */
 
 let warnedHidden = false;
+let lastAnchorTrace = '';
 let anchorFallback = false;
 
 function currentAnchor() {
@@ -614,7 +667,15 @@ function currentAnchor() {
 }
 
 async function refreshAnchor() {
+  // Con el panel a la vista el tooltip va vacio, y el icono se localiza por el
+  // texto del tooltip: buscarlo ahora lo daria por "oculto" y perderia el
+  // ancla buena. Se conserva la ultima; al abrir (panel aun oculto) se busca.
+  if (card.isVisible()) return;
   const { rect, hidden } = await hover.getTrayAnchor(tray, MARKER);
+  if (JSON.stringify({ rect, hidden }) !== lastAnchorTrace) {
+    lastAnchorTrace = JSON.stringify({ rect, hidden });
+    panelTrace('ancla', { rect, oculto: hidden });
+  }
   if (hidden) {
     // El icono esta en "iconos ocultos": no hay zona fiable de hover, asi que
     // solo queda el tooltip nativo del sistema.
@@ -635,7 +696,7 @@ async function refreshAnchor() {
   if (hidden && !warnedHidden) {
     warnedHidden = true;
     console.log(
-      '[usagia] aviso: el icono está en "iconos ocultos" de Windows. Arrástralo a la zona visible de la bandeja para colocar bien el panel junto al icono.'
+      '[usagia] aviso: el icono está en "iconos ocultos" de Windows. Arrástralo a la zona visible de la bandeja: el uso sale en el tooltip al pasar el ratón y, con un clic, el panel se abre junto al icono.'
     );
     notifyHiddenIcon();
   }
@@ -649,7 +710,7 @@ function notifyHiddenIcon() {
     if (!Notification.isSupported()) return;
     const notification = new Notification({
       title: 'Usagia ya está en la bandeja',
-      body: 'Windows lo ha dejado en "iconos ocultos". Arrástralo a la zona visible de la bandeja para ver el uso al pasar el ratón.',
+      body: 'Windows lo ha dejado en "iconos ocultos". Arrástralo a la zona visible de la bandeja: al pasar el ratón verás el uso en el tooltip, y con un clic se abre el panel junto al icono.',
       silent: true,
     });
     notification.on('click', () => shell.openExternal('https://learn.microsoft.com/windows/taskbar/tray-icon'));
@@ -659,8 +720,13 @@ function notifyHiddenIcon() {
   }
 }
 
+/**
+ * Sondeo del puntero (cada 150 ms). Solo hace dos cosas: volver la tarjeta
+ * interactiva cuando el raton esta encima (si no, es click-through) y dejar
+ * los datos al dia cuando el raton entra en el icono (para el tooltip). NO
+ * abre ni cierra el panel: eso solo lo hace un clic en el icono.
+ */
 function handlePointer() {
-  const cfg = config.load();
   const point = screen.getCursorScreenPoint();
   const rect = currentAnchor();
   const overIcon = hover.inside(point, rect, 6);
@@ -682,39 +748,6 @@ function handlePointer() {
   // lo unico que se hace es dejar los datos al dia para que su texto sea
   // correcto cuando el raton entra en el icono.
   if (overIcon && !card.isVisible()) refreshIfStale();
-
-  // Cierre diferido: el panel abierto por clic se cierra cuando el raton se
-  // ha ido del icono y de la tarjeta. Fijado, arrastrandose o con el raton
-  // encima, no se cierra (y se cancela el cierre pendiente).
-  const dragging = card.isDragging();
-  const cerrar = panelLogic.debeCerrarPorInactividad({
-    pinned: Boolean(cfg.pinned),
-    visible: card.isVisible(),
-    overIcon,
-    overCard,
-    dragging,
-  });
-  if (!cerrar) {
-    if (hideTimer) {
-      clearTimeout(hideTimer);
-      hideTimer = null;
-    }
-    return;
-  }
-  if (!hideTimer) {
-    hideTimer = setTimeout(() => {
-      hideTimer = null;
-      const pt = screen.getCursorScreenPoint();
-      const again = panelLogic.debeCerrarPorInactividad({
-        pinned: Boolean(config.load().pinned),
-        visible: card.isVisible(),
-        overIcon: hover.inside(pt, currentAnchor(), 6),
-        overCard: hover.inside(pt, card.bounds(), 2),
-        dragging: card.isDragging(),
-      });
-      if (again) card.hide();
-    }, Number.isFinite(cfg.hoverCloseDelayMs) ? cfg.hoverCloseDelayMs : 6000);
-  }
 }
 
 /* ------------------------------------------------------------------ tarjeta */
@@ -809,10 +842,12 @@ function createTray() {
     // forma explicita de quitarlo sin desfijarlo.
     if (card.isVisible()) {
       console.log('[usagia] panel cerrado con clic');
+      panelTrace('cerrado-con-clic');
       card.hide();
       return;
     }
     console.log('[usagia] panel abierto con clic');
+    panelTrace('abierto-con-clic', { pinned: Boolean(config.load().pinned), ancla: currentAnchor() });
     refreshAnchor().finally(() => {
       card.show();
       broadcast();
@@ -826,7 +861,21 @@ function createTray() {
 
 function createCard() {
   card.create(path.join(__dirname, '..', 'preload', 'preload.js'));
-  card.setPinned(config.load().pinned);
+  // Estado guardado: la chincheta (siempre encima o no) y la posicion que dejo
+  // el usuario (o junto al icono).
+  const cfg = config.load();
+  card.setPinned(cfg.pinned);
+  card.setSavedPosition(cfg.panelPosition);
+  // Un arrastre deja el panel en otro sitio: se guarda para reabrirlo ahi
+  // (tambien tras reiniciar), con chincheta o sin ella.
+  card.onMoved((pos) => {
+    try {
+      config.save({ panelPosition: pos });
+      panelTrace('posicion-guardada', pos);
+    } catch (err) {
+      console.log(`[usagia] no se pudo guardar la posicion del panel: ${err.message}`);
+    }
+  });
   // Al mostrarse la tarjeta, le llega el estado que se quedo pendiente: con
   // la tarjeta oculta no se repinta (3d6369b), pero al abrirla tiene que
   // ensenar los datos, no quedarse con los de antes.
@@ -863,6 +912,12 @@ function watchDisplayChanges() {
   const onChange = () => {
     hover.invalidate();
     refreshAnchor();
+    // Un panel abierto en un monitor que ya no esta (o fuera tras cambiar la
+    // resolucion) vuelve dentro de la pantalla visible.
+    if (card.isVisible()) {
+      card.relocate();
+      panelTrace('posicion-recolocada', card.bounds() || {});
+    }
   };
   screen.on('display-metrics-changed', onChange);
   screen.on('display-added', onChange);
@@ -1020,12 +1075,19 @@ app.whenReady().then(async () => {
       return;
     }
     card.setPinned(next);
+    panelTrace('fijar', { pinned: next });
     broadcast();
   });
   // Arrastre del panel desde cualquier punto (posiciones de pantalla en DIP).
-  ipcMain.on('card:drag-start', (_event, point) => card.startDrag(point));
+  ipcMain.on('card:drag-start', (_event, point) => {
+    card.startDrag(point);
+    panelTrace('arrastre-inicio', { arrastrando: card.isDragging() });
+  });
   ipcMain.on('card:drag-move', (_event, point) => card.moveDrag(point));
-  ipcMain.on('card:drag-end', () => card.endDrag());
+  ipcMain.on('card:drag-end', () => {
+    card.endDrag();
+    panelTrace('arrastre-fin');
+  });
   ipcMain.on('card:ready', () => broadcast(true));
   // Boton del aviso de la tarjeta: si ya esta bajada, instala; si no, baja.
   ipcMain.on('card:update', () => {
@@ -1059,6 +1121,9 @@ app.whenReady().then(async () => {
     // solo enseñe el botón de instalar si hay algo listo (spec
     // "ajustes-actualizaciones").
     updateState: () => ({ ...updateState }),
+    // «Buscar ahora» de la ventana: la busqueda de siempre, manual y con el
+    // canal del desplegable.
+    checkUpdates: (channel) => checkForUpdates({ manual: true, channel }),
   });
 
   // Modo vista previa: abre la tarjeta con datos reales, fija en pantalla.
@@ -1205,5 +1270,4 @@ app.on('will-quit', () => {
   clearInterval(pollTimer);
   clearInterval(updateCheckTimer);
   if (updateCheckStart) clearTimeout(updateCheckStart);
-  if (hideTimer) clearTimeout(hideTimer);
 });

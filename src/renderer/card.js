@@ -27,6 +27,17 @@ const ANIM_MS = 3600;
 // Temporizadores del destello/animacion en curso: se cancelan al repintar o
 // al cerrar el panel para que no quede nada colgado.
 const animTimers = new Set();
+// Fotogramas pedidos por los bucles de animacion (animateNumber): tambien se
+// cancelan, o el bucle viejo seguiria escribiendo sobre nodos ya sustituidos.
+const animFrames = new Set();
+// Sube en cada cancelacion: un bucle de una generacion anterior se para solo
+// aunque no haya cancelAnimationFrame.
+let animGeneration = 0;
+// Animacion de datos nuevos en curso: `from` es el estado desde el que se
+// anima. Un repintado sin datos nuevos (el aviso de "refrescando" del
+// refresco al abrir) no la reinicia, y unos datos nuevos a mitad animan desde
+// `from`, no desde los valores finales.
+let animation = null;
 function later(fn, ms) {
   const id = setTimeout(() => {
     animTimers.delete(id);
@@ -35,9 +46,23 @@ function later(fn, ms) {
   animTimers.add(id);
   return id;
 }
+function frame(fn) {
+  const id = requestAnimationFrame((timestamp) => {
+    animFrames.delete(id);
+    fn(timestamp);
+  });
+  animFrames.add(id);
+  return id;
+}
 function cancelAnimations() {
   for (const id of animTimers) clearTimeout(id);
   animTimers.clear();
+  if (typeof cancelAnimationFrame === 'function') {
+    for (const id of animFrames) cancelAnimationFrame(id);
+  }
+  animFrames.clear();
+  animGeneration += 1;
+  animation = null;
 }
 function reducedMotion() {
   return (
@@ -290,7 +315,16 @@ function advanceBaseline() {
 
 /** Pinta `payload` como lo que se ve ahora, animando desde lo que habia. */
 function paint(payload) {
-  const previous = shownState;
+  if (animation && shownState && payload.updatedAt === shownState.updatedAt) {
+    // A mitad de la animacion y sin datos nuevos (p. ej. el aviso de
+    // "refrescando" del refresco al abrir): solo el marco; la animacion sigue.
+    shownState = payload;
+    renderChrome(payload);
+    return;
+  }
+  // Datos nuevos a mitad de la animacion: se anima desde donde empezo, no
+  // desde los valores finales de la animacion interrumpida.
+  const previous = animation && animation.from ? animation.from : shownState;
   shownState = payload;
   render(payload, previous);
 }
@@ -365,8 +399,11 @@ function animateNumber(node, from, to, format, finalText) {
   // El numero espera en su valor viejo mientras destella.
   node.textContent = format(from);
   flashThenMove(node, (plan) => {
+    const generation = animGeneration;
     let start = null;
     const step = (timestamp) => {
+      // Repintado o panel cerrado entretanto: este bucle ya no pinta nada.
+      if (generation !== animGeneration) return;
       if (start === null) start = timestamp;
       const t = Math.min(1, (timestamp - start) / plan.durationMs);
       if (t >= 1) {
@@ -375,9 +412,9 @@ function animateNumber(node, from, to, format, finalText) {
       }
       const eased = 1 - Math.pow(1 - t, 3);
       node.textContent = format(from + (to - from) * eased);
-      requestAnimationFrame(step);
+      frame(step);
     };
-    requestAnimationFrame(step);
+    frame(step);
   });
 }
 
@@ -391,7 +428,7 @@ function animateBar(fill, fromPct, toPct) {
   // Si venia casi vacia, arranca en un tramo visible (rate.startPct).
   fill.style.width = width(rateLib ? rateLib.startPct(fromPct, toPct) : fromPct);
   later(() => {
-    requestAnimationFrame(() => {
+    frame(() => {
       fill.style.width = width(toPct);
     });
   }, planFor(true).startMs);
@@ -508,19 +545,6 @@ function render(payload, previous) {
 
   cancelAnimations();
   rowsEl.textContent = '';
-
-  // El tope de altura lo pone el proceso principal (la pantalla menos la
-  // barra de tareas). La tarjeta CRECE hasta ese limite: el scroll solo
-  // sale si de verdad no cabe. Con un tope fijo mas bajo salia una barra
-  // por 3 o 4 pixeles.
-  const cardEl = document.querySelector('.card');
-  if (cardEl && payload.maxHeight) {
-    const max = `${payload.maxHeight}px`;
-    if (cardEl.style.maxHeight !== max) cardEl.style.maxHeight = max;
-  }
-
-  // Banner de actualizacion: cambia con el punto en que esta la instalacion.
-  renderUpdateBanner(payload);
 
   for (const provider of payload.providers || []) {
     const row = el('div', `row ${provider.status}`);
@@ -665,6 +689,38 @@ function render(payload, previous) {
 
     rowsEl.appendChild(row);
   }
+
+  // Datos nuevos animandose: hasta que acabe, un repintado sin datos nuevos
+  // no toca las filas y unos datos nuevos animan desde `previous`.
+  // (Solo si de verdad se programo algo: un dato que no cambia no anima.)
+  if (isNewData && animTimers.size > 0) {
+    animation = { from: previous };
+    later(() => {
+      animation = null;
+    }, planFor(true).totalMs);
+  }
+
+  renderChrome(payload);
+}
+
+/**
+ * Lo que rodea a las filas (tope de altura, aviso de actualizacion, pie,
+ * botones de refrescar y de la chincheta) y la medida para el proceso
+ * principal. Se repinta tambien a mitad de una animacion sin tocarla.
+ */
+function renderChrome(payload) {
+  // El tope de altura lo pone el proceso principal (la pantalla menos la
+  // barra de tareas). La tarjeta CRECE hasta ese limite: el scroll solo
+  // sale si de verdad no cabe. Con un tope fijo mas bajo salia una barra
+  // por 3 o 4 pixeles.
+  const cardEl = document.querySelector('.card');
+  if (cardEl && payload.maxHeight) {
+    const max = `${payload.maxHeight}px`;
+    if (cardEl.style.maxHeight !== max) cardEl.style.maxHeight = max;
+  }
+
+  // Banner de actualizacion: cambia con el punto en que esta la instalacion.
+  renderUpdateBanner(payload);
 
   updatedEl.textContent = payload.refreshing ? 'actualizando…' : relativeTime(payload.updatedAt);
   if (refreshEl) {

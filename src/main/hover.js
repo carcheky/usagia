@@ -1,7 +1,8 @@
 'use strict';
 
-// Deteccion de la zona del icono de bandeja para saber si el puntero esta
-// encima (y entonces mostrar la tarjeta).
+// Localiza el icono de la bandeja: es el ancla junto a la que se coloca el
+// panel (sin posicion guardada) y la zona donde, al entrar el raton, se
+// refrescan los datos del tooltip. El hover NO abre el panel: eso es un clic.
 //
 //  - macOS / Linux: Electron da el rectangulo real del icono (tray.getBounds).
 //  - Windows: el shell es dueno del icono, asi que se localiza por UI
@@ -96,6 +97,36 @@ function physicalToDip(rect) {
 }
 
 /**
+ * Elige el icono de la app entre los botones de la barra de tareas que
+ * devuelve find-tray-icon.ps1 (`{name, cls, x, y, w, h}`, pixeles fisicos).
+ *
+ * Solo cuentan los botones de la BANDEJA (`SystemTray.*`): si la app esta
+ * anclada a la barra de tareas, su boton de tarea tambien se llama
+ * "Usagia: ..." (`Taskbar.TaskListButtonAutomationPeer`) y va antes en el
+ * arbol. Antes se cogia ese, y el panel se colocaba, y medía el hover, sobre
+ * el boton anclado en vez de sobre el icono.
+ *
+ * @returns {{rect: object|null, hidden: boolean}} rect en pixeles fisicos.
+ *   Sin el icono en la bandeja visible: `hidden` y el area de la bandeja.
+ */
+function pickTrayIcon(buttons, marker = 'Usagia') {
+  const tray = (Array.isArray(buttons) ? buttons : []).filter(
+    (b) => b && typeof b.cls === 'string' && b.cls.startsWith('SystemTray') && Number(b.w) > 0
+  );
+  if (!tray.length) return { rect: null, hidden: false };
+  const wanted = String(marker).toLowerCase();
+  const icon = tray.find((b) => String(b.name || '').trimStart().toLowerCase().startsWith(wanted));
+  if (icon) {
+    return { rect: { x: icon.x, y: icon.y, width: icon.w, height: icon.h }, hidden: false };
+  }
+  const minX = Math.min(...tray.map((b) => b.x));
+  const minY = Math.min(...tray.map((b) => b.y));
+  const maxX = Math.max(...tray.map((b) => b.x + b.w));
+  const maxY = Math.max(...tray.map((b) => b.y + b.h));
+  return { rect: { x: minX, y: minY, width: maxX - minX, height: maxY - minY }, hidden: true };
+}
+
+/**
  * Rectangulo del icono de bandeja en coordenadas de pantalla (DIP).
  * @returns {Promise<{rect: object|null, hidden: boolean}>}
  */
@@ -111,27 +142,11 @@ async function getTrayAnchor(tray, marker = 'Usagia') {
 
     const generation = winGeneration;
     winPending = (async () => {
-      const res = await runPowerShell(['-Marker', marker]);
-      let rect = null;
-      let hidden = false;
-      let ttl = WIN_CACHE_FAIL_MS;
-
-      if (res && res.ok) {
-        rect = physicalToDip({ x: res.x, y: res.y, width: res.w, height: res.h });
-        hidden = false;
-        ttl = WIN_CACHE_MS;
-      } else if (res && res.hidden && res.trayW > 0) {
-        // El icono esta en "iconos ocultos": se usa el area de notificacion
-        // visible como aproximacion.
-        rect = physicalToDip({
-          x: res.trayX,
-          y: res.trayY,
-          width: res.trayW,
-          height: res.trayH,
-        });
-        hidden = true;
-        ttl = WIN_CACHE_HIDDEN_MS;
-      }
+      const res = await runPowerShell([]);
+      const picked = pickTrayIcon(res && res.buttons, marker);
+      const rect = picked.rect ? physicalToDip(picked.rect) : null;
+      const hidden = picked.hidden;
+      const ttl = !rect ? WIN_CACHE_FAIL_MS : hidden ? WIN_CACHE_HIDDEN_MS : WIN_CACHE_MS;
 
       // Si la cache se invalido mientras corria PowerShell, el resultado
       // puede estar caducado: no se guarda.
@@ -192,4 +207,4 @@ function taskbarFallbackRect() {
   return { x: x + width - 260, y: y + height, width: 260, height: taskbarHeight };
 }
 
-module.exports = { getTrayAnchor, inside, taskbarFallbackRect, invalidate };
+module.exports = { getTrayAnchor, pickTrayIcon, inside, taskbarFallbackRect, invalidate };

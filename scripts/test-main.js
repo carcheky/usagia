@@ -1,0 +1,654 @@
+'use strict';
+
+// El proceso principal ENTERO (src/main/main.js) con un Electron falso y un
+// reloj falso, en SECUENCIAS DE EVENTOS: clic en el icono, raton fuera,
+// arrastre, chincheta, reinicio, monitores, menu, ventana de ajustes y
+// actualizaciones. Es lo que las suites de funciones puras no ven: como se
+// enganchan entre si.
+//
+// Modelo del panel (definitivo):
+//   - hover sobre el icono: solo el tooltip nativo;
+//   - clic en el icono: abre el panel; el siguiente clic lo cierra. NO hay
+//     ningun cierre automatico;
+//   - chincheta: siempre encima (alwaysOnTop) o no; nada que ver con cerrar;
+//   - la posicion arrastrada se guarda y se respeta al reabrir y al reiniciar.
+//
+// Node PURO: lo lanza scripts/test.js (npm test). Sin red (fetch simulado),
+// sin PowerShell (getTrayAnchor sustituido) y con HOME falso. La plataforma
+// se fija en 'linux' para que el resultado no dependa de la maquina.
+
+const fs = require('fs');
+const path = require('path');
+const Module = require('module');
+const t = require('./test-lib');
+
+const home = t.fakeHome('usagia-main');
+const { assert } = t;
+const SRC = path.join(__dirname, '..', 'src');
+const root = path.join(SRC, 'main');
+Object.defineProperty(process, 'platform', { value: 'linux' });
+
+/* --------------------------------------------------------- reloj falso */
+
+let now = Date.UTC(2026, 11, 6, 17, 28, 17);
+const timers = new Map();
+let seq = 0;
+Date.now = () => now;
+global.setTimeout = (fn, ms, ...args) => {
+  const id = ++seq;
+  timers.set(id, { fn: () => fn(...args), at: now + Math.max(0, Number(ms) || 0), every: 0 });
+  return id;
+};
+global.setInterval = (fn, ms, ...args) => {
+  const id = ++seq;
+  timers.set(id, { fn: () => fn(...args), at: now + ms, every: Math.max(1, ms) });
+  return id;
+};
+global.clearTimeout = (id) => timers.delete(id);
+global.clearInterval = global.clearTimeout;
+
+const flush = async () => {
+  for (let i = 0; i < 30; i += 1) await new Promise((resolve) => setImmediate(resolve));
+};
+
+/** Avanza el reloj `ms` ejecutando, en orden, los temporizadores que venzan. */
+async function advance(ms) {
+  if (!Number.isFinite(ms) || ms < 0) throw new Error(`advance(${ms}): tiempo invalido`);
+  const end = now + ms;
+  for (;;) {
+    let next = null;
+    for (const entry of timers) if (entry[1].at <= end && (!next || entry[1].at < next[1].at)) next = entry;
+    if (!next) break;
+    const [id, timer] = next;
+    now = timer.at;
+    if (timer.every) timer.at += timer.every;
+    else timers.delete(id);
+    timer.fn();
+    await flush();
+  }
+  now = end;
+  await flush();
+}
+
+/* ------------------------------------------------------ Electron falso */
+
+const PRIMARY = {
+  id: 1,
+  scaleFactor: 1,
+  bounds: { x: 0, y: 0, width: 2560, height: 1080 },
+  workArea: { x: 0, y: 0, width: 2560, height: 1032 },
+};
+const SECOND = {
+  id: 2,
+  scaleFactor: 1,
+  bounds: { x: 2560, y: 0, width: 1920, height: 1080 },
+  workArea: { x: 2560, y: 0, width: 1920, height: 1040 },
+};
+
+const inArea = (box, area) =>
+  box.x >= area.x &&
+  box.y >= area.y &&
+  box.x + box.width <= area.x + area.width &&
+  box.y + box.height <= area.y + area.height;
+
+function makeElectron(userData, displays) {
+  const fake = { ipc: {}, handles: {}, opened: [], windows: [], trays: [], screenHandlers: {}, displays, cursor: { x: 300, y: 300 } };
+  const nearest = (point) =>
+    fake.displays.find((d) => point.x >= d.bounds.x && point.x < d.bounds.x + d.bounds.width &&
+      point.y >= d.bounds.y && point.y < d.bounds.y + d.bounds.height) || fake.displays[0];
+
+  class BrowserWindow {
+    constructor(options) {
+      this.options = options;
+      this.box = { x: 0, y: 0, width: options.width, height: options.height };
+      this.shown = false;
+      this.aot = Boolean(options.alwaysOnTop);
+      this.aotLevel = null;
+      this.ignoring = null;
+      this.sent = [];
+      this.raised = 0;
+      this.webContents = { on() {}, send: (channel, payload) => this.sent.push([channel, payload]), isDestroyed: () => false };
+      fake.windows.push(this);
+    }
+    setIgnoreMouseEvents(value) { this.ignoring = value; }
+    setAlwaysOnTop(value, level) { this.aot = Boolean(value); this.aotLevel = value ? level || null : null; }
+    isAlwaysOnTop() { return this.aot; }
+    loadURL() {}
+    on() {}
+    once() {}
+    removeMenu() {}
+    isDestroyed() { return false; }
+    isVisible() { return this.shown; }
+    showInactive() { this.shown = true; }
+    show() { this.shown = true; }
+    hide() { this.shown = false; }
+    focus() {}
+    moveTop() { this.raised += 1; }
+    close() {}
+    getBounds() { return { ...this.box }; }
+    setBounds(box) { this.box = { ...this.box, ...box }; }
+    getSize() { return [this.box.width, this.box.height]; }
+    getPosition() { return [this.box.x, this.box.y]; }
+    setSize(width, height) { Object.assign(this.box, { width, height }); }
+    setFocusable() {}
+  }
+
+  fake.electron = {
+    app: {
+      whenReady: () => Promise.resolve(),
+      on() {},
+      requestSingleInstanceLock: () => true,
+      getVersion: () => '1.0.0-beta.0100',
+      getPath: () => userData,
+      setPath() {},
+      isPackaged: false,
+      quit() {},
+      exit() {},
+      commandLine: { appendSwitch() {} },
+      dock: null,
+    },
+    Tray: class {
+      constructor() {
+        this.handlers = {};
+        this.tip = '';
+        fake.trays.push(this);
+      }
+      on(event, fn) { this.handlers[event] = fn; }
+      setToolTip(text) { this.tip = text; }
+      setImage() {}
+      popUpContextMenu(menu) { this.lastMenu = menu; }
+    },
+    BrowserWindow,
+    Menu: { buildFromTemplate: (items) => items },
+    screen: {
+      getCursorScreenPoint: () => ({ ...fake.cursor }),
+      getPrimaryDisplay: () => fake.displays[0],
+      getAllDisplays: () => fake.displays.slice(),
+      getDisplayMatching: (rect) => nearest({ x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }),
+      getDisplayNearestPoint: (point) => nearest(point),
+      on: (event, fn) => { fake.screenHandlers[event] = fn; },
+    },
+    nativeImage: { createFromPath: () => ({ setTemplateImage() {} }) },
+    ipcMain: {
+      on: (channel, fn) => { fake.ipc[channel] = fn; },
+      handle: (channel, fn) => { fake.handles[channel] = fn; },
+    },
+    shell: { openExternal: (url) => fake.opened.push(url), openPath() {}, showItemInFolder() {} },
+    protocol: { registerSchemesAsPrivileged() {}, handle() {} },
+    // La descarga de la actualizacion: una peticion que no termina nunca (se
+    // queda en "downloading", que es lo que se comprueba).
+    net: { request: () => ({ on() {}, end() {}, abort() {} }) },
+    Notification: class { static isSupported() { return false; } },
+    safeStorage: { isEncryptionAvailable: () => false },
+  };
+  return fake;
+}
+
+const resolveFilename = Module._resolveFilename;
+Module._resolveFilename = function (request, ...rest) {
+  return request === 'electron' ? 'electron' : resolveFilename.call(this, request, ...rest);
+};
+require.cache.electron = { id: 'electron', filename: 'electron', loaded: true, exports: {} };
+
+/* ------------------------------------------------------------ arranque */
+
+const ICON = { x: 2026, y: 1032, width: 32, height: 48 };
+const OVER_ICON = { x: ICON.x + 10, y: ICON.y + 10 };
+const AWAY = { x: 300, y: 300 };
+const BASE = { accounts: [{ id: 'mm', provider: 'minimax', label: 'MM', enabled: false }], updateCheck: false };
+const RELEASE = {
+  tag_name: 'v1.0.0-beta.0200',
+  prerelease: true,
+  html_url: 'https://github.com/carcheky/usagia/releases/tag/v1.0.0-beta.0200',
+  assets: [{ name: 'Usagia-1.0.0-beta.0200-linux-x86_64.AppImage', size: 10, browser_download_url: 'https://x/a' }],
+};
+
+let userData = null;
+
+/**
+ * Arranca main.js de cero. `config` escribe el config.json (arranque
+ * limpio); `restart: true` conserva la carpeta de datos (reinicio simulado).
+ */
+async function boot({ config: initial = BASE, restart = false, displays = [PRIMARY], packaged = false, fetch } = {}) {
+  timers.clear();
+  for (const key of Object.keys(require.cache)) if (key.startsWith(SRC)) delete require.cache[key];
+  if (!restart) {
+    userData = fs.mkdtempSync(path.join(home, 'userData-'));
+    fs.writeFileSync(path.join(userData, 'config.json'), JSON.stringify(initial, null, 2));
+  }
+  const fake = makeElectron(userData, displays.slice());
+  fake.electron.app.isPackaged = packaged;
+  require.cache.electron.exports = fake.electron;
+  fake.fetchCalls = [];
+  global.fetch = async (url, options) => {
+    fake.fetchCalls.push(String(url));
+    if (fetch) return fetch(url, options);
+    throw new Error('sin red en las pruebas');
+  };
+  fake.anchorCalls = 0;
+  const hover = require(path.join(root, 'hover'));
+  hover.getTrayAnchor = async () => {
+    fake.anchorCalls += 1;
+    return { rect: ICON, hidden: false };
+  };
+  require(path.join(root, 'main.js'));
+  await flush();
+  await advance(10);
+  const card = require(path.join(root, 'card'));
+  const config = require(path.join(root, 'config'));
+  const panelLogic = require(path.join(root, 'panel-logic'));
+  const h = {
+    ...fake,
+    card,
+    config,
+    panelLogic,
+    get anchorCalls() {
+      return fake.anchorCalls;
+    },
+    win: () => fake.windows[0],
+    tray: () => fake.trays[0],
+    visible: () => card.isVisible(),
+    setCursor: (point) => { fake.cursor = { ...point }; },
+    disk: () => JSON.parse(fs.readFileSync(path.join(userData, 'config.json'), 'utf8')),
+    lastState: () => {
+      const states = fake.windows[0].sent.filter(([channel]) => channel === 'state');
+      return states.length ? states[states.length - 1][1] : null;
+    },
+    menu: () => {
+      fake.trays[0].handlers['right-click']();
+      return fake.trays[0].lastMenu;
+    },
+    menuItem: (re) => h.menu().find((item) => re.test(item.label || '')),
+  };
+  return h;
+}
+
+/** Clic en el icono: el raton esta encima (y fuera del filtro del doble clic). */
+async function click(h) {
+  h.setCursor(OVER_ICON);
+  await advance(450);
+  h.tray().handlers.click();
+  await flush();
+  await advance(150);
+}
+
+const cardPoint = (h) => {
+  const box = h.card.bounds();
+  return { x: box.x + 60, y: box.y + 40 };
+};
+
+/** Arrastra el panel `dx`,`dy` (mousedown, movimientos, mouseup). */
+async function drag(h, dx, dy) {
+  const start = cardPoint(h);
+  h.setCursor(start);
+  await advance(150);
+  h.ipc['card:drag-start']({}, start);
+  for (let i = 1; i <= 4; i += 1) {
+    const point = { x: start.x + (dx * i) / 4, y: start.y + (dy * i) / 4 };
+    h.setCursor(point);
+    h.ipc['card:drag-move']({}, point);
+    await advance(50);
+  }
+  h.ipc['card:drag-end']({});
+  await flush();
+}
+
+const okReleases = async () => ({ ok: true, status: 200, text: async () => JSON.stringify([RELEASE]) });
+
+/* -------------------------------------------- clic abre, clic cierra */
+
+t.section('panel: clic abre, clic cierra, y nada lo cierra solo:');
+
+t.check('clic -> apartar el raton -> 10 min -> sigue abierto (no hay cierre automatico)', async () => {
+  const h = await boot();
+  await click(h);
+  assert.strictEqual(h.visible(), true, 'el clic lo abre');
+  h.setCursor(AWAY);
+  await advance(10 * 60 * 1000);
+  assert.strictEqual(h.visible(), true, '10 min con el raton lejos y sigue abierto');
+});
+
+t.check('clic -> clic -> cerrado', async () => {
+  const h = await boot();
+  await click(h);
+  assert.strictEqual(h.visible(), true);
+  await click(h);
+  assert.strictEqual(h.visible(), false, 'el segundo clic lo cierra');
+});
+
+t.check('el hover sobre el icono no abre el panel (solo el tooltip nativo)', async () => {
+  const h = await boot();
+  h.setCursor(OVER_ICON);
+  await advance(5000);
+  assert.strictEqual(h.visible(), false);
+  assert.ok(h.tray().tip.startsWith('Usagia'), `tooltip: ${JSON.stringify(h.tray().tip)}`);
+});
+
+t.check('un clic dentro del panel (mousedown + mouseup) y apartar: sigue abierto y vuelve a dejar pasar los clics', async () => {
+  const h = await boot();
+  await click(h);
+  h.setCursor(cardPoint(h));
+  await advance(300);
+  assert.strictEqual(h.win().ignoring, false, 'con el raton encima es interactivo');
+  h.ipc['card:drag-start']({}, cardPoint(h));
+  h.ipc['card:drag-end']({});
+  h.setCursor(AWAY);
+  await advance(6300);
+  assert.strictEqual(h.visible(), true);
+  assert.strictEqual(h.win().ignoring, true, 'fuera, click-through otra vez');
+});
+
+t.check('mousedown sin mouseup: el arrastre caduca y el panel deja de tapar los clics', async () => {
+  const h = await boot();
+  await click(h);
+  h.setCursor(cardPoint(h));
+  await advance(300);
+  h.ipc['card:drag-start']({}, cardPoint(h));
+  h.setCursor(AWAY);
+  await advance(h.panelLogic.DRAG_IDLE_MS + 500);
+  assert.strictEqual(h.card.isDragging(), false, 'el arrastre colgado caduca');
+  assert.strictEqual(h.win().ignoring, true, 'y la ventana vuelve a ser click-through');
+  assert.strictEqual(h.visible(), true, 'sin cerrarse');
+});
+
+t.check('clic en el icono a mitad de arrastre: se cierra, el arrastre se olvida y un drag-move tardio no mueve', async () => {
+  const h = await boot();
+  await click(h);
+  h.setCursor(cardPoint(h));
+  await advance(300);
+  h.ipc['card:drag-start']({}, cardPoint(h));
+  await click(h);
+  assert.strictEqual(h.visible(), false);
+  assert.strictEqual(h.card.isDragging(), false);
+  const before = h.card.bounds();
+  h.ipc['card:drag-move']({}, { x: 10, y: 10 });
+  assert.deepStrictEqual(h.card.bounds(), before, 'no se mueve');
+});
+
+t.check('el ancla se busca al abrir, pero NO con el panel a la vista (tooltip vacio = icono "oculto")', async () => {
+  const h = await boot();
+  const before = h.anchorCalls;
+  await click(h);
+  assert.ok(h.anchorCalls > before, 'al abrir con clic se busca el icono');
+  const opened = h.anchorCalls;
+  await advance(35000);
+  assert.strictEqual(h.visible(), true);
+  assert.strictEqual(h.anchorCalls, opened, 'con el panel abierto no se vuelve a buscar');
+});
+
+/* ---------------------------------------------------------- chincheta */
+
+t.section('chincheta: siempre encima, o no:');
+
+t.check('al arrancar sin chincheta la ventana NO va siempre encima, pero sale arriba al abrirla', async () => {
+  const h = await boot();
+  assert.strictEqual(h.win().aot, false, 'sin chincheta, alwaysOnTop false');
+  await click(h);
+  assert.ok(h.win().raised > 0, 'al abrir se trae al frente (moveTop)');
+});
+
+t.check('chincheta -> alwaysOnTop true (screen-saver); quitarla -> false; se guarda', async () => {
+  const h = await boot();
+  await click(h);
+  h.ipc['card:pin']({});
+  assert.strictEqual(h.win().aot, true);
+  assert.strictEqual(h.win().aotLevel, 'screen-saver');
+  assert.strictEqual(h.disk().pinned, true, 'en disco');
+  assert.strictEqual(h.lastState().pinned, true, 'el boton lo refleja');
+  h.ipc['card:pin']({});
+  assert.strictEqual(h.win().aot, false);
+  assert.strictEqual(h.disk().pinned, false);
+  assert.strictEqual(h.lastState().pinned, false);
+});
+
+t.check('la chincheta sobrevive a un reinicio: la ventana nace siempre encima y el boton sale pulsado', async () => {
+  let h = await boot();
+  h.ipc['card:pin']({});
+  h = await boot({ restart: true });
+  assert.strictEqual(h.win().aot, true, 'tras reiniciar, alwaysOnTop true');
+  assert.strictEqual(h.card.isPinned(), true);
+  await click(h);
+  assert.strictEqual(h.lastState().pinned, true, 'el primer estado al abrir ya lleva pinned');
+});
+
+t.check('fijado tampoco se cierra solo; el clic en el icono lo cierra igual', async () => {
+  const h = await boot({ config: { ...BASE, pinned: true } });
+  await click(h);
+  h.setCursor(AWAY);
+  await advance(60000);
+  assert.strictEqual(h.visible(), true);
+  await click(h);
+  assert.strictEqual(h.visible(), false);
+});
+
+/* ------------------------------------------------------------ posicion */
+
+t.section('posicion del panel: se guarda, se respeta y se recoloca:');
+
+t.check('sin posicion guardada se coloca junto al icono', async () => {
+  const h = await boot();
+  await click(h);
+  const box = h.card.bounds();
+  assert.strictEqual(box.x + box.width, ICON.x + ICON.width + 6, 'alineado a la derecha del icono');
+  assert.ok(box.y + box.height <= ICON.y, 'encima de la barra');
+});
+
+t.check('arrastrar -> cerrar -> reabrir: misma posicion (con chincheta o sin ella)', async () => {
+  const h = await boot();
+  await click(h);
+  await drag(h, -800, -400);
+  const moved = h.card.bounds();
+  assert.deepStrictEqual(h.disk().panelPosition, { x: moved.x, y: moved.y }, 'se guarda en config.json');
+  await click(h);
+  assert.strictEqual(h.visible(), false);
+  await click(h);
+  assert.deepStrictEqual(h.card.bounds(), moved, 'reabierto donde se dejo');
+  h.ipc['card:pin']({});
+  await click(h);
+  await click(h);
+  assert.deepStrictEqual(h.card.bounds(), moved, 'fijado, tambien');
+});
+
+t.check('reinicio simulado -> misma posicion', async () => {
+  let h = await boot();
+  await click(h);
+  await drag(h, -700, -300);
+  const moved = h.card.bounds();
+  h = await boot({ restart: true });
+  await click(h);
+  assert.strictEqual(h.card.bounds().x, moved.x);
+  assert.strictEqual(h.card.bounds().y, moved.y);
+});
+
+t.check('la posicion guardada en un monitor que ya no existe se recoloca dentro del workArea', async () => {
+  const h = await boot({ config: { ...BASE, panelPosition: { x: 3500, y: 300 } } });
+  await click(h);
+  const box = h.card.bounds();
+  assert.ok(inArea(box, PRIMARY.workArea), `dentro de la pantalla: ${JSON.stringify(box)}`);
+});
+
+t.check('una posicion medio fuera de un monitor que si existe se ajusta a su workArea', async () => {
+  const h = await boot({ config: { ...BASE, panelPosition: { x: 4400, y: 1000 } }, displays: [PRIMARY, SECOND] });
+  await click(h);
+  const box = h.card.bounds();
+  assert.ok(inArea(box, SECOND.workArea), `dentro del segundo monitor: ${JSON.stringify(box)}`);
+});
+
+t.check('monitor quitado con el panel abierto encima -> vuelve dentro del workArea', async () => {
+  const h = await boot({ displays: [PRIMARY, SECOND] });
+  await click(h);
+  await drag(h, 1600, -300); // al segundo monitor
+  assert.ok(h.card.bounds().x >= SECOND.bounds.x, 'esta en el segundo monitor');
+  h.displays.splice(1, 1);
+  h.screenHandlers['display-removed']();
+  await flush();
+  assert.ok(inArea(h.card.bounds(), PRIMARY.workArea), `recolocado: ${JSON.stringify(h.card.bounds())}`);
+});
+
+t.check('cambio de resolucion (display-metrics-changed) -> sigue dentro del workArea', async () => {
+  const h = await boot();
+  await click(h);
+  await drag(h, -1500, -500);
+  h.displays[0] = { ...PRIMARY, bounds: { x: 0, y: 0, width: 1280, height: 720 }, workArea: { x: 0, y: 0, width: 1280, height: 680 } };
+  h.screenHandlers['display-metrics-changed']();
+  await flush();
+  assert.ok(inArea(h.card.bounds(), h.displays[0].workArea), JSON.stringify(h.card.bounds()));
+});
+
+t.check('menu "Colocar junto al icono": borra la posicion guardada y vuelve al ancla', async () => {
+  const h = await boot();
+  await click(h);
+  const atIcon = h.card.bounds();
+  await drag(h, -900, -400);
+  assert.notDeepStrictEqual(h.card.bounds(), atIcon);
+  const item = h.menuItem(/^Colocar junto al icono$/);
+  assert.ok(item, 'el menu tiene la entrada');
+  item.click();
+  assert.deepStrictEqual(h.card.bounds(), atIcon, 'abierto: vuelve al ancla ya');
+  assert.strictEqual(h.disk().panelPosition, null, 'y se borra de config.json');
+  await click(h);
+  await click(h);
+  assert.deepStrictEqual(h.card.bounds(), atIcon, 'y al reabrir sigue junto al icono');
+});
+
+/* ---------------------------------------------------------- menu */
+
+t.section('menu del icono:');
+
+t.check('sin entradas duplicadas: un solo "Refrescar ahora" y ningun "Actualizar datos"', async () => {
+  const h = await boot();
+  const labels = h.menu().map((item) => item.label).filter(Boolean);
+  assert.strictEqual(labels.filter((l) => l === 'Refrescar ahora').length, 1);
+  assert.ok(!labels.includes('Actualizar datos'), labels.join(' | '));
+  assert.strictEqual(new Set(labels).size, labels.length, `repetidas: ${labels.join(' | ')}`);
+});
+
+/* -------------------------------------------------- actualizaciones */
+
+t.section('actualizaciones (menu y ventana de ajustes):');
+
+t.check('"Buscar ahora" de los ajustes pasa por el proceso principal (fase available) y usa el canal elegido', async () => {
+  const h = await boot({ config: { ...BASE, updateCheck: true, updateAutoDownload: false, updateChannel: 'stable' }, fetch: okReleases });
+  const result = await h.handles['settings:checkUpdates']({}, 'beta');
+  assert.strictEqual(result.available, true, 'con el canal del desplegable (beta) la encuentra');
+  assert.strictEqual(result.latest.version, '1.0.0-beta.0200');
+  const snap = await h.handles['settings:get']({});
+  assert.strictEqual(snap.update.phase, 'available', 'el estado del proceso principal cambia');
+  assert.strictEqual(snap.update.version, '1.0.0-beta.0200');
+  assert.ok(h.menuItem(/^(Actualizar a|Descargar) 1\.0\.0-beta\.0200/), 'y el menu lo ofrece');
+});
+
+t.check('menu "Actualizar a X" con la fase available -> empieza la descarga', async () => {
+  process.env.APPIMAGE = '/tmp/Usagia.AppImage';
+  try {
+    const h = await boot({ config: { ...BASE, updateCheck: true, updateAutoDownload: false }, packaged: true, fetch: okReleases });
+    await advance(6000); // la comprobacion de arranque (5 s)
+    assert.strictEqual((await h.handles['settings:get']({})).update.phase, 'available');
+    const item = h.menuItem(/^Actualizar a 1\.0\.0-beta\.0200$/);
+    assert.ok(item, 'sale "Actualizar a"');
+    item.click();
+    await flush();
+    assert.strictEqual((await h.handles['settings:get']({})).update.phase, 'downloading');
+  } finally {
+    delete process.env.APPIMAGE;
+  }
+});
+
+t.check('updateCheck apagado: "Buscar actualizaciones" del menu SI pregunta (manual)', async () => {
+  const h = await boot({ config: { ...BASE, updateCheck: false }, fetch: okReleases });
+  await advance(10 * 1000);
+  assert.strictEqual(h.fetchCalls.length, 0, 'apagado: nada automatico');
+  h.menuItem(/^Buscar actualizaciones$/).click();
+  await advance(10);
+  assert.strictEqual(h.fetchCalls.filter((u) => u.includes('api.github.com')).length, 1, 'el manual hace la peticion');
+  assert.strictEqual((await h.handles['settings:get']({})).update.phase, 'available');
+});
+
+t.check('updateCheck apagado: "Buscar ahora" de los ajustes tambien funciona', async () => {
+  const h = await boot({ config: { ...BASE, updateCheck: false }, fetch: okReleases });
+  const result = await h.handles['settings:checkUpdates']({}, 'auto');
+  assert.strictEqual(result.available, true);
+  assert.strictEqual(h.fetchCalls.length, 1);
+});
+
+t.check('apagar updateCheck no borra el aviso que ya habia', async () => {
+  const h = await boot({ config: { ...BASE, updateCheck: true, updateAutoDownload: false }, fetch: okReleases });
+  await advance(6000);
+  await h.handles['settings:save']({}, { accounts: BASE.accounts, general: { updateCheck: false } });
+  await advance(10);
+  h.menuItem(/^Buscar actualizaciones$/).click();
+  await advance(10);
+  await click(h);
+  const state = h.lastState();
+  assert.strictEqual(state.updateInfo && state.updateInfo.version, '1.0.0-beta.0200');
+  assert.strictEqual(state.updateState.phase, 'available');
+});
+
+t.check('modo debug: el hover no comprueba; abrir con clic si, y reabrir antes de 1 min no repite', async () => {
+  const h = await boot({ config: { ...BASE, updateCheck: true, debug: true }, fetch: async () => ({ ok: true, status: 200, text: async () => '[]' }) });
+  h.setCursor(OVER_ICON);
+  await advance(500);
+  assert.strictEqual(h.fetchCalls.length, 0, 'hover: ni abre ni comprueba');
+  await click(h);
+  assert.strictEqual(h.fetchCalls.length, 1, 'abrir con clic en modo debug comprueba');
+  await click(h);
+  await click(h);
+  assert.strictEqual(h.fetchCalls.length, 1, 'reabrir antes de 1 min no repite');
+});
+
+/* -------------------------------------------------- ventana de ajustes */
+
+t.section('ventana de ajustes y configuracion:');
+
+t.check('un campo vacio (refreshSeconds) no cambia el valor: ni 0 ni un defecto silencioso', async () => {
+  const h = await boot({ config: { ...BASE, refreshSeconds: 300 } });
+  for (const empty of [null, '', Number('')]) {
+    const result = await h.handles['settings:save']({}, { accounts: BASE.accounts, general: { refreshSeconds: empty } });
+    assert.strictEqual(result.ok, true);
+    assert.strictEqual(h.config.load().refreshSeconds, 300, `vacio (${JSON.stringify(empty)}) no cambia`);
+    assert.strictEqual(h.disk().refreshSeconds, 300);
+  }
+  await h.handles['settings:save']({}, { accounts: BASE.accounts, general: { refreshSeconds: 90 } });
+  assert.strictEqual(h.config.load().refreshSeconds, 90, 'un valor de verdad si se guarda');
+});
+
+t.check('claves obsoletas (hoverMode, showOnHover, hoverCloseDelayMs): fuera al leer y al guardar', async () => {
+  const h = await boot({ config: { ...BASE, hoverMode: 'tooltip', showOnHover: true, hoverCloseDelayMs: 1000 } });
+  const cfg = h.config.load();
+  for (const key of ['hoverMode', 'showOnHover', 'hoverCloseDelayMs']) {
+    assert.ok(!(key in cfg), `${key} no se lee`);
+  }
+  h.ipc['card:pin']({});
+  const disk = h.disk();
+  for (const key of ['hoverMode', 'showOnHover', 'hoverCloseDelayMs']) {
+    assert.ok(!(key in disk), `${key} desaparece del fichero al guardar`);
+  }
+  await h.handles['settings:save']({}, { accounts: BASE.accounts, general: { hoverCloseDelayMs: 500 } });
+  assert.ok(!('hoverCloseDelayMs' in h.disk()), 'los ajustes no lo vuelven a meter');
+  assert.ok(!('hoverCloseDelayMs' in (await h.handles['settings:get']({})).general), 'ni la ventana lo pinta');
+});
+
+/* ------------------------------------------------------------- trazas */
+
+t.section('trazas en debug.log (modo debug):');
+
+t.check('abrir, fijar, mover, colocar junto al icono y cerrar quedan en debug.log', async () => {
+  const h = await boot({ config: { ...BASE, debug: true } });
+  await click(h);
+  h.ipc['card:pin']({});
+  await drag(h, -500, -200);
+  h.menuItem(/^Colocar junto al icono$/).click();
+  await click(h);
+  const events = fs
+    .readFileSync(path.join(userData, 'debug.log'), 'utf8')
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => JSON.parse(line).panel)
+    .filter(Boolean);
+  for (const name of ['ancla', 'abierto-con-clic', 'fijar', 'arrastre-inicio', 'arrastre-fin', 'posicion-guardada', 'colocar-junto-al-icono', 'cerrado-con-clic']) {
+    assert.ok(events.includes(name), `falta ${name} en ${JSON.stringify(events)}`);
+  }
+  assert.ok(!events.some((e) => /cierre/.test(e)), 'ya no hay trazas de cierre automatico');
+});
+
+t.finish('OK: el proceso principal hace lo que promete el panel', () => t.removeDir(home));

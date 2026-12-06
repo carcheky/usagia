@@ -8,13 +8,16 @@ const crypto = require('./crypto');
 const DEFAULTS = {
   // Cada cuánto se refrescan los datos en segundo plano (segundos).
   refreshSeconds: 120,
-  // Segundos sin mover el ratón dentro de la zona del icono para cerrar la tarjeta.
-  hoverCloseDelayMs: 6000,
-  // «Fijar» el panel: siempre encima y sin cierre automatico (ni por el cierre
-  // diferido ni por perder el foco). Se alterna desde el boton del panel.
-  // El raton ya no tiene ajustes: hover = tooltip del sistema, clic = abre o
-  // cierra el panel (`hoverMode` y `showOnHover` desaparecen, ver normalize()).
+  // Chincheta del panel: true = siempre encima (alwaysOnTop). No tiene nada
+  // que ver con cerrarlo: el panel solo se abre y se cierra con un clic en el
+  // icono, nunca solo. El raton no tiene ajustes: hover = tooltip del sistema
+  // (`hoverMode`, `showOnHover` y `hoverCloseDelayMs` desaparecen, ver
+  // normalize()).
   pinned: false,
+  // Donde dejo el usuario el panel al arrastrarlo ({x, y} en DIP), o null =
+  // junto al icono. Se respeta al reabrir y al reiniciar (ajustado a una
+  // pantalla que exista); «Colocar junto al icono» lo borra.
+  panelPosition: null,
   // Ajustes de una sola vez ya aplicados (ver migrate()).
   migrations: {},
   // Modo debug: guarda las respuestas de los proveedores en debug.log.
@@ -44,7 +47,8 @@ const DEFAULTS = {
 
 // Claves de configuraciones antiguas que ya no existen: se descartan al leer
 // (y desaparecen del fichero en el siguiente guardado).
-const OBSOLETE_KEYS = ['hoverMode', 'showOnHover'];
+// `hoverCloseDelayMs` era el cierre diferido del panel, que ya no existe.
+const OBSOLETE_KEYS = ['hoverMode', 'showOnHover', 'hoverCloseDelayMs'];
 
 let cache = null;
 
@@ -145,25 +149,23 @@ function encryptAccounts(accounts) {
 }
 
 /**
- * Migraciones de una sola vez sobre el fichero leído. El indicador se escribe
- * siempre, así un valor elegido a mano después no se vuelve a tocar.
- * - hoverCloseDelay6s: el cierre pasó de 400 ms a 6000 ms; quien tenía 400
- *   (el antiguo defecto) pasa a 6000. Cualquier otro valor, incluido 0, se respeta.
- *
- * La migración `hoverModeFromShowOnHover` ya no existe: `hoverMode` y
- * `showOnHover` se descartan en `normalize()` (el ratón no tiene ajustes). Un
- * indicador `hoverModeFromShowOnHover` que quede en un fichero viejo es
- * inofensivo y se conserva tal cual.
+ * Migraciones de una sola vez sobre el fichero leído. Ahora mismo no queda
+ * ninguna: `hoverCloseDelay6s` (el cierre diferido) y `hoverModeFromShowOnHover`
+ * ya no existen, porque sus claves se descartan en `normalize()`. Los
+ * indicadores que queden en un fichero viejo son inofensivos y se conservan.
  */
 function migrate(file) {
   const done = file.migrations && typeof file.migrations === 'object' ? { ...file.migrations } : {};
-  const out = { ...file };
-  if (done.hoverCloseDelay6s !== true && out.hoverCloseDelayMs === 400) {
-    out.hoverCloseDelayMs = DEFAULTS.hoverCloseDelayMs;
-  }
-  done.hoverCloseDelay6s = true;
-  out.migrations = done;
-  return out;
+  return { ...file, migrations: done };
+}
+
+/** `panelPosition` valido: {x, y} finitos (redondeados), o null. */
+function normalizePosition(value) {
+  if (!value || typeof value !== 'object') return null;
+  const x = Number(value.x);
+  const y = Number(value.y);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+  return { x: Math.round(x), y: Math.round(y) };
 }
 
 /** Rellena los huecos y normaliza los tipos del archivo de configuración. */
@@ -192,6 +194,7 @@ function normalize(file, decrypt = true) {
   }
   // `pinned` solo vale si es true; cualquier otra cosa es false.
   base.pinned = base.pinned === true;
+  base.panelPosition = normalizePosition(base.panelPosition);
   // Ajustes del raton eliminados: se borran de la configuracion en memoria
   // (y del archivo en el siguiente guardado) para que nadie los lea.
   for (const key of OBSOLETE_KEYS) delete base[key];

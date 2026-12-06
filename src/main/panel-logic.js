@@ -1,14 +1,16 @@
 'use strict';
 
 /**
- * Reglas puras del panel (sin Electron, probadas en scripts/test-local.js).
+ * Reglas puras del panel (sin Electron, probadas en scripts/test-local.js y,
+ * enganchadas al proceso principal, en scripts/test-main.js).
  *
- * Comportamiento fijo del raton sobre el icono de la bandeja:
- *   - pasar el raton  -> solo el tooltip nativo del sistema;
- *   - clic en el icono -> abre o cierra el panel (siempre, aunque este fijado).
- *
- * "Fijar" (`pinned` en la configuracion) = siempre encima y sin cierre
- * automatico: ni el cierre diferido ni perder el foco lo cierran.
+ * Comportamiento fijo:
+ *   - pasar el raton por el icono -> solo el tooltip nativo del sistema;
+ *   - clic en el icono -> abre el panel; el siguiente clic lo cierra. NO hay
+ *     ningun cierre automatico (ni diferido, ni por foco, ni por clic fuera);
+ *   - chincheta (`pinned`) -> siempre encima (alwaysOnTop) o no. Nada mas;
+ *   - posicion: la que deje el usuario al arrastrarlo (`panelPosition`), que
+ *     se respeta al reabrir y al reiniciar, ajustada a una pantalla que exista.
  */
 
 /** Pagina de releases: la unica URL externa que abre el boton «Releases». */
@@ -30,13 +32,25 @@ function normalizePinned(value) {
 }
 
 /**
- * ¿Hay que cerrar el panel por el cierre diferido (el raton salio del icono y
- * de la tarjeta)? Nunca si esta fijado, ni si no esta visible, ni si el
- * puntero sigue sobre el icono o sobre la tarjeta.
+ * Un arrastre sin `card:drag-start`/`card:drag-move` en este tiempo se da por
+ * terminado. Red de seguridad: si se pierde el `mouseup` (y con el el
+ * `card:drag-end`), `dragging` se quedaba activo para siempre y la ventana
+ * seguia tapando los clics (no volvia a ser click-through).
  */
-function debeCerrarPorInactividad({ pinned, visible, overIcon, overCard, dragging }) {
-  if (!visible || pinned || dragging) return false;
-  return !overIcon && !overCard;
+const DRAG_IDLE_MS = 2000;
+
+/**
+ * ¿Sigue vigente el arrastre? Solo si hubo actividad (inicio o movimiento)
+ * hace menos de `maxIdleMs`.
+ *
+ * @param {object} e
+ * @param {{lastAt: number}|null} e.drag arrastre en curso
+ * @param {number} e.now reloj
+ * @param {number} [e.maxIdleMs]
+ */
+function arrastreVigente({ drag, now, maxIdleMs = DRAG_IDLE_MS }) {
+  if (!drag || !Number.isFinite(drag.lastAt)) return false;
+  return now - drag.lastAt < maxIdleMs;
 }
 
 /**
@@ -51,8 +65,8 @@ function dragPosition({ origin, start, current }) {
 }
 
 /**
- * Mantiene la tarjeta dentro de un area de trabajo (que no se pueda perder
- * fuera de la pantalla): al menos `margin` px de ella siguen a la vista.
+ * Mantiene la tarjeta dentro de un area de trabajo MIENTRAS se arrastra: al
+ * menos `margin` px de ella siguen a la vista (se puede asomar por un borde).
  */
 function clampToArea(pos, size, area, margin = 40) {
   const minX = area.x - size.width + margin;
@@ -65,28 +79,56 @@ function clampToArea(pos, size, area, margin = 40) {
   };
 }
 
+/** La tarjeta ENTERA dentro del area (si no cabe, pegada arriba a la izquierda). */
+function insideArea(pos, size, area) {
+  const x = Math.max(area.x, Math.min(pos.x, area.x + area.width - size.width));
+  const y = Math.max(area.y, Math.min(pos.y, area.y + area.height - size.height));
+  return { x: Math.round(x), y: Math.round(y) };
+}
+
+/** Superficie comun de dos rectangulos (0 si no se tocan). */
+function overlap(a, b) {
+  const w = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+  const h = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+  return w > 0 && h > 0 ? w * h : 0;
+}
+
 /**
- * ¿Hay que recolocar la tarjeta junto al icono? No si el usuario la movio y
- * (sigue abierta o esta fijada); si esta fijada su sitio se respeta tambien
- * al reabrirla. Al cerrar y reabrir sin fijar, vuelve al ancla.
+ * Donde poner la tarjeta guardada en `pos` con las pantallas de AHORA: en el
+ * area de trabajo de la pantalla que mas la contiene, y entera dentro. Si ya
+ * no cae en ninguna (el monitor se quito), en la primera (la principal).
  *
  * @param {object} e
- * @param {boolean} e.moved el usuario la ha arrastrado
- * @param {boolean} e.pinned fijada
- * @param {boolean} e.reopening se esta abriendo (estaba oculta)
+ * @param {{x: number, y: number}} e.pos posicion guardada (DIP)
+ * @param {{width: number, height: number}} e.size tamano de la tarjeta
+ * @param {Array<{workArea: object}>} e.displays pantallas (la primera = principal)
+ * @returns {{x: number, y: number}|null} null sin posicion o sin pantallas
  */
-function debeRecolocar({ moved, pinned, reopening }) {
-  if (!moved) return true;
-  if (pinned) return false;
-  return Boolean(reopening) === true;
+function posicionEnPantalla({ pos, size, displays }) {
+  if (!pos || !Number.isFinite(pos.x) || !Number.isFinite(pos.y)) return null;
+  const list = (Array.isArray(displays) ? displays : []).filter((d) => d && d.workArea);
+  if (!list.length) return null;
+  const box = { x: pos.x, y: pos.y, width: size.width, height: size.height };
+  let best = list[0];
+  let bestArea = 0;
+  for (const display of list) {
+    const area = overlap(box, display.workArea);
+    if (area > bestArea) {
+      best = display;
+      bestArea = area;
+    }
+  }
+  return insideArea(pos, size, best.workArea);
 }
 
 module.exports = {
   RELEASES_URL,
   isReleasesUrl,
   normalizePinned,
-  debeCerrarPorInactividad,
+  DRAG_IDLE_MS,
+  arrastreVigente,
   dragPosition,
   clampToArea,
-  debeRecolocar,
+  insideArea,
+  posicionEnPantalla,
 };

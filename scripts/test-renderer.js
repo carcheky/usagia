@@ -241,9 +241,19 @@ function loadCard({ noRaf = false } = {}) {
     Boolean,
   };
   if (!noRaf) {
+    let rafId = 0;
+    const rafById = new Map();
     context.requestAnimationFrame = (fn) => {
+      rafId += 1;
       frames.push(fn);
-      return frames.length;
+      rafById.set(rafId, fn);
+      return rafId;
+    };
+    context.cancelAnimationFrame = (id) => {
+      const fn = rafById.get(id);
+      rafById.delete(id);
+      const i = frames.indexOf(fn);
+      if (i >= 0) frames.splice(i, 1);
     };
   }
   vm.createContext(context);
@@ -1179,6 +1189,60 @@ t.check('si los datos llegan a los 3 s, la animacion empieza al llegar', () => {
   assert.strictEqual(shownPct(world).text, '25% usado');
 });
 
+/** Ejecuta `rounds` tandas de fotogramas pendientes (una animacion a medias). */
+const runFrames = (world, rounds, from = 0) => {
+  let ts = from;
+  for (let i = 0; i < rounds && world.frames.length; i += 1) {
+    for (const fn of world.frames.splice(0)) fn(ts);
+    ts += 50;
+  }
+};
+
+t.check('repintar a mitad de la animacion cancela el bucle de fotogramas viejo', () => {
+  const world = loadCard();
+  world.render(quota(0.2, T0));
+  world.render(quota(0.6, T0 + 3 * MIN));
+  world.advance(700);
+  runFrames(world, 3);
+  assert.ok(world.frames.length > 0, 'la animacion esta a medias');
+  world.render(quota(0.7, T0 + 6 * MIN));
+  assert.strictEqual(world.frames.length, 0, 'el bucle viejo no pide mas fotogramas');
+});
+
+t.check('cerrar el panel a mitad de la animacion cancela el bucle de fotogramas', () => {
+  const world = loadCard();
+  world.render(quota(0.2, T0));
+  world.render(quota(0.6, T0 + 3 * MIN));
+  world.advance(700);
+  runFrames(world, 3);
+  world.hidden();
+  assert.strictEqual(world.frames.length, 0);
+  world.advance(10000);
+  assert.strictEqual(world.frames.length, 0);
+});
+
+t.check('el refresco al abrir no reinicia la animacion desde los valores finales', () => {
+  const world = loadCard();
+  world.render(quota(0.2, T0));
+  world.hidden();
+  world.shown();
+  world.render(quota(0.25, T0 + 3 * MIN)); // el estado que sigue a card.show()
+  world.advance(1000); // segundo 1: empieza la animacion 20 % -> 25 %
+  world.advance(700);
+  runFrames(world, 2);
+  assert.notStrictEqual(shownPct(world).text, '25% usado', 'a medias');
+  // El refresco al abrir avisa de que esta refrescando (mismo updatedAt)...
+  world.render(quota(0.25, T0 + 3 * MIN, { refreshing: true }));
+  assert.strictEqual(world.byId.updated.textContent, 'actualizando…', 'el pie si se repinta');
+  assert.notStrictEqual(shownPct(world).text, '25% usado', 'no salta al valor final');
+  assert.ok(world.frames.length > 0, 'la animacion sigue');
+  // ...y luego llegan los datos nuevos: se anima desde donde empezo (20 %).
+  world.render(quota(0.3, T0 + 4 * MIN));
+  assert.deepStrictEqual([shownPct(world).width, shownPct(world).text], ['20%', '20% usado']);
+  world.flushFrames();
+  assert.deepStrictEqual([shownPct(world).width, shownPct(world).text], ['30%', '30% usado']);
+});
+
 t.check('primera apertura (sin visualizacion previa): datos actuales y sin animacion', () => {
   const world = loadCard();
   world.shown();
@@ -1245,7 +1309,7 @@ function loadSettings({
   autoUpdate = { ok: true },
 } = {}) {
   const ids = [
-    'accounts', 'empty', 'status', 'refresh', 'hoverDelay', 'debug',
+    'accounts', 'empty', 'status', 'refresh', 'debug',
     'updateCheck', 'updateAutoDownload', 'updateInstallOnQuit', 'updateChannel',
     'checkNow', 'applyUpdate', 'versionInfo', 'updateStatus', 'add', 'save', 'cancel', 'reveal',
   ];
@@ -1261,7 +1325,7 @@ function loadSettings({
     querySelector: () => null,
     querySelectorAll: () => [],
   };
-  const bridge = { saved: null, closed: 0, revealed: 0 };
+  const bridge = { saved: null, closed: 0, revealed: 0, checked: [] };
   const window = {
     usagiaSettings: {
       get: async () => ({
@@ -1269,7 +1333,6 @@ function loadSettings({
         accounts: [],
         general: {
           refreshSeconds: 120,
-          hoverCloseDelayMs: 6000,
           debug: false,
           updateCheck: true,
           updateAutoDownload: true,
@@ -1295,7 +1358,10 @@ function loadSettings({
       },
       test: async () => ({ status: 'ok', summary: 'x' }),
       open: () => {},
-      checkUpdates: async () => ({ available: false }),
+      checkUpdates: async (...args) => {
+        bridge.checked.push(args);
+        return { available: false };
+      },
       applyUpdate: async () => ({ ok: false }),
     },
     addEventListener: () => {},
@@ -1334,30 +1400,50 @@ t.check('la ventana ya no tiene el ajuste del raton y conserva los demas', async
   assert.strictEqual(world.byId.hoverMode, undefined, 'el desplegable hoverMode no existe');
   assert.strictEqual(world.byId.showOnHover, undefined, 'la casilla showOnHover no existe');
   // Los demas ajustes siguen en su sitio.
-  assert.strictEqual(world.byId.hoverDelay.value, 6000);
   assert.strictEqual(world.byId.refresh.value, 120);
   assert.strictEqual(world.byId.debug.checked, false);
 });
 
-t.check('al guardar no manda hoverMode ni showOnHover', async () => {
+t.check('al guardar no manda hoverMode, showOnHover ni hoverCloseDelayMs (el panel no se cierra solo)', async () => {
   const world = loadSettings({ general: { hoverMode: 'tooltip' } });
   await settle();
   await world.byId.save.listeners.click({});
   await settle();
   assert.ok(world.bridge.saved, 'se mando algo');
-  assert.ok(!('hoverMode' in world.bridge.saved.general), 'no se manda el ajuste eliminado');
-  assert.ok(!('showOnHover' in world.bridge.saved.general), 'no se manda la casilla eliminada');
-  assert.strictEqual(world.bridge.saved.general.hoverCloseDelayMs, 6000);
+  for (const key of ['hoverMode', 'showOnHover', 'hoverCloseDelayMs']) {
+    assert.ok(!(key in world.bridge.saved.general), `no se manda ${key}`);
+  }
+  assert.strictEqual(world.bridge.saved.general.refreshSeconds, 120);
 });
 
-t.check('el HTML del bloque General explica el comportamiento fijo y no tiene el desplegable', () => {
+t.check('un campo vacio se manda como vacio (null), no como 0', async () => {
+  const world = loadSettings();
+  await settle();
+  world.byId.refresh.value = '';
+  await world.byId.save.listeners.click({});
+  await settle();
+  assert.strictEqual(world.bridge.saved.general.refreshSeconds, null);
+});
+
+t.check('"Buscar ahora" pide la busqueda con el canal elegido en el desplegable', async () => {
+  const world = loadSettings({ general: { updateChannel: 'stable' } });
+  await settle();
+  world.byId.updateChannel.value = 'beta';
+  await world.byId.checkNow.listeners.click({});
+  await settle();
+  assert.deepStrictEqual(world.bridge.checked, [['beta']]);
+});
+
+t.check('el HTML del bloque General: modelo clic/chincheta, sin cierre diferido y debug que tambien comprueba', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'settings.html'), 'utf8');
   assert.ok(!html.includes('showOnHover'), 'la casilla desaparece de la ventana');
   assert.ok(!html.includes('id="hoverMode"'), 'el desplegable del raton desaparece');
-  assert.ok(/Cerrar la tarjeta tras/.test(html), 'sigue el ajuste del cierre');
+  assert.ok(!html.includes('id="hoverDelay"'), 'el ajuste del cierre diferido desaparece');
+  assert.ok(!/Cerrar la tarjeta tras|cierre autom/i.test(html), 'ni su etiqueta ni su explicacion');
   assert.ok(/tooltip/i.test(html), 'se explica el tooltip del sistema');
+  assert.ok(/clic en el icono/i.test(html) && /siempre encima/i.test(html), 'clic abre/cierra; chincheta = siempre encima');
   assert.ok(/Actualizar cada/.test(html), 'sigue el ajuste de refresco');
-  assert.ok(/Modo debug/.test(html), 'sigue el modo debug');
+  assert.ok(/Modo debug[^<]*actualizaciones al abrir el panel/.test(html), 'debug dice que comprueba actualizaciones al abrir');
 });
 
 t.section('ventana de configuracion (zona de actualizaciones):');

@@ -1,6 +1,9 @@
 'use strict';
 
-// Tarjeta flotante que se muestra al pasar el ratón por el icono de la bandeja.
+// Panel flotante que se abre y se cierra con un clic en el icono de la bandeja
+// (el hover solo saca el tooltip nativo). No se cierra solo nunca. La
+// chincheta decide si va siempre encima; la posicion la decide el usuario al
+// arrastrarlo (y se guarda), o, sin posicion guardada, va junto al icono.
 
 const { BrowserWindow, screen } = require('electron');
 const logic = require('./panel-logic');
@@ -10,11 +13,13 @@ const CARD_WIDTH = 380;
 let win = null;
 let anchor = null;
 let interactive = false;
-// El usuario ha arrastrado el panel: mientras siga asi, el reposicionamiento
-// automatico junto al icono no pisa su sitio (ver panel-logic.debeRecolocar).
-let moved = false;
+// Posicion elegida por el usuario ({x, y} en DIP) o null = junto al icono. La
+// pone el proceso principal desde la configuracion y la cambia el arrastre.
+let savedPos = null;
 let pinned = false;
-let drag = null; // {origin, start, size} mientras se arrastra
+let drag = null; // {origin, start, size, lastAt, moved} mientras se arrastra
+// Aviso al proceso principal cuando un arrastre deja el panel en otro sitio.
+let movedListener = null;
 
 function create(preloadPath) {
   win = new BrowserWindow({
@@ -28,7 +33,8 @@ function create(preloadPath) {
     minimizable: false,
     fullscreenable: false,
     skipTaskbar: true,
-    alwaysOnTop: true,
+    // Siempre encima SOLO con la chincheta (setPinned, justo despues de crearla).
+    alwaysOnTop: false,
     hasShadow: false,
     focusable: false,
     roundedCorners: true,
@@ -45,7 +51,7 @@ function create(preloadPath) {
 
   // La tarjeta nunca debe robar el foco ni impedir clics en lo que hay debajo.
   win.setIgnoreMouseEvents(true, { forward: true });
-  win.setAlwaysOnTop(true, 'screen-saver');
+  applyAlwaysOnTop();
   win.loadURL('app://bundle/card.html');
   win.webContents.on('did-finish-load', () => {
     if (process.argv.includes('--preview')) console.log('[usagia] card cargada');
@@ -137,10 +143,12 @@ function resize(size, limit) {
 
   const current = win.getSize();
   if (current[0] === width && current[1] === height) return;
-  if (moved) {
-    // Movida por el usuario: se conserva su esquina superior izquierda.
+  if (savedPos) {
+    // Colocada por el usuario: se conserva su esquina superior izquierda (y
+    // se mantiene entera en la pantalla si al crecer se saliera).
     const [x, y] = win.getPosition();
-    win.setBounds({ x, y, width, height });
+    const pos = logic.posicionEnPantalla({ pos: { x, y }, size: { width, height }, displays: displays() }) || { x, y };
+    win.setBounds({ x: pos.x, y: pos.y, width, height });
     return;
   }
   win.setSize(width, height);
@@ -149,6 +157,56 @@ function resize(size, limit) {
 
 function setAnchor(rect) {
   anchor = rect;
+}
+
+/** Pantallas de ahora, la principal primero (la de respaldo). */
+function displays() {
+  const primary = screen.getPrimaryDisplay();
+  const all = typeof screen.getAllDisplays === 'function' ? screen.getAllDisplays() : [primary];
+  return [primary, ...all.filter((d) => d && d.id !== primary.id)];
+}
+
+/** Coloca la tarjeta en la posicion guardada, ajustada a una pantalla que exista. */
+function placeSaved() {
+  const [width, height] = win.getSize();
+  const pos = logic.posicionEnPantalla({ pos: savedPos, size: { width, height }, displays: displays() });
+  if (pos) win.setBounds({ x: pos.x, y: pos.y, width, height });
+}
+
+/** Donde va la tarjeta: la posicion guardada o, sin ella, junto al icono. */
+function place() {
+  if (savedPos) {
+    placeSaved();
+    return;
+  }
+  const [width, height] = win.getSize();
+  position({ width, height });
+}
+
+/** Posicion guardada ({x, y}) o null = junto al icono. No mueve nada. */
+function setSavedPosition(pos) {
+  savedPos = pos && Number.isFinite(pos.x) && Number.isFinite(pos.y) ? { x: pos.x, y: pos.y } : null;
+}
+
+/**
+ * Cambio de pantallas (monitor quitado, resolucion): una tarjeta abierta se
+ * recoloca dentro de la pantalla visible (su posicion guardada ajustada, o
+ * junto al icono).
+ */
+function relocate() {
+  if (!win || !win.isVisible()) return;
+  place();
+}
+
+/** «Colocar junto al icono»: olvida la posicion guardada y vuelve al ancla. */
+function resetPosition() {
+  savedPos = null;
+  if (win && win.isVisible()) place();
+}
+
+/** Aviso cuando un arrastre deja la tarjeta en otro sitio: `fn({x, y})`. */
+function onMoved(fn) {
+  movedListener = typeof fn === 'function' ? fn : null;
 }
 
 /**
@@ -161,7 +219,7 @@ function setInteractive(on) {
   // Mientras se arrastra, el puntero tiene que seguir "dentro" aunque la
   // ventana vaya un paso por detras: si se volviera click-through se perderia
   // la captura del puntero a mitad del arrastre.
-  const value = Boolean(on) || drag !== null;
+  const value = Boolean(on) || isDragging();
   if (value === interactive) return;
   interactive = value;
   win.setIgnoreMouseEvents(!value, { forward: !value });
@@ -172,19 +230,18 @@ function setInteractive(on) {
 
 function show() {
   if (!win) return;
-  // Se recoloca SIEMPRE al mostrarse: el ancla puede haber cambiado desde la
-  // ultima vez (o no existir aun la primera vez, con lo que la tarjeta se
-  // habia quedado en la esquina de respaldo) y position() solo se llamaba
-  // cuando cambiaba el tamano del contenido.
-  const [width, height] = win.getSize();
   const wasVisible = win.isVisible();
-  // Se recoloca junto al icono salvo que el usuario la haya movido y siga
-  // abierta o fijada; al cerrar y reabrir sin fijar vuelve al ancla.
-  if (logic.debeRecolocar({ moved, pinned, reopening: !wasVisible })) {
-    moved = false;
-    position({ width, height });
+  if (!wasVisible) {
+    // Al abrir no hay arrastre posible: uno que quedara colgado no se arrastra.
+    drag = null;
+    // Se coloca al abrir: en la posicion guardada (ajustada a una pantalla
+    // que exista) o junto al icono, cuyo ancla puede haber cambiado.
+    place();
   }
   win.showInactive();
+  // Sin chincheta no va siempre encima, pero al abrirla tiene que salir
+  // arriba (luego otras ventanas pueden taparla). Sin robar el foco.
+  if (!pinned && typeof win.moveTop === 'function') win.moveTop();
   // El renderer enseña primero los datos de la ultima visualizacion y anima al
   // segundo 1: necesita saber cuando se abre (solo si estaba cerrada; un clic
   // para fijarla con la tarjeta ya abierta no reinicia nada). El IPC conserva
@@ -212,7 +269,7 @@ function showAt(bounds) {
 function hide() {
   if (!win) return;
   const wasVisible = win.isVisible();
-  drag = null;
+  finishDrag();
   setInteractive(false);
   win.hide();
   // Lo que se veia al cerrar es la base de la proxima apertura y del %/h.
@@ -220,23 +277,45 @@ function hide() {
   notifyVisibility();
 }
 
+/** Aplica la chincheta a la ventana: encima de todo ('screen-saver') o normal. */
+function applyAlwaysOnTop() {
+  if (!win || win.isDestroyed()) return;
+  if (pinned) win.setAlwaysOnTop(true, 'screen-saver');
+  else win.setAlwaysOnTop(false);
+}
+
 /**
- * Fijar: siempre encima y sin cierre automatico (lo decide el proceso
- * principal con `panel-logic`). Al activarlo se reafirma el nivel
- * 'screen-saver'.
+ * Chincheta: pulsada = siempre encima; sin pulsar = ventana normal, que otras
+ * pueden tapar. No tiene nada que ver con cerrar el panel.
  */
 function setPinned(value) {
   pinned = logic.normalizePinned(value);
-  if (win && !win.isDestroyed()) win.setAlwaysOnTop(true, 'screen-saver');
+  applyAlwaysOnTop();
 }
 
 function isPinned() {
   return pinned;
 }
 
-/** ¿Lo ha movido el usuario? */
+/** ¿Tiene una posicion elegida por el usuario? */
 function isMoved() {
-  return moved;
+  return savedPos !== null;
+}
+
+/** Termina el arrastre en curso y, si movio la tarjeta, avisa de donde quedo. */
+function finishDrag() {
+  const ended = drag;
+  drag = null;
+  if (!ended || !ended.moved || !win) return;
+  const [x, y] = win.getPosition();
+  savedPos = { x, y };
+  if (movedListener) {
+    try {
+      movedListener({ x, y });
+    } catch (err) {
+      console.log(`[usagia] fallo al guardar la posicion del panel: ${err.message}`);
+    }
+  }
 }
 
 /* Arrastre manual: el renderer manda la posicion del puntero en pantalla. */
@@ -245,7 +324,12 @@ function startDrag(point) {
   if (!win || !win.isVisible() || !point) return;
   const [x, y] = win.getPosition();
   const [width, height] = win.getSize();
-  drag = { origin: { x, y }, start: { x: Number(point.x), y: Number(point.y) }, size: { width, height } };
+  drag = {
+    origin: { x, y },
+    start: { x: Number(point.x), y: Number(point.y) },
+    size: { width, height },
+    lastAt: Date.now(),
+  };
   setInteractive(true);
 }
 
@@ -253,18 +337,28 @@ function moveDrag(point) {
   if (!win || !drag || !point) return;
   const current = { x: Number(point.x), y: Number(point.y) };
   if (!Number.isFinite(current.x) || !Number.isFinite(current.y)) return;
+  drag.lastAt = Date.now();
   let pos = logic.dragPosition({ origin: drag.origin, start: drag.start, current });
   const area = screen.getDisplayNearestPoint(current).workArea;
   pos = logic.clampToArea(pos, drag.size, area);
-  moved = true;
+  drag.moved = true;
   win.setBounds({ x: pos.x, y: pos.y, width: drag.size.width, height: drag.size.height });
 }
 
 function endDrag() {
-  drag = null;
+  finishDrag();
 }
 
+/**
+ * ¿Se esta arrastrando? Un arrastre sin actividad en `DRAG_IDLE_MS` se da por
+ * terminado aqui mismo: si se perdio el `mouseup`, la ventana no sigue
+ * tapando los clics para siempre (ver panel-logic.arrastreVigente).
+ */
 function isDragging() {
+  if (drag && !logic.arrastreVigente({ drag, now: Date.now() })) {
+    finishDrag();
+    if (process.argv.includes('--verbose')) console.log('[usagia] arrastre caducado (sin drag-end)');
+  }
   return drag !== null;
 }
 
@@ -312,6 +406,10 @@ module.exports = {
   position,
   resize,
   setAnchor,
+  setSavedPosition,
+  relocate,
+  resetPosition,
+  onMoved,
   setInteractive,
   setPinned,
   isPinned,

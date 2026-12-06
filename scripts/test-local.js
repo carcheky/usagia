@@ -193,6 +193,35 @@ t.check('dentro, fuera y en el margen', () => {
   assert.strictEqual(hover.inside({ x: 112, y: 212 }, null), false, 'sin ancla no hay zona');
 });
 
+// Botones reales de la barra de tareas (volcado de UI Automation del
+// 2026-12-06 en la maquina del usuario, panel abierto): Usagia esta ANCLADA a
+// la barra de tareas y su boton de tarea se llama "Usagia: ...". El icono de
+// la bandeja va sin nombre con el panel abierto (tooltip vacio).
+const TASKBAR_DUMP = [
+  { name: 'Usagia: 1 ventana en ejecución anclado', cls: 'Taskbar.TaskListButtonAutomationPeer', x: 1892, y: 1032, w: 44, h: 48 },
+  { name: 'Mostrar iconos ocultos', cls: 'SystemTray.NormalButton', x: 1994, y: 1032, w: 32, h: 48 },
+  { name: '', cls: 'SystemTray.NormalButton', x: 2026, y: 1032, w: 32, h: 48 },
+  { name: ' Claude', cls: 'SystemTray.NormalButton', x: 2058, y: 1032, w: 32, h: 48 },
+  { name: 'Reloj 18:35', cls: 'SystemTray.OmniButton', x: 2474, y: 1032, w: 70, h: 48 },
+];
+
+t.check('pickTrayIcon: el boton de la barra de tareas "Usagia: ..." NO es el icono de la bandeja', () => {
+  const buttons = TASKBAR_DUMP.map((b) => (b.x === 2026 ? { ...b, name: 'Usagia\nClaude: 12%' } : b));
+  const res = hover.pickTrayIcon(buttons, 'Usagia');
+  assert.deepStrictEqual(res, { rect: { x: 2026, y: 1032, width: 32, height: 48 }, hidden: false });
+});
+
+t.check('pickTrayIcon: sin el icono en la bandeja visible es "oculto" (area de la bandeja), aunque este anclada', () => {
+  const res = hover.pickTrayIcon(TASKBAR_DUMP, 'Usagia');
+  assert.strictEqual(res.hidden, true);
+  assert.deepStrictEqual(res.rect, { x: 1994, y: 1032, width: 2544 - 1994, height: 48 });
+});
+
+t.check('pickTrayIcon: sin botones de bandeja no hay ancla', () => {
+  assert.deepStrictEqual(hover.pickTrayIcon([], 'Usagia'), { rect: null, hidden: false });
+  assert.deepStrictEqual(hover.pickTrayIcon(null, 'Usagia'), { rect: null, hidden: false });
+});
+
 /* ------------------------------------------------------- frescura */
 
 t.section('frescura de los datos (al abrir la tarjeta):');
@@ -267,7 +296,10 @@ t.check('los valores por defecto y la ruta del fichero', () => {
   assert.strictEqual(cfg.showOnHover, undefined);
   assert.strictEqual(cfg.hoverMode, undefined);
   assert.strictEqual(cfg.pinned, false);
-  assert.strictEqual(cfg.hoverCloseDelayMs, 6000);
+  // El panel no se cierra solo: el cierre diferido no tiene ajuste.
+  assert.strictEqual(cfg.hoverCloseDelayMs, undefined);
+  // Sin posicion guardada: junto al icono.
+  assert.strictEqual(cfg.panelPosition, null);
   // Debug desactivado por defecto.
   assert.strictEqual(cfg.debug, false);
   // De fabrica: buscar actualizaciones, en el canal automático.
@@ -315,45 +347,42 @@ t.check('un fichero roto o con tipos malos se normaliza en vez de reventar', () 
 t.check('save() aplica un parche, persiste y conserva lo demas', () => {
   t.writeFile(config.configPath(), { refreshSeconds: 45, debug: true });
   config.invalidate();
-  config.save({ hoverCloseDelayMs: 900 });
+  config.save({ panelPosition: { x: 10.4, y: 20 } });
   config.invalidate();
   const cfg = config.load();
   assert.strictEqual(cfg.refreshSeconds, 45);
   assert.strictEqual(cfg.debug, true);
-  assert.strictEqual(cfg.hoverCloseDelayMs, 900);
+  assert.deepStrictEqual(cfg.panelPosition, { x: 10, y: 20 });
   // La casilla que desaparece no vuelve a salir por la puerta de atrás.
   assert.strictEqual(cfg.showOnHover, undefined);
 });
 
-t.check('migracion: hoverCloseDelayMs 400 pasa a 6000 una sola vez, respeta 0 y valores propios', () => {
-  t.writeFile(config.configPath(), { hoverCloseDelayMs: 400 });
-  config.invalidate();
-  assert.strictEqual(config.load().hoverCloseDelayMs, 6000);
-  assert.strictEqual(config.load().migrations.hoverCloseDelay6s, true);
-
-  t.writeFile(config.configPath(), { hoverCloseDelayMs: 0 });
-  config.invalidate();
-  assert.strictEqual(config.load().hoverCloseDelayMs, 0, 'el 0 es un valor propio');
-
-  t.writeFile(config.configPath(), { hoverCloseDelayMs: 900 });
-  config.invalidate();
-  assert.strictEqual(config.load().hoverCloseDelayMs, 900);
-
-  // Ya migrada: un 400 elegido a mano despues no se vuelve a tocar.
-  t.writeFile(config.configPath(), { hoverCloseDelayMs: 400, migrations: { hoverCloseDelay6s: true } });
-  config.invalidate();
-  assert.strictEqual(config.load().hoverCloseDelayMs, 400);
+t.check('hoverCloseDelayMs (el cierre diferido que ya no existe) se descarta al leer y al guardar', () => {
+  for (const value of [400, 0, 900]) {
+    t.writeFile(config.configPath(), { hoverCloseDelayMs: value, migrations: { hoverCloseDelay6s: true } });
+    config.invalidate();
+    assert.ok(!('hoverCloseDelayMs' in config.load()), `no se lee (${value})`);
+  }
+  config.save({ refreshSeconds: 60 });
+  const raw = JSON.parse(fs.readFileSync(config.configPath(), 'utf8'));
+  assert.ok(!('hoverCloseDelayMs' in raw), 'desaparece del fichero');
+  assert.strictEqual(raw.migrations.hoverCloseDelay6s, true, 'el indicador viejo es inofensivo y se conserva');
+  config.save({ hoverCloseDelayMs: 400 });
+  assert.ok(!('hoverCloseDelayMs' in JSON.parse(fs.readFileSync(config.configPath(), 'utf8'))), 'ni a la fuerza');
 });
 
-t.check('migracion: guardar un 400 a mano tras migrar no se revierte, y el indicador se escribe', () => {
-  t.writeFile(config.configPath(), { hoverCloseDelayMs: 400 });
-  config.invalidate();
-  config.save({ refreshSeconds: 60 });
-  assert.strictEqual(JSON.parse(fs.readFileSync(config.configPath(), 'utf8')).hoverCloseDelayMs, 6000);
-  assert.strictEqual(JSON.parse(fs.readFileSync(config.configPath(), 'utf8')).migrations.hoverCloseDelay6s, true);
-  config.save({ hoverCloseDelayMs: 400 });
-  config.invalidate();
-  assert.strictEqual(config.load().hoverCloseDelayMs, 400);
+t.check('panelPosition: {x, y} finitos (redondeados) o null', () => {
+  for (const [value, expected] of [
+    [{ x: 1.6, y: -2.2 }, { x: 2, y: -2 }],
+    [{ x: 'a', y: 1 }, null],
+    [{ x: 1 }, null],
+    ['10,20', null],
+    [null, null],
+  ]) {
+    t.writeFile(config.configPath(), { panelPosition: value });
+    config.invalidate();
+    assert.deepStrictEqual(config.load().panelPosition, expected, JSON.stringify(value));
+  }
 });
 t.check('isProviderEnabled: el formato antiguo por proveedor', () => {
   t.writeFile(config.configPath(), { providers: { claude: { enabled: false }, minimax: { enabled: 'si' } } });
@@ -541,13 +570,19 @@ t.check('config: pinned es booleano, false por defecto, se guarda y lo raro vale
   assert.strictEqual(panelLogic.normalizePinned(undefined), false);
 });
 
-t.check('settings: generalPatch ignora hoverMode/showOnHover/pinned y snapshot no los devuelve', () => {
-  const patch = settings.generalPatch({ hoverMode: 'tooltip', showOnHover: false, pinned: true });
-  assert.deepStrictEqual(patch, {}, 'ninguno de los tres entra en el parche');
+t.check('settings: generalPatch ignora hoverMode/showOnHover/hoverCloseDelayMs/pinned/panelPosition y snapshot no los devuelve', () => {
+  const patch = settings.generalPatch({
+    hoverMode: 'tooltip',
+    showOnHover: false,
+    hoverCloseDelayMs: 1000,
+    pinned: true,
+    panelPosition: { x: 1, y: 2 },
+  });
+  assert.deepStrictEqual(patch, {}, 'ninguno entra en el parche');
   // El resto de ajustes sigue pasando por el mismo saneado.
-  const resto = settings.generalPatch({ refreshSeconds: 5, hoverCloseDelayMs: 0 });
+  const resto = settings.generalPatch({ refreshSeconds: 5 });
   assert.strictEqual(resto.refreshSeconds, 30, 'minimo 30 s');
-  assert.strictEqual(resto.hoverCloseDelayMs, 0);
+  assert.ok(!('hoverCloseDelayMs' in settings.snapshot().general), 'la ventana ya no tiene el cierre diferido');
 
   t.writeFile(config.configPath(), { hoverMode: 'tooltip', pinned: true });
   config.invalidate();
@@ -583,14 +618,16 @@ t.check('URL de «Releases»: solo la pagina de releases del repo', () => {
   }
 });
 
-t.check('cierre diferido: no cierra fijado, ni arrastrando, ni con el raton encima, ni si ya esta cerrado', () => {
-  const base = { pinned: false, visible: true, overIcon: false, overCard: false, dragging: false };
-  assert.strictEqual(panelLogic.debeCerrarPorInactividad(base), true, 'sin fijar y el raton lejos: se cierra');
-  assert.strictEqual(panelLogic.debeCerrarPorInactividad({ ...base, pinned: true }), false, 'fijado: nunca');
-  assert.strictEqual(panelLogic.debeCerrarPorInactividad({ ...base, dragging: true }), false, 'arrastrandolo: no');
-  assert.strictEqual(panelLogic.debeCerrarPorInactividad({ ...base, overIcon: true }), false);
-  assert.strictEqual(panelLogic.debeCerrarPorInactividad({ ...base, overCard: true }), false);
-  assert.strictEqual(panelLogic.debeCerrarPorInactividad({ ...base, visible: false }), false);
+t.check('settings: un campo vacio no entra en el parche (ni 0 ni un defecto silencioso)', () => {
+  for (const empty of [undefined, null, '', '   ', 0, Number(''), -5, 'abc']) {
+    assert.deepStrictEqual(settings.generalPatch({ refreshSeconds: empty }), {}, `vacio: ${JSON.stringify(empty)}`);
+  }
+  assert.deepStrictEqual(settings.generalPatch({ refreshSeconds: '90' }), { refreshSeconds: 90 });
+});
+
+t.check('no hay cierre diferido: panel-logic ya no lo exporta', () => {
+  assert.strictEqual(panelLogic.debeCerrarPorInactividad, undefined);
+  assert.strictEqual(panelLogic.debeRecolocar, undefined);
 });
 
 t.check('arrastre: la posicion sigue al puntero y no se pierde fuera de la pantalla', () => {
@@ -609,16 +646,24 @@ t.check('arrastre: la posicion sigue al puntero y no se pierde fuera de la panta
   assert.deepStrictEqual(panelLogic.clampToArea({ x: -5000, y: -50 }, size, area), { x: -340, y: 0 });
 });
 
-t.check('reposicionamiento: el movido no se pisa; se restaura al cerrar y reabrir salvo que este fijado', () => {
-  // Nunca movido: siempre junto al icono.
-  assert.strictEqual(panelLogic.debeRecolocar({ moved: false, pinned: false, reopening: false }), true);
-  assert.strictEqual(panelLogic.debeRecolocar({ moved: false, pinned: true, reopening: true }), true);
-  // Movido y abierto (cambios de tamano, avisos): no se pisa.
-  assert.strictEqual(panelLogic.debeRecolocar({ moved: true, pinned: false, reopening: false }), false);
-  // Movido, cerrado y reabierto sin fijar: vuelve al ancla.
-  assert.strictEqual(panelLogic.debeRecolocar({ moved: true, pinned: false, reopening: true }), true);
-  // Movido y fijado: su sitio se respeta tambien al reabrir.
-  assert.strictEqual(panelLogic.debeRecolocar({ moved: true, pinned: true, reopening: true }), false);
+t.check('posicionEnPantalla: la guardada se ajusta al workArea del monitor que mas la contiene', () => {
+  const size = { width: 380, height: 300 };
+  const primary = { workArea: { x: 0, y: 0, width: 1920, height: 1040 } };
+  const second = { workArea: { x: 1920, y: 0, width: 1280, height: 984 } };
+  // Dentro: tal cual.
+  assert.deepStrictEqual(panelLogic.posicionEnPantalla({ pos: { x: 100, y: 200 }, size, displays: [primary, second] }), { x: 100, y: 200 });
+  // En el segundo monitor y medio fuera por abajo a la derecha: entra entera en el segundo.
+  assert.deepStrictEqual(
+    panelLogic.posicionEnPantalla({ pos: { x: 3100, y: 900 }, size, displays: [primary, second] }),
+    { x: 1920 + 1280 - 380, y: 984 - 300 }
+  );
+  // El monitor ya no esta: a la principal (la primera), entera dentro.
+  assert.deepStrictEqual(panelLogic.posicionEnPantalla({ pos: { x: 3100, y: 100 }, size, displays: [primary] }), { x: 1920 - 380, y: 100 });
+  // Por encima / a la izquierda de todo: al borde.
+  assert.deepStrictEqual(panelLogic.posicionEnPantalla({ pos: { x: -900, y: -50 }, size, displays: [primary] }), { x: 0, y: 0 });
+  // Sin posicion o sin pantallas: nada.
+  assert.strictEqual(panelLogic.posicionEnPantalla({ pos: null, size, displays: [primary] }), null);
+  assert.strictEqual(panelLogic.posicionEnPantalla({ pos: { x: 1, y: 1 }, size, displays: [] }), null);
 });
 
 
@@ -629,6 +674,77 @@ t.check('el texto del tooltip nativo se vacia con el panel visible y vuelve al c
 });
 
 /* ------------------------------- estado de la actualizacion (ventana de ajustes) */
+
+t.section('arrastre que caduca (panelLogic.arrastreVigente):');
+
+t.check('arrastreVigente: sin arrastre, no; con actividad reciente, si; sin mousemove en DRAG_IDLE_MS, caduca', () => {
+  const idle = panelLogic.DRAG_IDLE_MS;
+  assert.ok(Number.isFinite(idle) && idle > 0 && idle <= 5000, `tope razonable: ${idle}`);
+  assert.strictEqual(panelLogic.arrastreVigente({ drag: null, now: 10 }), false);
+  assert.strictEqual(panelLogic.arrastreVigente({ drag: { lastAt: 1000 }, now: 1000 + idle - 1 }), true);
+  assert.strictEqual(panelLogic.arrastreVigente({ drag: { lastAt: 1000 }, now: 1000 + idle }), false,
+    'un drag-start sin drag-end (mouseup perdido) no bloquea el cierre para siempre');
+  assert.strictEqual(panelLogic.arrastreVigente({ drag: {}, now: 10 }), false, 'sin marca de tiempo no vale');
+});
+
+t.section('trazas del panel (panel-trace):');
+
+const { createPanelTrace } = require(path.join(root, 'panel-trace'));
+
+function traceWith({ debug, verbose, failAppend = false }) {
+  const files = [];
+  const lines = [];
+  const trace = createPanelTrace({
+    isDebug: () => debug,
+    isVerbose: () => verbose,
+    logPath: () => 'X:/debug.log',
+    append: (file, text) => {
+      if (failAppend) throw new Error('disco lleno');
+      files.push({ file, text });
+    },
+    log: (line) => lines.push(line),
+    now: () => Date.UTC(2026, 11, 6, 17, 29, 26),
+  });
+  return { trace, files, lines };
+}
+
+t.check('panel-trace: con debug escribe una linea JSON en debug.log con el evento y los detalles', () => {
+  const { trace, files, lines } = traceWith({ debug: true, verbose: false });
+  trace('estado', { motivo: 'fijado' });
+  assert.strictEqual(files.length, 1);
+  assert.strictEqual(files[0].file, 'X:/debug.log');
+  assert.ok(files[0].text.endsWith('\n'));
+  assert.deepStrictEqual(JSON.parse(files[0].text), {
+    timestamp: '2026-12-06T17:29:26.000Z',
+    panel: 'estado',
+    motivo: 'fijado',
+  });
+  assert.strictEqual(lines.length, 0, 'sin --verbose no sale por consola');
+});
+
+t.check('panel-trace: con --verbose sale por consola; sin debug ni verbose no hace nada', () => {
+  const v = traceWith({ debug: false, verbose: true });
+  v.trace('cierre-armado', { ms: 1000 });
+  assert.strictEqual(v.files.length, 0);
+  assert.deepStrictEqual(v.lines, ['[usagia] panel cierre-armado {"ms":1000}']);
+  const off = traceWith({ debug: false, verbose: false });
+  off.trace('abierto-con-clic');
+  assert.strictEqual(off.files.length + off.lines.length, 0);
+});
+
+t.check('panel-trace: un detalle llamado panel o timestamp no pisa el evento ni la hora', () => {
+  const { trace, files, lines } = traceWith({ debug: true, verbose: true });
+  trace('estado', { panel: { x: 1 }, timestamp: 'otra' });
+  const entry = JSON.parse(files[0].text);
+  assert.strictEqual(entry.panel, 'estado');
+  assert.strictEqual(entry.timestamp, '2026-12-06T17:29:26.000Z');
+  assert.ok(lines[0].startsWith('[usagia] panel estado '), lines[0]);
+});
+
+t.check('panel-trace: un fallo al escribir no rompe el sondeo del puntero', () => {
+  const { trace } = traceWith({ debug: true, verbose: false, failAppend: true });
+  assert.doesNotThrow(() => trace('cerrado-por-inactividad'));
+});
 
 t.section('estado de la actualizacion en la ventana de ajustes:');
 
