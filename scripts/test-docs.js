@@ -144,19 +144,20 @@ function tablaDeRecetas(texto) {
  *
  * `claves` son alternativas: basta con que una aparezca en el titulo de la fila.
  */
+// El README principal es para personas (instalar y usar la app). Lo tecnico
+// (anadir un proveedor, releases, empaquetado, esquema de config.json) vive en
+// docs/desarrollo.md y docs/releases.md, a los que apuntan las recetas.
 const SECCIONES_README = [
-  { seccion: 'Instalación y arranque', claves: ['instalador', 'instalar'] },
-  { seccion: 'Cómo se autentican los proveedores', claves: ['credencial'] },
-  { seccion: 'Configuración', claves: ['config.json', 'configuración'] },
+  { seccion: 'Instalación', claves: ['instalador', 'instalar'] },
+  { seccion: 'Uso diario', claves: ['hover', 'tarjeta'] },
+  { seccion: 'Cuentas y proveedores', claves: ['credencial'] },
+  { seccion: 'Ajustes', claves: ['config.json', 'configuración'] },
   { seccion: 'Actualizaciones', claves: ['actualizaciones'] },
-  { seccion: 'Añadir un proveedor nuevo', claves: ['añadir un proveedor', 'proveedor'] },
-  { seccion: 'Releases', claves: ['releases'] },
-  { seccion: 'Interacción', claves: ['hover', 'tarjeta'] },
-  { seccion: 'Notas y límites', claves: ['empaquetado', 'asar'] },
+  { seccion: 'Problemas frecuentes', claves: ['error'] },
 ];
 
 /** Secciones del README que NO son una tarea: son referencia. */
-const SECCIONES_NO_TAREA = ['Estructura', 'Hallazgos y semántica'];
+const SECCIONES_NO_TAREA = ['Para desarrolladores'];
 
 /** Las filas de la tabla de recetas, con su titulo en minusculas. */
 function recetas() {

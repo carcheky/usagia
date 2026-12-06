@@ -22,7 +22,9 @@
 | [historial.md](historial.md) | Qué se hizo y por qué, fase por fase (lo ya cerrado) | Solo si necesitas el porqué de una decisión pasada. **Por secciones** | largo · por secciones |
 | [decisions/0001](decisions/0001-documentacion-para-humanos-y-agentes.md) | Por qué la documentación vive en `docs/` con índice y carga selectiva (y qué alternativas se descartaron) | Al cuestionar o cambiar el esquema documental | ~1 k · corto |
 | [decisions/0002](decisions/0002-skill-y-reparto-del-contexto.md) | Por qué hay una skill y por qué el estado se separa del historial | Al tocar la skill, `STATUS.md` o el reparto de documentos | ~1 k · corto |
-| [README.md](../README.md) | Qué es la app, cómo se instala y se configura, cómo se añade un proveedor, releases e interacción | Casi cualquier tarea de producto | ~4 k |
+| [README.md](../README.md) | Para personas: qué es la app, cómo se instala, cómo se usa a diario, cuentas, ajustes, actualizaciones y problemas frecuentes | Al tocar lo que ve el usuario (textos, gestos, ajustes) | ~2,5 k |
+| [desarrollo.md](desarrollo.md) | Arrancar desde el código, cascada de credenciales, esquema de `config.json`, cómo añadir un proveedor, estructura, detalles finos del panel, empaquetado | Al tocar el código de la app o un proveedor | ~3 k · corto |
+| [releases.md](releases.md) | Cómo se publican las versiones (pipeline), qué binario se actualiza solo, qué pasa si la instalación falla, canales | Al tocar el pipeline o depurar una actualización | ~1,5 k · corto |
 | [AGENTS.md](../AGENTS.md) | Reglas de trabajo: ramas, releases, pruebas, coordinación entre sesiones | Antes de commitear, tocar el pipeline o compartir ficheros | ~3 k |
 | [STATUS.md](../STATUS.md) | Qué está publicado, qué está a medias, qué toca después *(caduca: mirar la fecha)* | Al retomar el repo o antes de tocar algo reservado | ~8 k · **por secciones** |
 | [FINDINGS.md](../FINDINGS.md) | Endpoints, credenciales y semántica de cada proveedor; cifras medidas *(fuente única de verdad)* | Al tocar un proveedor, una cuota o una credencial | ~7,4 k · por secciones |
@@ -71,4 +73,4 @@ Lo que un agente puede saltarse si va justo de contexto:
 - Las cifras de `FINDINGS.md §3` están fechadas: si la tarea no depende de un número
   exacto, no hace falta re-medirlas.
 - Las notas de entorno de las pruebas (GPU, `ELECTRON_RUN_AS_NODE`, sandbox) están en
-  `README.md` y `STATUS.md`; solo se cargan al ejecutar la app de verdad.
+  `AGENTS.md` y `STATUS.md`; solo se cargan al ejecutar la app de verdad.
