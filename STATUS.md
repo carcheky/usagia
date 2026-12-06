@@ -18,34 +18,53 @@
 <!-- índice-de-secciones: generado con `node scripts/docs-metrics.js --index <fichero>` -->
 | Sección | Línea |
 |---|---|
-| Lo último: refresco y animación al abrir la tarjeta (2026-12-06) | 50 |
-| Lo último: no se avisa de una versión sin binario para el sistema (2026-12-06) | 84 |
-| Lo último: la nota del reparto semanal ya no confunde consumo con cuota (2026-12-06) | 104 |
-| Lo último: botón de refrescar en el pie de la tarjeta (2026-12-06) | 126 |
-| Lo último: enlaces al uso y tokens en la tarjeta (2026-12-06) | 143 |
-| Lo último: Claude sin cuota en el equipo PCCK (2026-12-06) | 181 |
-| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 190 |
-| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 204 |
-| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 232 |
-| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 252 |
-| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 293 |
-| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 332 |
-| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 365 |
-| Resumen en una línea | 387 |
-| Sesiones activas en este repo (2026-11-16 18:45) | 398 |
-| Versiones | 462 |
-| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 494 |
-| Qué funciona (verificado) | 514 |
-| Pendiente / siguiente | 533 |
-| Puntos abiertos y riesgos conocidos | 556 |
-| Límites del entorno de DSH al medir (no son fallos de la app) | 580 |
-| Reparto entre sesiones (acuerdo) | 607 |
-| Cómo mantener este fichero | 629 |
-| Decisiones que son del usuario | 642 |
-| Notas para quien siga | 649 |
-| Retomar (en 5 minutos) | 656 |
-| Actualización automática desde la app (2026-11-16 18:45) | 678 |
+| Lo último: panel de uso: refresco a 30 s, cierre a 6 s, %/h y tooltip (2026-12-06) | 51 |
+| Lo último: refresco y animación al abrir la tarjeta (2026-12-06) | 69 |
+| Lo último: no se avisa de una versión sin binario para el sistema (2026-12-06) | 103 |
+| Lo último: la nota del reparto semanal ya no confunde consumo con cuota (2026-12-06) | 123 |
+| Lo último: botón de refrescar en el pie de la tarjeta (2026-12-06) | 145 |
+| Lo último: enlaces al uso y tokens en la tarjeta (2026-12-06) | 162 |
+| Lo último: Claude sin cuota en el equipo PCCK (2026-12-06) | 200 |
+| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 209 |
+| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 223 |
+| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 251 |
+| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 271 |
+| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 312 |
+| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 351 |
+| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 384 |
+| Resumen en una línea | 406 |
+| Sesiones activas en este repo (2026-11-16 18:45) | 417 |
+| Versiones | 482 |
+| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 514 |
+| Qué funciona (verificado) | 534 |
+| Pendiente / siguiente | 553 |
+| Puntos abiertos y riesgos conocidos | 576 |
+| Límites del entorno de DSH al medir (no son fallos de la app) | 600 |
+| Reparto entre sesiones (acuerdo) | 627 |
+| Cómo mantener este fichero | 649 |
+| Decisiones que son del usuario | 662 |
+| Notas para quien siga | 669 |
+| Retomar (en 5 minutos) | 676 |
+| Actualización automática desde la app (2026-11-16 18:45) | 698 |
 <!-- fin-índice -->
+
+## Lo último: panel de uso: refresco a 30 s, cierre a 6 s, %/h y tooltip (2026-12-06)
+
+Cambio de OpenSpec [2026-12-06-panel-refresco-intensidad](openspec/changes/2026-12-06-panel-refresco-intensidad/proposal.md),
+rama `feat/panel-refresco-intensidad` (sin push; la caché de Claude **no** se toca).
+
+- **Umbral y cierre**: `freshness.STALE_MS` 60 → 30 s; `hoverCloseDelayMs` 400 → 6000 con migración
+  de una vez (`migrations.hoverCloseDelay6s`); el `|| 400` de `main.js` ya respeta el `0`.
+- **%/h** (`src/renderer/rate.js`, puro): subida de % desde la base entre horas, solo si ≥ 2 min; no
+  se calcula en el saldo (`kind: 'balance'`).
+- **Datos de la última visualización**: `card:shown`/`card:hidden` (IPC desde `card.js`, solo al pasar
+  de oculta a visible y al revés); el renderer pinta la base y anima a 1 s o al llegar el refresco; la
+  base no se mueve si hay < 2 min. Solo vive en memoria.
+- **`hoverMode`** `panel|tooltip` (ventana de configuración) y tooltip nativo vacío con el panel
+  abierto (`tooltip.visibleText`).
+- **Sin verificar con Windows real**: que el tooltip ya pintado desaparezca al vaciarlo y el modo
+  `tooltip` con ratón real (tarea 4.3 sin marcar; detalle en `FINDINGS.md`). Por eso el cambio no
+  está archivado.
 
 ## Lo último: refresco y animación al abrir la tarjeta (2026-12-06)
 
@@ -416,6 +435,7 @@ ficheros aquí y fusiona en lugar de pisar.
 | `session-reparto` (**esta**) | Nota del reparto semanal de Claude: `percent` es consumo y `percent_of_limit` es cuota (ver *Lo último*) | `src/main/providers/claude.js` · `scripts/test-parsers.js` · `FINDINGS.md` · `STATUS.md` |
 | `session-abrir-anim` (**esta**) | Refresco al abrir (>1 min) y animación de barras/contadores con ritmo de tokens (ver *Lo último*) | `src/main/freshness.js` · `src/main/main.js` · `src/main/providers/{claude,deepseek}.js` · `src/renderer/card.*` · `scripts/test-{local,providers,renderer}.js` · `eslint.config.js` · `README.md` · `STATUS.md` |
 | `session-actualizaciones` (**esta**) | No avisar de una versión que aún no tiene binario para el sistema (ver *Lo último*). Nota: el árbol tenía a la vez los cambios a medias de otra sesión (frescura/animación), que no se tocaron | `src/main/updates.js` · `src/renderer/settings.js` · `scripts/test-updates.js` · `STATUS.md` |
+| `session-panel-refresco` (**esta**) | Panel de uso: refresco a 30 s, cierre a 6 s, datos viejos primero, %/h y `hoverMode` (ver *Lo último*) | `src/main/{freshness,main,config,settings,card,tooltip}.js` · `src/renderer/{card.js,card.html,rate.js,settings.*}` · `src/preload/preload.js` · `scripts/test-{renderer,local,accounts}.js` · `README.md` (interacción) · `FINDINGS.md` (tooltip) · `STATUS.md` |
 
 ### Buzón entre sesiones (2026-12-06)
 

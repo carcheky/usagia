@@ -28,5 +28,5 @@
 
 ## 5. Cierre
 
-- [ ] 5.1 Actualizar `STATUS.md` con la fecha, apuntar la sesión en *Sesiones activas* y regenerar el índice (`node scripts/docs-metrics.js --fix STATUS.md`). Verificar: `npm test` en verde.
+- [x] 5.1 Actualizar `STATUS.md` con la fecha, apuntar la sesión en *Sesiones activas* y regenerar el índice (`node scripts/docs-metrics.js --fix STATUS.md`). Verificar: `npm test` en verde.
 - [ ] 5.2 Archivar con `openspec archive 2026-12-06-panel-refresco-intensidad` y actualizar la tabla de `openspec/README.md`. Verificar: `openspec validate` sin errores y `openspec/specs/panel-uso/spec.md` presente.
