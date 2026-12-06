@@ -415,6 +415,25 @@ t.check('si el instalador falla: deja marcador, rastro y vuelve a abrir la app',
   assert.ok(fallo.trim().endsWith('exit /b 1'));
 });
 
+t.check('el VBScript que oculta el .cmd compila: comillas dobladas, no \\" (regresion 800A0401)', () => {
+  const cmdFile = 'C:\\Users\\Jose Núñez (pc)\\AppData\\Local\\Temp\\usagia-update-1.cmd';
+  let vbs;
+  updateInstall.runDetached(cmdFile, [], (_exe, args) => {
+    vbs = args[0];
+    return { unref() {} };
+  });
+  const raw = fs.readFileSync(vbs);
+  // wscript solo entiende ANSI o UTF-16 con BOM: en UTF-8 las tildes se rompen.
+  assert.deepStrictEqual([raw[0], raw[1]], [0xff, 0xfe], 'UTF-16LE con BOM');
+  const line = raw.toString('utf16le').slice(1).trim();
+  // Un literal de VBScript: dentro solo caben comillas dobladas ("").
+  const literal = /^CreateObject\("WScript\.Shell"\)\.Run "((?:[^"]|"")*)", 0, False$/.exec(line);
+  assert.ok(literal, line);
+  const command = literal[1].replace(/""/g, '"');
+  assert.ok(command.endsWith(` /d /s /c ""${cmdFile}""`), command);
+  assert.ok(!command.includes('\\\\'), 'las barras no se escapan');
+});
+
 t.check('el marcador de fallo se puede consultar por version', () => {
   const dir = path.join(home, 'datos-app2');
   assert.strictEqual(updateInstall.hasFailed(dir, '1.1.1-beta.0001'), false);

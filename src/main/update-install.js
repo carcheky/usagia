@@ -157,8 +157,13 @@ function writeInstallScript(content, name = 'usagia-update.cmd') {
 function runDetached(file, _args = [], spawnImpl = spawn) {
   // VBScript que lanza el CMD oculto.
   const vbs = path.join(os.tmpdir(), 'usagia-update-hidden.vbs');
-  const cmdLine = `"${process.env.ComSpec || 'cmd.exe'}" /c "${file}"`;
-  fs.writeFileSync(vbs, `CreateObject("WScript.Shell").Run ${JSON.stringify(cmdLine)}, 0, False\n`, 'utf8');
+  // `/s` + comillas dobles por fuera: cmd quita solo ese par y la ruta queda
+  // entrecomillada aunque lleve paréntesis o `&`.
+  const cmdLine = `"${process.env.ComSpec || 'cmd.exe'}" /d /s /c ""${file}""`;
+  // En VBScript una comilla se escapa doblándola (`""`), no con `\"`. Y
+  // wscript no lee UTF-8: UTF-16LE con BOM para las rutas con tildes.
+  const source = `CreateObject("WScript.Shell").Run "${cmdLine.replace(/"/g, '""')}", 0, False\r\n`;
+  fs.writeFileSync(vbs, `﻿${source}`, 'utf16le');
 
   const child = spawnImpl('wscript.exe', [vbs], {
     detached: true,
