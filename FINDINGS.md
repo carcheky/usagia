@@ -14,11 +14,11 @@ consume tokens de IA).
 |---|---|
 | 1. Convención de semántica (lo que más confunde) | 24 |
 | 2. Endpoints y credenciales | 61 |
-| 3. Valores verificados (2026-11-15 ~14:35) | 102 |
-| 4. Puntos abiertos (para el otro agente) | 330 |
-| 5. Comportamiento de la app | 381 |
-| 6. El paquete (asar): el fallo que no se veía en desarrollo | 605 |
-| 7. Guiones sueltos que ya funcionan | 647 |
+| 3. Valores verificados (2026-11-15 ~14:35) | 128 |
+| 4. Puntos abiertos (para el otro agente) | 356 |
+| 5. Comportamiento de la app | 407 |
+| 6. El paquete (asar): el fallo que no se veía en desarrollo | 631 |
+| 7. Guiones sueltos que ya funcionan | 673 |
 <!-- fin-índice -->
 
 ## 1. Convención de semántica (lo que más confunde)
@@ -94,6 +94,32 @@ Medido el 2026-12-06 (equipo PCCK):
 - La caché de Desktop **puede no tener ningún grant `claude_code`**: ahí la
   única fuente local es el token de Claude Code, que dura unas 8 h y no se
   renueva hasta que se vuelve a usar `claude`.
+
+**Renovar el token caducado: `claude -p "/usage"`** (medido el 2026-12-06, Claude Code
+2.1.332). Con `expiresAt` forzado una hora al pasado (solo ese campo), el comando termina bien
+en ~5 s, renueva el token (nuevo `expiresAt` +8 h), **rota y guarda** el refresh token y no
+gasta tokens de IA (es un comando local, 0 turnos). Con el token vigente no toca el fichero.
+La app lo lanza una vez cuando el de `~/.claude` está caducado (enfriamiento global de 10 min,
+límite de 30 s, binario por el PATH o `~/.local/bin`) y relee el fichero; **nunca** escribe en
+`~/.claude/.credentials.json` ni llama al endpoint OAuth de renovación
+(`src/main/providers/claude.js`, `src/main/local/claude-cli.js`).
+
+- **Riesgo conocido:** los comandos cortos de Claude Code pueden salir antes de guardar un
+  refresh token rotado (anthropics/claude-code#95822; corregido para `auth status` en 2.1.318).
+  Por eso solo se lanza con el token ya caducado y con enfriamiento. Si ocurriera, Claude Code
+  queda deslogueado: `claude auth login`.
+- **`claude auth status` también renueva** el token caducado (observado el 2026-12-06: tras
+  forzar `expiresAt`, el siguiente `auth status` lo dejó +8 h con el par rotado).
+- **Con sesiones de Claude Code abiertas el token se renueva solo**, en ~1-2 s tras caducar
+  (observado con ~19 procesos `claude` en marcha, sin lanzar nada): la caducidad de verdad
+  solo ocurre cuando **ningún** Claude Code está en marcha (la noche), que es el caso que cubre
+  la app. Por eso la verificación con la app real no es limpia en una máquina con sesiones
+  abiertas: ver [STATUS.md](STATUS.md).
+- Los tokens de `claude setup-token` **no sirven**: les falta el scope `user:profile` y el
+  endpoint de uso responde 403.
+- Repetir tras actualizar Claude Code: forzar `expiresAt` al pasado con ningún `claude` abierto
+  y comprobar que `claude -p "/usage"` cambia `accessToken`/`refreshToken` y `auth status`
+  sigue en `loggedIn: true`.
 
 Además, DeepSeek expone `/api/v0/usage/amount?month&year` (tokens por modelo) y
 `/api/v0/usage/cost?month&year` (coste). Si algún día hay una API key `sk-` de
