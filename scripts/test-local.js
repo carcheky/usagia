@@ -18,6 +18,7 @@ const summary = require(path.join(root, 'summary'));
 const jsonl = require(path.join(root, 'local', 'jsonl-tokens'));
 const scriptPath = require(path.join(root, 'local', 'script-path'));
 const hover = require(path.join(root, 'hover'));
+const hoverMode = require(path.join(root, 'hover-mode'));
 const freshness = require(path.join(root, 'freshness'));
 const cardState = require(path.join(root, 'card-state'));
 const config = require(path.join(root, 'config'));
@@ -261,7 +262,10 @@ t.check('los valores por defecto y la ruta del fichero', () => {
   config.invalidate();
   const cfg = config.load();
   assert.strictEqual(cfg.refreshSeconds, 120);
-  assert.strictEqual(cfg.showOnHover, true);
+  // La casilla "Mostrar la tarjeta al pasar el raton" desaparece: el raton lo
+  // decide `hoverMode`.
+  assert.strictEqual(cfg.showOnHover, undefined);
+  assert.strictEqual(cfg.hoverMode, 'panel');
   assert.strictEqual(cfg.hoverCloseDelayMs, 6000);
   // Debug desactivado por defecto.
   assert.strictEqual(cfg.debug, false);
@@ -308,14 +312,16 @@ t.check('un fichero roto o con tipos malos se normaliza en vez de reventar', () 
 });
 
 t.check('save() aplica un parche, persiste y conserva lo demas', () => {
-  t.writeFile(config.configPath(), { refreshSeconds: 45, showOnHover: false });
+  t.writeFile(config.configPath(), { refreshSeconds: 45, debug: true });
   config.invalidate();
   config.save({ hoverCloseDelayMs: 900 });
   config.invalidate();
   const cfg = config.load();
   assert.strictEqual(cfg.refreshSeconds, 45);
-  assert.strictEqual(cfg.showOnHover, false);
+  assert.strictEqual(cfg.debug, true);
   assert.strictEqual(cfg.hoverCloseDelayMs, 900);
+  // La casilla que desaparece no vuelve a salir por la puerta de atrás.
+  assert.strictEqual(cfg.showOnHover, undefined);
 });
 
 t.check('migracion: hoverCloseDelayMs 400 pasa a 6000 una sola vez, respeta 0 y valores propios', () => {
@@ -512,20 +518,95 @@ t.check('hoverMode: por defecto "panel", solo acepta "panel" o "tooltip"', () =>
   }
 });
 
+t.check('migracion: showOnHover=false pasa a hoverMode="tooltip" (una sola vez)', () => {
+  // La casilla "Mostrar la tarjeta al pasar el raton" desaparece: quien la
+  // tenia desmarcada quiere solo el tooltip del sistema.
+  t.writeFile(config.configPath(), { showOnHover: false });
+  config.invalidate();
+  assert.strictEqual(config.load().hoverMode, 'tooltip');
+  assert.strictEqual(config.load().migrations.hoverModeFromShowOnHover, true);
+  assert.strictEqual(config.load().showOnHover, undefined, 'la casilla ya no esta');
+
+  // showOnHover=true (o que no exista) no cambia nada: el defecto es "panel".
+  t.writeFile(config.configPath(), { showOnHover: true });
+  config.invalidate();
+  assert.strictEqual(config.load().hoverMode, 'panel');
+
+  t.writeFile(config.configPath(), {});
+  config.invalidate();
+  assert.strictEqual(config.load().hoverMode, 'panel');
+});
+
+t.check('migracion: un hoverMode ya guardado manda (no se toca)', () => {
+  t.writeFile(config.configPath(), { showOnHover: false, hoverMode: 'panel' });
+  config.invalidate();
+  assert.strictEqual(config.load().hoverMode, 'panel');
+
+  t.writeFile(config.configPath(), { showOnHover: false, hoverMode: 'tooltip' });
+  config.invalidate();
+  assert.strictEqual(config.load().hoverMode, 'tooltip');
+});
+
+t.check('migracion: no se repite (cambiar showOnHover despues no mueve el hoverMode)', () => {
+  t.writeFile(config.configPath(), { showOnHover: false });
+  config.invalidate();
+  assert.strictEqual(config.load().hoverMode, 'tooltip');
+  // La migracion ya esta hecha: aunque showOnHover siga a false, el hoverMode
+  // no vuelve al defecto.
+  t.writeFile(config.configPath(), {
+    showOnHover: false,
+    migrations: { hoverModeFromShowOnHover: true },
+  });
+  config.invalidate();
+  assert.strictEqual(config.load().hoverMode, 'panel');
+});
+
+t.check('el raton: en modo panel abre la tarjeta; en modo tooltip no, pero deja los datos al dia', () => {
+  // Modo panel (el defecto): el raton abre la tarjeta.
+  assert.deepStrictEqual(
+    hoverMode.alPasarPorElIcono({ hoverMode: 'panel', overIcon: true, panelVisible: false, pinned: false }),
+    { abrir: true, refrescar: true }
+  );
+  // Si ya esta a la vista, no se vuelve a abrir ni a refrescar.
+  assert.deepStrictEqual(
+    hoverMode.alPasarPorElIcono({ hoverMode: 'panel', overIcon: true, panelVisible: true, pinned: false }),
+    { abrir: false, refrescar: false }
+  );
+  // Modo tooltip: el raton NO abre la tarjeta, pero refresca los datos viejos
+  // para que el texto del tooltip del sistema este al dia.
+  assert.deepStrictEqual(
+    hoverMode.alPasarPorElIcono({ hoverMode: 'tooltip', overIcon: true, panelVisible: false, pinned: false }),
+    { abrir: false, refrescar: true }
+  );
+  // Fuera del icono no se hace nada, y con la tarjeta fijada se queda abierta.
+  assert.deepStrictEqual(
+    hoverMode.alPasarPorElIcono({ hoverMode: 'panel', overIcon: false, panelVisible: false, pinned: false }),
+    { abrir: false, refrescar: false }
+  );
+  assert.deepStrictEqual(
+    hoverMode.alPasarPorElIcono({ hoverMode: 'tooltip', overIcon: true, panelVisible: false, pinned: true }),
+    { abrir: false, refrescar: false }
+  );
+  assert.strictEqual(hoverMode.abreConHover('panel'), true);
+  assert.strictEqual(hoverMode.abreConHover('tooltip'), false);
+});
+
 t.check('settings: generalPatch sanea hoverMode y snapshot lo devuelve', () => {
   assert.strictEqual(settings.generalPatch({ hoverMode: 'tooltip' }).hoverMode, 'tooltip');
   assert.strictEqual(settings.generalPatch({ hoverMode: 'panel' }).hoverMode, 'panel');
   assert.ok(!('hoverMode' in settings.generalPatch({ hoverMode: 'otro' })), 'un valor raro no se guarda');
   assert.ok(!('hoverMode' in settings.generalPatch({})));
   // El resto de ajustes sigue pasando por el mismo saneado.
-  const patch = settings.generalPatch({ refreshSeconds: 5, hoverCloseDelayMs: 0, showOnHover: false });
+  const patch = settings.generalPatch({ refreshSeconds: 5, hoverCloseDelayMs: 0 });
   assert.strictEqual(patch.refreshSeconds, 30, 'minimo 30 s');
   assert.strictEqual(patch.hoverCloseDelayMs, 0);
-  assert.strictEqual(patch.showOnHover, false);
+  // La casilla que desaparece ya no se guarda (aunque alguien la mande).
+  assert.ok(!('showOnHover' in settings.generalPatch({ showOnHover: false })));
 
   t.writeFile(config.configPath(), { hoverMode: 'tooltip' });
   config.invalidate();
   assert.strictEqual(settings.snapshot().general.hoverMode, 'tooltip');
+  assert.strictEqual(settings.snapshot().general.showOnHover, undefined);
 });
 
 t.check('el texto del tooltip nativo se vacia con el panel visible y vuelve al cerrarlo', () => {

@@ -8,14 +8,13 @@ const crypto = require('./crypto');
 const DEFAULTS = {
   // Cada cuánto se refrescan los datos en segundo plano (segundos).
   refreshSeconds: 120,
-  // Mostrar la tarjeta rica al pasar el ratón por el icono de la bandeja.
-  showOnHover: true,
   // Segundos sin mover el ratón dentro de la zona del icono para cerrar la tarjeta.
   hoverCloseDelayMs: 6000,
   // Que hace el hover sobre el icono: 'panel' abre el panel (y el tooltip del
   // sistema se vacia mientras esta abierto, porque lo pinta encima y tapa sus
   // botones); 'tooltip' solo ensena el tooltip del sistema y el panel se abre
-  // con clic.
+  // con clic. Es el UNICO ajuste del raton: la casilla "Mostrar la tarjeta al
+  // pasar el raton" (showOnHover) desaparece (ver migrate()).
   hoverMode: 'panel',
   // Ajustes de una sola vez ya aplicados (ver migrate()).
   migrations: {},
@@ -149,6 +148,12 @@ function encryptAccounts(accounts) {
  * siempre, así un valor elegido a mano después no se vuelve a tocar.
  * - hoverCloseDelay6s: el cierre pasó de 400 ms a 6000 ms; quien tenía 400
  *   (el antiguo defecto) pasa a 6000. Cualquier otro valor, incluido 0, se respeta.
+ * - hoverModeFromShowOnHover: la casilla "Mostrar la tarjeta al pasar el ratón
+ *   por el icono de la bandeja" desaparece y solo queda `hoverMode`. Quien la
+ *   tenía DESMARCADA y no tenía un `hoverMode` guardado pasa a
+ *   `hoverMode: 'tooltip'` (que es lo que queria: solo el tooltip del
+ *   sistema). Un `hoverMode` ya guardado manda siempre, y los demás valores
+ *   de `showOnHover` se ignoran.
  */
 function migrate(file) {
   const done = file.migrations && typeof file.migrations === 'object' ? { ...file.migrations } : {};
@@ -157,6 +162,11 @@ function migrate(file) {
     out.hoverCloseDelayMs = DEFAULTS.hoverCloseDelayMs;
   }
   done.hoverCloseDelay6s = true;
+  if (done.hoverModeFromShowOnHover !== true) {
+    const hoverModeGuardado = HOVER_MODES.includes(out.hoverMode);
+    if (!hoverModeGuardado && out.showOnHover === false) out.hoverMode = 'tooltip';
+    done.hoverModeFromShowOnHover = true;
+  }
   out.migrations = done;
   return out;
 }
@@ -186,6 +196,10 @@ function normalize(file, decrypt = true) {
     base.updateInstallOnQuit = DEFAULTS.updateInstallOnQuit;
   }
   if (!HOVER_MODES.includes(base.hoverMode)) base.hoverMode = DEFAULTS.hoverMode;
+  // La casilla "Mostrar la tarjeta al pasar el raton" ya no existe: el raton
+  // lo decide `hoverMode`. Se borra de la configuracion en memoria (y del
+  // archivo en el siguiente guardado) para que nadie la lea por error.
+  delete base.showOnHover;
   const UPDATE_CHANNELS = ['auto', 'stable', 'beta'];
   if (!UPDATE_CHANNELS.includes(base.updateChannel)) base.updateChannel = DEFAULTS.updateChannel;
   return base;

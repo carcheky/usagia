@@ -35,6 +35,14 @@ class FakeElement {
     this._text = '';
     this.id = '';
     this.listeners = {};
+    // Campos de formulario (los usa la ventana de configuracion).
+    this.value = '';
+    this.checked = false;
+    this.type = '';
+    this.hidden = false;
+    this.disabled = false;
+    this.placeholder = '';
+    this.dataset = {};
     this.classList = {
       add: (c) => {
         if (!this.classList.contains(c)) this.className = `${this.className} ${c}`.trim();
@@ -67,6 +75,12 @@ class FakeElement {
   }
   addEventListener(type, fn) {
     this.listeners[type] = fn;
+  }
+  remove() {
+    this.removed = true;
+  }
+  focus() {
+    this.focused = true;
   }
   getBoundingClientRect() {
     // Alto "medido": 100 + 10 por elemento descendiente, para que cambie con
@@ -881,6 +895,131 @@ t.check('con la tarjeta oculta no se pinta nada y sin avisos de mostrar/ocultar 
   assert.strictEqual(shownPct(plain).text, '20% usado');
   plain.flushFrames();
   assert.strictEqual(shownPct(plain).text, '25% usado');
+});
+
+/* ------------------------------------------------- ventana de configuracion */
+
+/**
+ * Carga `src/renderer/settings.js` en un DOM de mentira: lo justo para que
+ * se cargue y pinte el formulario. Se usa para fijar el bloque "General":
+ * que enseñe el `hoverMode` guardado y que no quede la casilla que desaparece.
+ */
+function loadSettings({ general = {} } = {}) {
+  const ids = [
+    'accounts', 'empty', 'status', 'refresh', 'hoverDelay', 'hoverMode', 'debug',
+    'updateCheck', 'updateAutoDownload', 'updateInstallOnQuit', 'updateChannel',
+    'checkNow', 'applyUpdate', 'versionInfo', 'add', 'save', 'cancel', 'reveal',
+  ];
+  const byId = {};
+  for (const id of ids) {
+    const el = new FakeElement('div');
+    el.id = id;
+    byId[id] = el;
+  }
+  const document = {
+    getElementById: (id) => byId[id] || null,
+    createElement: (tag) => new FakeElement(tag),
+    querySelector: () => null,
+    querySelectorAll: () => [],
+  };
+  const bridge = { saved: null, closed: 0, revealed: 0 };
+  const window = {
+    usagiaSettings: {
+      get: async () => ({
+        catalog: [],
+        accounts: [],
+        general: {
+          refreshSeconds: 120,
+          hoverCloseDelayMs: 6000,
+          hoverMode: 'panel',
+          debug: false,
+          updateCheck: true,
+          updateAutoDownload: true,
+          updateInstallOnQuit: true,
+          updateChannel: 'auto',
+          ...general,
+        },
+        currentVersion: '0.0.0',
+        autoUpdate: { ok: false, reason: 'prueba' },
+        configPath: '/tmp/config.json',
+      }),
+      save: async (payload) => {
+        bridge.saved = payload;
+        return { ok: true, accounts: [] };
+      },
+      close: () => {
+        bridge.closed += 1;
+      },
+      reveal: async () => {
+        bridge.revealed += 1;
+        return { ok: true };
+      },
+      test: async () => ({ status: 'ok', summary: 'x' }),
+      open: () => {},
+      checkUpdates: async () => ({ available: false }),
+      applyUpdate: async () => ({ ok: false }),
+    },
+    addEventListener: () => {},
+  };
+  const context = {
+    document,
+    window,
+    console: { log: () => {} },
+    setTimeout: () => 0,
+    setInterval: () => 0,
+    clearTimeout: () => {},
+    Date,
+    Math,
+    Number,
+    String,
+    Boolean,
+    Promise,
+    JSON,
+  };
+  vm.createContext(context);
+  const code = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'settings.js'), 'utf8');
+  vm.runInContext(code, context, { filename: 'settings.js' });
+  return { byId, bridge, window, document };
+}
+
+/** Espera a que termine el `init()` asíncrono de la ventana. */
+function settle() {
+  return new Promise((resolve) => setImmediate(resolve));
+}
+
+t.section('ventana de configuracion (bloque General):');
+
+t.check('el desplegable del raton enseña lo guardado y la casilla que desaparece no esta', async () => {
+  const world = loadSettings({ general: { hoverMode: 'tooltip' } });
+  await settle();
+  assert.strictEqual(world.byId.hoverMode.value, 'tooltip', 'enseña el hoverMode guardado');
+  assert.strictEqual(world.byId.showOnHover, undefined, 'la casilla showOnHover no existe');
+  // Los demas ajustes siguen en su sitio.
+  assert.strictEqual(world.byId.hoverDelay.value, 6000);
+  assert.strictEqual(world.byId.refresh.value, 120);
+  assert.strictEqual(world.byId.debug.checked, false);
+});
+
+t.check('al guardar manda el hoverMode y no manda la casilla que desaparece', async () => {
+  const world = loadSettings({ general: { hoverMode: 'tooltip' } });
+  await settle();
+  world.byId.hoverMode.value = 'panel';
+  await world.byId.save.listeners.click({});
+  await settle();
+  assert.ok(world.bridge.saved, 'se mando algo');
+  assert.strictEqual(world.bridge.saved.general.hoverMode, 'panel');
+  assert.ok(!('showOnHover' in world.bridge.saved.general), 'no se manda la casilla eliminada');
+});
+
+t.check('el HTML del bloque General no tiene la casilla y explica los dos modos', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'settings.html'), 'utf8');
+  assert.ok(!html.includes('showOnHover'), 'la casilla desaparece de la ventana');
+  assert.ok(html.includes('id="hoverMode"'), 'sigue el desplegable del raton');
+  assert.ok(html.includes('value="panel"') && html.includes('value="tooltip"'), 'las dos opciones');
+  assert.ok(/Cerrar la tarjeta tras/.test(html), 'sigue el ajuste del cierre');
+  assert.ok(/tooltip/i.test(html), 'se explica el tooltip del sistema');
+  assert.ok(/Actualizar cada/.test(html), 'sigue el ajuste de refresco');
+  assert.ok(/Modo debug/.test(html), 'sigue el modo debug');
 });
 
 t.finish('OK: el renderer pasa');

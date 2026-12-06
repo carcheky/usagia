@@ -8,6 +8,7 @@ const config = require('./config');
 const card = require('./card');
 const cardState = require('./card-state');
 const hover = require('./hover');
+const hoverMode = require('./hover-mode');
 const instances = require('./instances');
 const settings = require('./settings');
 const availability = require('./availability');
@@ -515,9 +516,13 @@ function updateTooltip() {
     TOOLTIP_MAX
   );
 
-  tray.setToolTip(text);
+  // Con la tarjeta a la vista el tooltip nativo va VACIO: Windows lo pinta
+  // encima de la tarjeta y le tapa sus botones (spec "Tooltip nativo y
+  // panel"). Al cerrarse vuelve con los datos actuales.
+  const visible = tooltip.visibleText(text, card.isVisible());
+  tray.setToolTip(visible);
   if (process.argv.includes('--verbose')) {
-    console.log(`[usagia] tooltip (${text.length} car.): ${JSON.stringify(text)}`);
+    console.log(`[usagia] tooltip (${visible.length} car.): ${JSON.stringify(visible)}`);
   }
 }
 
@@ -638,11 +643,6 @@ function notifyHiddenIcon() {
 
 function handlePointer() {
   const cfg = config.load();
-  if (!cfg.showOnHover && !pinned) {
-    card.setInteractive(false);
-    return;
-  }
-
   const point = screen.getCursorScreenPoint();
   const rect = currentAnchor();
   const overIcon = hover.inside(point, rect, 6);
@@ -676,17 +676,29 @@ function handlePointer() {
     return;
   }
 
+  // Que hace el raton lo decide `hoverMode` (el unico ajuste del raton):
+  // en modo 'panel' abre la tarjeta; en modo 'tooltip' no, pero deja los
+  // datos al dia para que el texto del tooltip del sistema sea correcto.
+  const accion = hoverMode.alPasarPorElIcono({
+    hoverMode: cfg.hoverMode,
+    overIcon,
+    panelVisible: card.isVisible(),
+    pinned,
+  });
+  if (accion.abrir) {
+    card.show();
+    console.log(`[usagia] tarjeta visible (ancla ${JSON.stringify(rect)})`);
+    broadcast();
+  }
+  if (accion.refrescar) {
+    // Si los datos son viejos, se refresca al vuelo.
+    refreshIfStale();
+  }
+
   if (overIcon) {
     if (hideTimer) {
       clearTimeout(hideTimer);
       hideTimer = null;
-    }
-    if (!card.isVisible()) {
-      card.show();
-      console.log(`[usagia] tarjeta visible (ancla ${JSON.stringify(rect)})`);
-      broadcast();
-      // Si los datos son viejos, se refresca al vuelo.
-      refreshIfStale();
     }
   } else if (card.isVisible() && !overCard) {
     if (!hideTimer) {
@@ -813,6 +825,9 @@ function createCard() {
   // ensenar los datos, no quedarse con los de antes.
   card.onVisibilityChange(() => {
     if (card.isVisible()) canal.shown();
+    // Y el tooltip nativo se vacia con la tarjeta abierta (Windows lo pinta
+    // encima y tapa sus botones) y vuelve al cerrarse.
+    updateTooltip();
   });
 }
 

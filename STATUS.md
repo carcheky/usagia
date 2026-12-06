@@ -2,7 +2,7 @@
 
 > **Última actualización:** 2026-12-06 (Europe/Madrid).
 > **Quién escribe este fichero ahora mismo:** sesión release-preview.
-> Ver [Lo último: las dos opciones del hover se contradicen (2026-12-06)](#lo-último-las-dos-opciones-del-hover-se-contradicen-2026-12-06).
+> Ver [Lo último: el hover tiene un solo ajuste (2026-12-06)](#lo-último-el-hover-tiene-un-solo-ajuste-2026-12-06).
 > **Ojo: hay otra sesión activa** en este repo (la del *onboarding* de cuentas, con su
 > propuesta en `openspec/changes/2026-11-16-onboarding-cuentas/`): **no se ha tocado nada
 > suyo**. Este fichero se ha **fusionado**, no reescrito.
@@ -18,7 +18,7 @@
 <!-- índice-de-secciones: generado con `node scripts/docs-metrics.js --index <fichero>` -->
 | Sección | Línea |
 |---|---|
-| Lo último: las dos opciones del hover se contradicen (2026-12-06) | 55 |
+| Lo último: el hover tiene un solo ajuste (2026-12-06) | 55 |
 | Lo último: el preview de la tarjeta ya enseña los datos (2026-12-06) | 98 |
 | Lo último: la release ya no se crea con los valores por defecto (2026-12-06) | 126 |
 | Lo último: renovar el token caducado de Claude (2026-12-06) | 154 |
@@ -42,58 +42,58 @@
 | Cola de la revisión a fondo: completada (2026-11-16 20:50) | 632 |
 | Qué funciona (verificado) | 652 |
 | Pendiente / siguiente | 671 |
-| Puntos abiertos y riesgos conocidos | 707 |
-| Límites del entorno de DSH al medir (no son fallos de la app) | 731 |
-| Reparto entre sesiones (acuerdo) | 758 |
-| Cómo mantener este fichero | 780 |
-| Decisiones que son del usuario | 793 |
-| Notas para quien siga | 800 |
-| Retomar (en 5 minutos) | 807 |
-| Actualización automática desde la app (2026-11-16 18:45) | 829 |
+| Puntos abiertos y riesgos conocidos | 705 |
+| Límites del entorno de DSH al medir (no son fallos de la app) | 729 |
+| Reparto entre sesiones (acuerdo) | 756 |
+| Cómo mantener este fichero | 778 |
+| Decisiones que son del usuario | 791 |
+| Notas para quien siga | 798 |
+| Retomar (en 5 minutos) | 805 |
+| Actualización automática desde la app (2026-11-16 18:45) | 827 |
 <!-- fin-índice -->
 
-## Lo último: las dos opciones del hover se contradicen (2026-12-06)
+## Lo último: el hover tiene un solo ajuste (2026-12-06)
 
-> Esto **corrige** lo que decía la sección
+> Esto **corrige** lo que decían las secciones
 > [Lo último: panel de uso: refresco a 30 s, cierre a 6 s, %/h y tooltip](#lo-último-panel-de-uso-refresco-a-30-s-cierre-a-6-s-y-h-y-tooltip-2026-12-06):
-> el `hoverMode` y el vaciado del tooltip **no** están cableados.
+> el `hoverMode` y el vaciado del tooltip **ya están cableados**.
 
-**Los hechos** (verificados por la sesión del orquestador del panel de uso, con comandos
-y salidas propias):
+**Lo que había:** dos ajustes del ratón que se contradecían. El desplegable "Al pasar el ratón por
+el icono" (`hoverMode`) se guardaba y se saneaba, pero **ningún código de comportamiento lo
+leía**: era un ajuste muerto. La casilla "Mostrar la tarjeta al pasar el ratón por el icono de
+la bandeja" (`showOnHover`) **sí** mandaba (`handlePointer()` cortaba el sondeo del puntero si
+estaba desmarcada). Y `tooltip.visibleText(text, panelVisible)` —que existe y tiene pruebas—
+**no lo llamaba nadie**: `updateTooltip()` hacía `tray.setToolTip(text)` sin condiciones.
+Resultado: se veía el panel **y** el tooltip a la vez (el tooltip nativo de Windows tapa los
+botones del panel) y elegir "Solo el tooltip del sistema" no cambiaba nada.
 
-- El desplegable **"Al pasar el ratón por el icono"** (`hoverMode: 'panel' | 'tooltip'`) se
-  guarda y se sanea (`src/main/config.js`, `src/main/settings.js`, `src/renderer/settings.*`)
-  pero **ningún código de comportamiento lo lee**: no aparece en `src/main/main.js` ni en
-  `src/main/tooltip.js`. Es un **ajuste muerto**.
-- La casilla **"Mostrar la tarjeta al pasar el ratón por el icono de la bandeja"**
-  (`showOnHover`) **sí manda**: `src/main/main.js` (`handlePointer()`) corta el sondeo del
-  puntero si está desmarcada. Con `showOnHover=true` (defecto), el panel se abre al pasar
-  el ratón.
-- `tooltip.visibleText(text, panelVisible)` existe y tiene pruebas (`scripts/test-local.js`),
-  pero `src/main/main.js` **no la llama**: `updateTooltip()` hace `tray.setToolTip(text)`
-  sin condiciones. Lo mismo con `card.onVisibilityChange(fn)`: existe en `src/main/card.js`
-  y no se usa para el tooltip (hoy solo está registrado para el estado pendiente del
-  preview, commit `8151866`).
-- **Consecuencia:** se ve el panel **y** el tooltip a la vez, y elegir "Solo el tooltip del
-  sistema" **no cambia nada**. El tooltip nativo de Windows se pinta encima del panel y le
-  tapa el botón de refrescar, el de configuración y el aviso de actualización (se ve en la
-  captura del usuario).
+**Decisión del usuario:** la casilla `showOnHover` **desaparece**; `hoverMode` es el único control
+del ratón.
 
-**La tarea 4.2 se reabre.** En
-[openspec/changes/2026-12-06-panel-refresco-intensidad/tasks.md](openspec/changes/2026-12-06-panel-refresco-intensidad/tasks.md)
-estaba marcada como hecha (`[x]`) y su texto dice "el vaciado del tooltip con el panel
-visible y el modo `tooltip` en el sondeo del puntero (`main.js`)": **eso no está hecho**. La
-casilla 4.2 vuelve a `[ ]` (la 4.3, que es la verificación a mano, sigue pendiente).
+- **Migración de una sola vez** (`config.migrations.hoverModeFromShowOnHover`, el mismo mecanismo
+  que `hoverCloseDelay6s`): quien tuviera `showOnHover === false` y **no** tuviera un `hoverMode`
+  guardado pasa a `hoverMode: 'tooltip'` (es lo que quería: solo el tooltip del sistema). Los
+  demás valores de `showOnHover` se ignoran, y un `hoverMode` ya guardado manda siempre.
+- **Comportamiento cableado** (`src/main/hover-mode.js`, pura y probada):
+  - modo `panel` (defecto): el ratón abre la tarjeta; el tooltip nativo **va vacío** mientras está
+    abierta y vuelve con los datos actuales al cerrarse (`tooltip.visibleText` +
+    `card.onVisibilityChange`).
+  - modo `tooltip`: el ratón **no** abre la tarjeta; se ve el tooltip del sistema y, al entrar en
+    el icono con datos de más de 30 s, se lanza un refresco para que el texto esté al día. Un
+    clic en el icono abre y **fija** la tarjeta (spec "Tooltip nativo y panel").
+- **Bloque "General" de la ventana** (`src/renderer/settings.*`): cada etiqueta dice la verdad. El
+  desplegable explica los dos modos, "Cerrar la tarjeta tras (ms)" explica que cuenta desde que el
+  ratón sale del icono y de la tarjeta (y que solo afecta a la tarjeta abierta con el ratón), y
+  la casilla `showOnHover` ya no está.
 
-**Además queda por decidir** qué pasa con el ajuste **"Cerrar la tarjeta tras (ms)"**
-(`hoverCloseDelayMs`) en modo `tooltip`, donde no hay tarjeta que cerrar.
+**Pruebas:** `scripts/test-local.js` (la migración de `showOnHover` a `hoverMode`, la regla pura
+del ratón y el texto del tooltip con el panel visible) y `scripts/test-renderer.js` (la ventana de
+configuración: enseña el `hoverMode` guardado, no manda la casilla eliminada y el HTML del bloque
+"General"). `npm test` → 13 suites en verde; `npm run lint` limpio.
 
-**Lo que tiene que decidir el usuario** (ver *Pendiente / siguiente*): (a) que mande
-`hoverMode` y desaparezca la casilla `showOnHover`, migrando a `tooltip` a quien la tenía
-desmarcada; o (b) que mande la casilla y `hoverMode='tooltip'` la fuerce desmarcada. En
-los dos casos hay que **cablear `tooltip.visibleText` y `card.onVisibilityChange` en
-`main.js`** y decidir qué pasa con `hoverCloseDelayMs` en modo `tooltip`. Hasta esa
-decisión **no se toca el código**.
+**Lo que queda:** la tarea **4.3** del cambio de OpenSpec (la verificación a mano con la app real
+en Windows: que el tooltip no aparezca encima del panel y que el modo `tooltip` se comporte como
+debe) sigue **pendiente**: aquí no hay tooltip nativo que ver. La **4.2** vuelve a estar hecha.
 
 ## Lo último: el preview de la tarjeta ya enseña los datos (2026-12-06)
 
@@ -690,19 +690,17 @@ Verificado el 2026-11-16 20:50 sobre `4cdc332`: `npm test` → **12 suites en ve
    el respaldo de GPU antes de salir. Nueva suite `scripts/test-run.js`.
 8. ~~**BUG: falta la cuota semanal en algunos usuarios**~~: **NO ERA BUG**.
    Verificado con captura: sí le salía la semanal. Falsa alarma.
-9. **DECIDIR (usuario): las dos opciones del hover se contradicen.** El desplegable
-   `hoverMode` ("Al pasar el ratón por el icono": `panel`/`tooltip`) se guarda y se sanea pero
-   **no lo lee ningún código de comportamiento** (ajuste muerto), y la casilla `showOnHover`
-   **sí** manda (corta el sondeo del puntero): se ve el panel **y** el tooltip a la vez, y
-   "Solo el tooltip del sistema" no cambia nada. Además el tooltip nativo tapa los botones
-   del panel. Ver
-   [Lo último: las dos opciones del hover se contradicen](#lo-último-las-dos-opciones-del-hover-se-contradicen-2026-12-06).
-   **Opciones:** (a) manda `hoverMode` y desaparece la casilla `showOnHover`, migrando a
-   `tooltip` a quien la tenía desmarcada; (b) manda la casilla y `hoverMode='tooltip'` la
-   fuerza desmarcada. En los dos casos: cablear `tooltip.visibleText` y
-   `card.onVisibilityChange` en `main.js`, y decidir qué pasa con `hoverCloseDelayMs`
-   ("Cerrar la tarjeta tras (ms)") en modo `tooltip`, donde no hay tarjeta que cerrar. **La
-   tarea 4.2 del cambio de OpenSpec se reabre** (estaba marcada como hecha y no lo está).
+9. ~~**DECIDIR (usuario): las dos opciones del hover se contradicen**~~: **DECIDIDO (2026-12-06)**.
+   La casilla `showOnHover` **desaparece** y `hoverMode` es el único control del ratón
+   (migración de una sola vez: quien la tenía desmarcada y no tenía un `hoverMode` guardado
+   pasa a `tooltip`). Cableado el comportamiento (el tooltip nativo va vacío con el panel
+   abierto y el modo `tooltip` no abre la tarjeta con el ratón) y rehecho el bloque "General"
+   de la ventana para que cada etiqueta diga la verdad. Ver
+   [Lo último: el hover tiene un solo ajuste](#lo-último-el-hover-tiene-un-solo-ajuste-2026-12-06).
+   ~~Faltaba decidir qué pasaba con `hoverCloseDelayMs` ("Cerrar la tarjeta tras (ms)") en
+   modo `tooltip`~~ → ese ajuste solo afecta a la tarjeta que se abre con el ratón; en modo
+   `tooltip` la tarjeta se abre con un clic y queda fija hasta el siguiente clic (lo dice el
+   texto de ayuda del ajuste).
 
 ## Puntos abiertos y riesgos conocidos
 

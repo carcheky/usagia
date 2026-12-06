@@ -156,7 +156,6 @@ Todo se guarda en `%APPDATA%\Usagia\config.json` (ruta exacta en
 ```json
 {
   "refreshSeconds": 120,
-  "showOnHover": true,
   "hoverCloseDelayMs": 6000,
   "hoverMode": "panel",
   "updateCheck": true,

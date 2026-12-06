@@ -86,7 +86,6 @@ function snapshot() {
     accounts: instances.list(),
     general: {
       refreshSeconds: cfg.refreshSeconds,
-      showOnHover: cfg.showOnHover,
       hoverCloseDelayMs: cfg.hoverCloseDelayMs,
       hoverMode: cfg.hoverMode,
       debug: cfg.debug,
@@ -128,9 +127,8 @@ function generalPatch(raw) {
   if (Number.isFinite(Number(general.hoverCloseDelayMs))) {
     patch.hoverCloseDelayMs = Math.max(0, Math.round(Number(general.hoverCloseDelayMs)));
   }
-  if (typeof general.showOnHover === 'boolean') {
-    patch.showOnHover = general.showOnHover;
-  }
+  // OJO: `showOnHover` ya no se guarda (la casilla desaparecio; el raton lo
+  // decide `hoverMode`). Si alguien lo manda, se ignora.
   if (typeof general.debug === 'boolean') {
     patch.debug = general.debug;
   }

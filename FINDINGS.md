@@ -17,8 +17,8 @@ consume tokens de IA).
 | 3. Valores verificados (2026-11-15 ~14:35) | 128 |
 | 4. Puntos abiertos (para el otro agente) | 356 |
 | 5. Comportamiento de la app | 407 |
-| 6. El paquete (asar): el fallo que no se veía en desarrollo | 649 |
-| 7. Guiones sueltos que ya funcionan | 691 |
+| 6. El paquete (asar): el fallo que no se veía en desarrollo | 658 |
+| 7. Guiones sueltos que ya funcionan | 700 |
 <!-- fin-índice -->
 
 ## 1. Convención de semántica (lo que más confunde)
@@ -422,6 +422,15 @@ Salida de `npm run probe`, los cuatro proveedores en `ok`:
   dividir por 2 para colocar el puntero.
 - En Windows el tooltip del sistema está limitado a ~127 caracteres: ahí cabe
   el resumen corto de las cuatro IAs; la tarjeta es la vista completa.
+- **El tooltip nativo de Windows se pinta ENCIMA de la tarjeta** (lo vio el
+  usuario en su captura del 2026-12-06: tapaba el botón de refrescar, el de
+  configuración y el aviso de actualización). Por eso, con la tarjeta a la
+  vista, el tooltip se deja **vacío** (`tooltip.visibleText(text, panelVisible)`
+  en `src/main/tooltip.js`) y vuelve con los datos actuales al cerrarse: es lo
+  que hace `updateTooltip()` en `src/main/main.js`, que llama a esa función y
+  refresca el texto cada vez que la tarjeta se muestra o se esconde. Con el
+  ajuste `hoverMode: "tooltip"` la tarjeta no se abre con el ratón (la abre un
+  clic, y queda fija), así que el tooltip del sistema se ve sin que tape nada.
 
 ### DeepSeek NO es una cuota por ventanas (es saldo prepaid)
 
