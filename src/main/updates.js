@@ -4,9 +4,12 @@
  * Comprobación de actualizaciones. Consulta las releases de GitHub y compara
  * con la versión local para ver si hay una nueva disponible.
  *
- * Canales:
- *   - `stable`: solo versiones estables (sin `-beta.NNNN`).
- *   - `beta`: versiones estables y betas.
+ * Canales (betas solo avisan de betas, estables solo de estables):
+ *   - `auto` (por defecto): el tipo lo decide la versión INSTALADA. Una beta
+ *     solo ve betas (nunca salta a una estable, aunque su número sea mayor);
+ *     una estable solo ve estables.
+ *   - `stable`: solo estables (`-beta.NNNN` fuera). Es la salida de las betas.
+ *   - `beta`: solo betas. Es la entrada a las betas.
  *
  * Además, una versión solo cuenta como "disponible" cuando su release ya trae
  * el binario del sistema que corre la app (ver `releaseHasPlatformAsset`).
@@ -101,11 +104,9 @@ function isNewer(candidate, current) {
 /**
  * Canal que toca de verdad.
  *
- * `auto` sigue a la versión instalada: quien lleva una beta quiere enterarse
- * de las betas nuevas (y de la estable, que es mayor que cualquier beta);
- * quien lleva una estable solo quiere estables. Es el canal por defecto
- * porque la app todavía no ha publicado ninguna estable: con `stable` fijo,
- * la comprobación no encontraría nunca nada.
+ * `auto` sigue a la versión instalada: quien lleva una beta solo quiere
+ * enterarse de las betas nuevas, y quien lleva una estable, de las estables.
+ * Para pasar de beta a estable (o al revés) se elige el canal a mano.
  *
  * @param {string} currentVersion - versión instalada
  * @param {'auto'|'stable'|'beta'} channel - canal configurado
@@ -129,9 +130,8 @@ function filterByChannel(releases, channel) {
     if (!r || r.draft) return false;
     const v = parseVersion(r.tag_name);
     if (!v) return false;
-    if (channel === 'stable') return v.beta === null;
-    // channel === 'beta': acepta estables y betas
-    return true;
+    // Cada canal ve solo su tipo: `stable` las estables, `beta` las betas.
+    return channel === 'stable' ? v.beta === null : v.beta !== null;
   });
 }
 
