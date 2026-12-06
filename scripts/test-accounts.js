@@ -279,8 +279,8 @@ check('el catalogo expone los proveedores con su campo de credencial', () => {
   );
   assert.strictEqual(
     byId.minimax.url,
-    'https://platform.minimax.io/console/plan',
-    'Minimax abre su pagina de plan global, no la del sitio chino'
+    'https://platform.minimax.io/console/usage',
+    'Minimax abre su pagina de uso global, no la del sitio chino'
   );
   assert.ok(byId.deepseek.keysUrl, 'DeepSeek tiene pagina de claves');
   // Claude (OAuth de Claude Code) y Antigravity (sesion del IDE) no crean el
