@@ -157,7 +157,7 @@ Todo se guarda en `%APPDATA%\Usagia\config.json` (ruta exacta en
 {
   "refreshSeconds": 120,
   "showOnHover": true,
-  "hoverCloseDelayMs": 400,
+  "hoverCloseDelayMs": 6000,
   "updateCheck": true,
   "updateChannel": "auto",
   "updateAutoDownload": true,
@@ -332,8 +332,8 @@ en el binario (`--config.extraMetadata.version=`); en `package.json` queda
 
 | Gesto | Qué hace |
 |---|---|
-| **Pasar el ratón** por el icono | Aparece la tarjeta; se oculta al apartar el ratón. Si los datos tienen más de 1 minuto, se refrescan al abrirla |
-| **Clic** en el icono | Fija la tarjeta (toggle): se queda abierta hasta otro clic. También refresca si los datos tienen más de 1 minuto |
+| **Pasar el ratón** por el icono | Aparece la tarjeta; se oculta 6 s después de apartar el ratón (`hoverCloseDelayMs`). Si los datos tienen más de 30 s, se refrescan al abrirla |
+| **Clic** en el icono | Fija la tarjeta (toggle): se queda abierta hasta otro clic. También refresca si los datos tienen más de 30 s |
 | **⚙** en la tarjeta | Abre la ventana de configuración (cuentas y ajustes). Está en el **pie**, junto a la pista |
 | **↻** en la tarjeta | Refresca ya los datos, sin esperar al ciclo automático. Gira mientras consulta |
 | **Nombre del proveedor** en la tarjeta | Abre su **página de uso** en la web (lleva una flecha ↗) |

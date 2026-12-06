@@ -148,7 +148,7 @@ async function refresh() {
 }
 
 /**
- * Si los datos de la tarjeta tienen más de un minuto, se vuelven a pedir.
+ * Si los datos de la tarjeta tienen más de 30 segundos, se vuelven a pedir.
  *
  * Se llama al ABRIRLA (hover, clic que la fija, activación de la app), no en
  * cada vuelta del sondeo del ratón. La regla vive en `freshness.js` para
@@ -692,7 +692,7 @@ function handlePointer() {
         if (!hover.inside(pt, currentAnchor(), 6) && !hover.inside(pt, card.bounds(), 2)) {
           card.hide();
         }
-      }, cfg.hoverCloseDelayMs || 400);
+      }, Number.isFinite(cfg.hoverCloseDelayMs) ? cfg.hoverCloseDelayMs : 6000);
     }
   }
 }

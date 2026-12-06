@@ -368,7 +368,7 @@ async function init() {
     }));
     const general = data.general || {};
     refreshEl.value = general.refreshSeconds ?? 120;
-    hoverDelayEl.value = general.hoverCloseDelayMs ?? 400;
+    hoverDelayEl.value = general.hoverCloseDelayMs ?? 6000;
     showOnHoverEl.checked = general.showOnHover !== false;
     debugEl.checked = general.debug === true;
     updateCheckEl.checked = general.updateCheck !== false;

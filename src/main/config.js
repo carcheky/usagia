@@ -11,7 +11,9 @@ const DEFAULTS = {
   // Mostrar la tarjeta rica al pasar el ratón por el icono de la bandeja.
   showOnHover: true,
   // Segundos sin mover el ratón dentro de la zona del icono para cerrar la tarjeta.
-  hoverCloseDelayMs: 400,
+  hoverCloseDelayMs: 6000,
+  // Ajustes de una sola vez ya aplicados (ver migrate()).
+  migrations: {},
   // Modo debug: guarda las respuestas de los proveedores en debug.log.
   debug: false,
   // Buscar actualizaciones automáticamente.
@@ -135,8 +137,26 @@ function encryptAccounts(accounts) {
   });
 }
 
+/**
+ * Migraciones de una sola vez sobre el fichero leído. El indicador se escribe
+ * siempre, así un valor elegido a mano después no se vuelve a tocar.
+ * - hoverCloseDelay6s: el cierre pasó de 400 ms a 6000 ms; quien tenía 400
+ *   (el antiguo defecto) pasa a 6000. Cualquier otro valor, incluido 0, se respeta.
+ */
+function migrate(file) {
+  const done = file.migrations && typeof file.migrations === 'object' ? { ...file.migrations } : {};
+  const out = { ...file };
+  if (done.hoverCloseDelay6s !== true && out.hoverCloseDelayMs === 400) {
+    out.hoverCloseDelayMs = DEFAULTS.hoverCloseDelayMs;
+  }
+  done.hoverCloseDelay6s = true;
+  out.migrations = done;
+  return out;
+}
+
 /** Rellena los huecos y normaliza los tipos del archivo de configuración. */
 function normalize(file, decrypt = true) {
+  file = migrate(file);
   const base = { ...DEFAULTS, ...file };
   // Solo se copian objetos planos: `{ ...'x' }` da `{ 0: 'x' }` y
   // `{ ...[1] }` da `{ 0: 1 }`, que no son mapas por proveedor.
@@ -196,7 +216,7 @@ function save(patch) {
     ? { ...patch, accounts: encryptAccounts(patch.accounts) }
     : patch;
   // normalize(decrypt=false) para no descifrar lo que ya viene cifrado.
-  const toWrite = normalize({ ...readFile(), ...(patchWithEncrypted || {}) }, /* decrypt */ false);
+  const toWrite = normalize({ ...migrate(readFile()), ...(patchWithEncrypted || {}) }, /* decrypt */ false);
   write(toWrite);
   // Invalidar la caché para que la siguiente lectura descifre de nuevo.
   cache = null;

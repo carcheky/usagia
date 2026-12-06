@@ -2,9 +2,9 @@
 
 ## 1. Umbral de 30 s y cierre a 6 s
 
-- [ ] 1.1 Actualizar en `scripts/test-local.js` (rojo) las pruebas de `freshness.isStale` al umbral de 30 s (`>` y no `>=`) y añadir las de la migración de `hoverCloseDelayMs` (400 → 6000 una vez, respeta 0 y valores propios, no se repite). Verificar: `npm test` falla solo en esas pruebas.
-- [ ] 1.2 Implementar `STALE_MS = 30 s` en `src/main/freshness.js`, el valor por defecto 6000 y la migración con indicador en `src/main/config.js`, y quitar el `|| 400` de `main.js`. Verificar: las pruebas de 1.1 en verde y `npm run lint` limpio.
-- [ ] 1.3 Documentar en `README.md` (interacción) el refresco a 30 s y el cierre a 6 s. Verificar: `npm test` (suite `test-docs.js`) en verde.
+- [x] 1.1 Actualizar en `scripts/test-local.js` (rojo) las pruebas de `freshness.isStale` al umbral de 30 s (`>` y no `>=`) y añadir las de la migración de `hoverCloseDelayMs` (400 → 6000 una vez, respeta 0 y valores propios, no se repite). Verificar: `npm test` falla solo en esas pruebas.
+- [x] 1.2 Implementar `STALE_MS = 30 s` en `src/main/freshness.js`, el valor por defecto 6000 y la migración con indicador en `src/main/config.js`, y quitar el `|| 400` de `main.js`. Verificar: las pruebas de 1.1 en verde y `npm run lint` limpio.
+- [x] 1.3 Documentar en `README.md` (interacción) el refresco a 30 s y el cierre a 6 s. Verificar: `npm test` (suite `test-docs.js`) en verde.
 - [ ] 1.4 Commit `feat:` de 1.1 a 1.3. Verificar: `git status --porcelain` limpio y commitlint aceptado.
 
 ## 2. %/h por métrica
