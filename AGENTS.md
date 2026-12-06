@@ -35,6 +35,9 @@ git push origin main
 > repetirlo solo es ruido.
 
 > Antes de cada `git push`, `git status --porcelain` tiene que salir vacío.
+>
+> Antes de `git push`, `npm test` y el lint tienen que pasar sobre el árbol **ya integrado**
+> (un push con una suite en rojo hizo fallar `verify`).
 
 ## Releases
 
@@ -130,11 +133,11 @@ ver `scripts/test-lib.js`). Tarda un segundo. Es lo que ejecuta el job
 | `test-accounts.js` | Varias cuentas por proveedor, ids estables y únicos, credencial por cuenta, guardar/leer, fallo de disco | Al tocar `instances.js` o `config.js` |
 | `test-crypto.js` | Cifrado de credenciales con `safeStorage`: disponibilidad en Node puro, formato `enc:v1:`, descifrado de claves cifradas, compatibilidad con claves en claro | Al tocar `crypto.js` o `config.js` (cifrado) |
 | `test-local.js` | `summary.js` (cabecera de la fila y menú), `jsonl-tokens` (respaldo de Claude), `script-path` (el `app.asar.unpacked` de `beta.3`), `hover.inside`, `hover.pickTrayIcon`, normalización de `config`, `settings.sanitizeAccounts/snapshot/test` | Al tocar cualquiera de esos módulos |
-| `test-main.js` | El proceso principal **entero**: carga `main.js` con Electron y relojes falsos y reproduce secuencias de eventos — clic para abrir/cerrar, chincheta, arrastre, ocultado a los 10 s, «Colocar junto al icono», reinicio simulado y varios monitores | Al tocar `src/main/main.js`, `panel-logic.js` o el ciclo de vida del panel |
+| `test-main.js` | El proceso principal **entero**: carga `main.js` con Electron y relojes falsos y reproduce secuencias de eventos — clic para abrir/cerrar, chincheta, arrastre, ocultado a los 10 s, «Colocar junto al icono», reinicio simulado y varios monitores, detector de panel tapado (clic que sube o cierra), orden de las cuentas, tooltip por cuenta y cambio de canal | Al tocar `src/main/main.js`, `panel-logic.js` o el ciclo de vida del panel |
 | `test-migracion.js` + `test-migracion-main.js` | La migración desde la estable v1.0.0: leen y convierten `config.json` **reales** de la v1.0.0 (`scripts/fixtures/v1.0.0/`), incluido un `config.json` ilegible que se respalda en `config.ilegible-*.json` antes de escribir | Al tocar `config.js` (migración), el esquema de `config.json` o al publicar una estable |
 | `test-renderer.js` | `src/renderer/card.js` con un DOM mínimo: sin barra sin porcentaje, barra llena con lo consumido (saldo al revés), reinicio junto a su barra, punto con el tono de la cuota, `+N más`, `max-height`, pie | Al tocar la tarjeta |
 | `test-release.js` | `scripts/release.js`: clasificación de commits, qué publica, versión base, numeración `beta.NNNN`, changelog | Al tocar el pipeline de releases |
-| `test-updates.js` | `src/main/updates.js`: parseo y comparación de versiones (semver y betas), canales `auto`/`stable`/`beta`, qué es "más nueva", la regla `sameCode` (una beta no salta a la estable que es su mismo código), búsqueda con `fetch` simulado y errores de red | Al tocar la búsqueda de actualizaciones o los canales |
+| `test-updates.js` | `src/main/updates.js`: parseo y comparación de versiones (semver y betas), canales `auto`/`stable`/`beta`, qué es "más nueva", el canal por tipo (`auto` sigue a la instalada) y el cambio de canal con bajada (`checkChannelSwitch`), búsqueda con `fetch` simulado y errores de red | Al tocar la búsqueda de actualizaciones o los canales |
 | `test-package.js` | `build.files`/`asarUnpack`: los `.ps1` viajan desempaquetados, el renderer va en el paquete | Al tocar `package.json` → `build` |
 | `test-docs.js` | Documentación: enlaces relativos vivos, todo documento de `docs/` enlazado desde `docs/README.md`, cabecera (`Para quién`/`Responde a`/`Verificado`), tope de 300 líneas (el historial exento), índice de secciones al día en `STATUS.md`/`FINDINGS.md` y **cobertura de recetas** (toda tarea del README tiene fila) | Al añadir o mover documentos, al cambiar un título enlazado desde otro sitio, o al añadir una sección al README |
 

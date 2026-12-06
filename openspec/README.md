@@ -9,7 +9,7 @@ que instalar para leer o escribir una propuesta). El esquema activo es `spec-dri
 
 - **Para quién:** cualquier sesión o persona que vaya a cambiar el comportamiento de la app.
 - **Responde a:** dónde se especifica un cambio antes de tocar `src/`.
-- **Verificado:** 2026-12-06 (estructura con CLI; único cambio vivo: *onboarding de cuentas*, de
+- **Verificado:** 2026-12-07 (estructura con CLI; único cambio vivo: *onboarding de cuentas*, de
   otra sesión; el resto, archivado — incluidas las tres de la ronda del panel, abajo).
 - **No cubre:** la documentación del proyecto (eso vive en [`docs/`](../docs/README.md)), el
   estado del proyecto ([`STATUS.md`](../STATUS.md)) ni los hechos medidos
@@ -64,6 +64,10 @@ openspec archive <id>             # fusiona el delta en specs/ y mueve el cambio
 | [2026-12-06-destacar-durante-la-animacion](changes/archive/2026-12-06-destacar-durante-la-animacion/proposal.md) | Los datos que se animan se destacan mientras se mueven | **Archivado** (2026-12-06) con la 3.1 (comprobación visual) **sin verificar**; spec `panel-uso` |
 | [2026-12-06-debug-comprobar-actualizaciones-al-mostrar-el-panel](changes/archive/2026-12-06-debug-comprobar-actualizaciones-al-mostrar-el-panel/proposal.md) | En modo debug, se comprueban actualizaciones cada vez que se muestra el panel | **Archivado** (2026-12-06); el enganche en la app real queda **sin verificar**; spec `ajustes-actualizaciones` |
 | [2026-12-06-barras-estrechas-durante-la-actualizacion](changes/archive/2026-12-06-barras-estrechas-durante-la-actualizacion/proposal.md) | La barra ocupa todo el ancho util de la tarjeta y no se estrecha al actualizarse | **Archivado** (2026-12-06); el relleno arranca en el 10 % y el valor no se recorta; medido: barra 350 px estable (antes 132 px en reposo y 84,7 px durante la actualizacion); la comprobacion visual con la app real queda **sin verificar**; spec `panel-uso` |
+| [2026-12-06-clic-sube-panel-tapado](changes/archive/2026-12-06-clic-sube-panel-tapado/proposal.md) | Clic en el icono con el panel tapado: lo sube (también con chincheta); a la vista, lo cierra; detector de un `powershell.exe` por clic | **Archivado** (2026-12-06); spec `panel-uso`; la pasada a mano con la app instalada (4.4) queda **sin verificar** |
+| [2026-12-06-canal-auto-mismo-tipo](changes/archive/2026-12-06-canal-auto-mismo-tipo/proposal.md) | `auto` sigue el tipo de la instalada, `sameCode` fuera, y cambiar de canal descarga la última de ese canal (aunque sea bajada) | **Archivado** (2026-12-06); spec `ajustes-actualizaciones`; una bajada real con el instalador (3.6) queda **sin verificar** |
+| [2026-12-06-orden-proveedores](changes/archive/2026-12-06-orden-proveedores/proposal.md) | Orden de las cuentas con ▲▼ en Configuración = orden del panel, tooltip y menú | **Archivado** (2026-12-06); specs `ajustes-cuentas` (nueva) y `panel-uso`; la comprobación en Windows real (3.3) queda **sin verificar** |
+| [2026-12-06-tooltip-ventana-por-cuenta](changes/archive/2026-12-06-tooltip-ventana-por-cuenta/proposal.md) | Selector «Tooltip» por cuenta (auto/5h/semanal/ambos) | **Archivado** (2026-12-06); specs `ajustes-cuentas` y `panel-uso`; el texto real del tooltip con el ratón (3.2) queda **sin verificar** |
 | [2026-11-16-docs-carga-selectiva](changes/archive/2026-11-16-docs-carga-selectiva/proposal.md) | La documentación, con índice y carga selectiva; `STATUS.md` partido | Archivado; spec `documentacion` |
 
 ## Qué NO es este directorio

@@ -15,3 +15,4 @@
 
 - [x] 3.1 Documentar en `README.md` y `docs/desarrollo.md`. Verificar: `test-docs.js` en verde.
 - [x] 3.2 Previsualizar la tarjeta y la ventana de ajustes con el Electron de Windows. Verificar: capturas revisadas.
+- [ ] 3.3 Que el usuario compruebe en Windows real el orden con ▲▼ en Configuración y su reflejo en panel, tooltip y menú.

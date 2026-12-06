@@ -1,8 +1,8 @@
 # Estado de Usagia
 
-> **Última actualización:** 2026-12-06 (Europe/Madrid).
-> **Quién escribe este fichero ahora mismo:** sesión cierre-openspec (cierre de la ronda del panel).
-> Ver [Lo último: la ronda del panel se cierra (2026-12-06)](#lo-último-la-ronda-del-panel-se-cierra-2026-12-06).
+> **Última actualización:** 2026-12-07 (Europe/Madrid).
+> **Quién escribe este fichero ahora mismo:** sesión cierre de la segunda tanda del 2026-12-06.
+> Ver [Lo último: la segunda tanda del 2026-12-06 se cierra](#lo-último-la-segunda-tanda-del-2026-12-06-se-cierra-2026-12-07).
 > **Ojo: hay otra sesión activa** en este repo (la del *onboarding* de cuentas, con su
 > propuesta en `openspec/changes/2026-11-16-onboarding-cuentas/`): **no se ha tocado nada
 > suyo**. Este fichero se ha **fusionado**, no reescrito.
@@ -18,45 +18,93 @@
 <!-- índice-de-secciones: generado con `node scripts/docs-metrics.js --index <fichero>` -->
 | Sección | Línea |
 |---|---|
-| Lo último: la ronda del panel se cierra (2026-12-06) | 61 |
-| Lo último: la barra de cada cuota ocupa todo el ancho de la tarjeta (2026-12-06) | 103 |
-| Lo último: en modo debug se comprueban actualizaciones al mostrar el panel (2026-12-06) | 133 |
-| Lo último: los datos que se animan se destacan (2026-12-06) | 144 |
-| Lo último: los tres cambios de la ronda, archivados (2026-12-06) | 166 |
-| Lo último: el botón de instalar solo sale si hay algo listo (2026-12-06) | 174 |
-| Lo último: el hover tiene un solo ajuste (2026-12-06) | 205 |
-| Lo último: el preview de la tarjeta ya enseña los datos (2026-12-06) | 249 |
-| Lo último: la release ya no se crea con los valores por defecto (2026-12-06) | 277 |
-| Lo último: renovar el token caducado de Claude (2026-12-06) | 305 |
-| Lo último: panel de uso: refresco a 30 s, cierre a 6 s, %/h y tooltip (2026-12-06) | 319 |
-| Lo último: refresco y animación al abrir la tarjeta (2026-12-06) | 337 |
-| Lo último: no se avisa de una versión sin binario para el sistema (2026-12-06) | 371 |
-| Lo último: la nota del reparto semanal ya no confunde consumo con cuota (2026-12-06) | 391 |
-| Lo último: botón de refrescar en el pie de la tarjeta (2026-12-06) | 413 |
-| Lo último: enlaces al uso y tokens en la tarjeta (2026-12-06) | 430 |
-| Lo último: Claude sin cuota en el equipo PCCK (2026-12-06) | 468 |
-| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 477 |
-| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 491 |
-| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 519 |
-| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 539 |
-| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 580 |
-| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 619 |
-| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 652 |
-| Resumen en una línea | 674 |
-| Sesiones activas en este repo (2026-11-16 18:45) | 685 |
-| Versiones | 755 |
-| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 787 |
-| Qué funciona (verificado) | 807 |
-| Pendiente / siguiente | 826 |
-| Puntos abiertos y riesgos conocidos | 878 |
-| Límites del entorno de DSH al medir (no son fallos de la app) | 902 |
-| Reparto entre sesiones (acuerdo) | 929 |
-| Cómo mantener este fichero | 951 |
-| Decisiones que son del usuario | 964 |
-| Notas para quien siga | 971 |
-| Retomar (en 5 minutos) | 978 |
-| Actualización automática desde la app (2026-11-16 18:45) | 1000 |
+| Lo último: la segunda tanda del 2026-12-06 se cierra (2026-12-07) | 62 |
+| Lo último: la ronda del panel se cierra (2026-12-06) | 109 |
+| Lo último: la barra de cada cuota ocupa todo el ancho de la tarjeta (2026-12-06) | 152 |
+| Lo último: en modo debug se comprueban actualizaciones al mostrar el panel (2026-12-06) | 182 |
+| Lo último: los datos que se animan se destacan (2026-12-06) | 193 |
+| Lo último: los tres cambios de la ronda, archivados (2026-12-06) | 215 |
+| Lo último: el botón de instalar solo sale si hay algo listo (2026-12-06) | 223 |
+| Lo último: el hover tiene un solo ajuste (2026-12-06) | 254 |
+| Lo último: el preview de la tarjeta ya enseña los datos (2026-12-06) | 298 |
+| Lo último: la release ya no se crea con los valores por defecto (2026-12-06) | 326 |
+| Lo último: renovar el token caducado de Claude (2026-12-06) | 354 |
+| Lo último: panel de uso: refresco a 30 s, cierre a 6 s, %/h y tooltip (2026-12-06) | 368 |
+| Lo último: refresco y animación al abrir la tarjeta (2026-12-06) | 386 |
+| Lo último: no se avisa de una versión sin binario para el sistema (2026-12-06) | 420 |
+| Lo último: la nota del reparto semanal ya no confunde consumo con cuota (2026-12-06) | 440 |
+| Lo último: botón de refrescar en el pie de la tarjeta (2026-12-06) | 462 |
+| Lo último: enlaces al uso y tokens en la tarjeta (2026-12-06) | 479 |
+| Lo último: Claude sin cuota en el equipo PCCK (2026-12-06) | 517 |
+| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 526 |
+| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 540 |
+| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 568 |
+| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 588 |
+| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 629 |
+| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 668 |
+| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 701 |
+| Resumen en una línea | 723 |
+| Sesiones activas en este repo (2026-11-16 18:45) | 734 |
+| Versiones | 804 |
+| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 836 |
+| Qué funciona (verificado) | 856 |
+| Pendiente / siguiente | 875 |
+| Puntos abiertos y riesgos conocidos | 927 |
+| Límites del entorno de DSH al medir (no son fallos de la app) | 951 |
+| Reparto entre sesiones (acuerdo) | 978 |
+| Cómo mantener este fichero | 1000 |
+| Decisiones que son del usuario | 1013 |
+| Notas para quien siga | 1020 |
+| Retomar (en 5 minutos) | 1027 |
+| Actualización automática desde la app (2026-11-16 18:45) | 1049 |
 <!-- fin-índice -->
+
+## Lo último: la segunda tanda del 2026-12-06 se cierra (2026-12-07)
+
+Se archivan cuatro cambios de OpenSpec (`clic-sube-panel-tapado`, `canal-auto-mismo-tipo`,
+`orden-proveedores`, `tooltip-ventana-por-cuenta`; este último crea sobre `ajustes-cuentas`, que
+nace en la spec con `orden-proveedores`). Publicada como `v1.1.0-beta.0031`. El de onboarding de
+cuentas sigue vivo y no se ha tocado (es el único que falla `openspec validate --all --strict`,
+preexistente).
+
+- **Panel al frente.** `raiseOnce` (sube a topmost, `moveTop`, suelta) al abrir sin chincheta,
+  medido con una ventana real delante; con chincheta no se baja.
+- **Clic en el icono con el panel tapado.** Un `powershell.exe` por clic (`panel-covered.ps1`),
+  umbral 10 % en rejilla 24×24, timeout 1,5 s → si no responde cae a «cerrar». Latencia medida
+  400–450 ms en frío, sin proceso residente. Con chincheta también sube si lo tapa otra ventana
+  «siempre encima» (`moveTop` mantiene topmost). Sin chincheta y tapado por una ventana siempre
+  encima, el clic lo sube un instante y se vuelve a tapar: **decisión del usuario, se queda así**.
+  Medidas en [FINDINGS.md](FINDINGS.md#z-order-del-panel-y-detector-de-tapado-lo-medido-en-windows-2026-12-06).
+- **Canales de actualización.** `auto` sigue el tipo de la versión instalada (beta → betas,
+  estable → estables); `stable`/`beta` son explícitos; `sameCode` eliminado. Cambiar de canal
+  descarga la última de ese canal (aunque sea una **bajada**) y pregunta antes de instalar. La
+  plantilla NSIS no bloquea bajadas (leída, no ejecutada). Ver [docs/releases.md](docs/releases.md).
+- **Orden y tooltip por cuenta.** Configuración ordena las cuentas con ▲▼ (**sin arrastre**:
+  comprobado en `settings.js`, solo `moveItem`); ese orden es el del panel, el tooltip y el menú.
+  Selector «Tooltip» por cuenta (`tooltipWindow`: auto/5h/weekly/both), solo en Claude, Minimax y
+  Antigravity.
+- **Migración desde la estable v1.0.0.** No hace falta migrar `config.json`; v1.0.0 no tiene
+  actualizador, así que esos usuarios instalan **una vez a mano**; un `config.json` ilegible se
+  copia a `config.ilegible-*.json` antes de escribir encima. Detalle en
+  [docs/migracion-estable.md](docs/migracion-estable.md).
+- **Documentación.** El README es para personas; lo técnico, en
+  [docs/desarrollo.md](docs/desarrollo.md), [docs/releases.md](docs/releases.md) y
+  [docs/panel.md](docs/panel.md).
+
+**Lección (incidente):** se hizo un push con una suite en rojo (`docs/desarrollo.md` a 305 líneas,
+por encima del tope de `test-docs`) y el job `verify` falló en `4c5b211`. Se arregló en `6e6cba6`
+y salió la beta 0031. Regla (ya en `AGENTS.md`): no empujar sin que `npm test` y el lint pasen
+sobre el árbol **ya integrado**.
+
+**Pendiente de verificación manual por el usuario** (con la beta 0031; sin display ni ratón real
+no lo hacen las sesiones automáticas):
+
+- Clic sobre el panel tapado, sin y con chincheta (`clic-sube-panel-tapado` 4.4, sin marcar).
+- Orden con ▲▼ y selector de tooltip (`orden-proveedores` 3.3 y `tooltip-ventana-por-cuenta` 3.2,
+  sin marcar).
+- El destello (`destello-previo-animacion` 3.2, ya archivado sin marcar).
+- Una bajada de versión por cambio de canal con el instalador real (`canal-auto-mismo-tipo` 3.6,
+  sin marcar).
 
 ## Lo último: la ronda del panel se cierra (2026-12-06)
 
@@ -89,7 +137,8 @@ ya implementados, fusionados en `beta` y probados; sus deltas quedan en las spec
 - **Actualizaciones**: «Buscar ahora» usa la búsqueda del proceso principal (y refleja el estado
   real), «Actualizar a X» descarga si no está lista, apagar la búsqueda automática solo apaga lo
   automático, un campo vacío no cambia nada y el menú no repite entradas. Además, una beta no salta
-  a la estable que es su mismo código (`sameCode`, comparando el `target_commitish`).
+  a la estable que es su mismo código (`sameCode`, comparando el `target_commitish`; **eliminada
+  después**, ver la segunda tanda).
 - **Documentación**: el README queda para personas; lo técnico pasa a `docs/desarrollo.md` y
   `docs/releases.md`; la migración desde la estable, en `docs/migracion-estable.md`.
 - **Pruebas nuevas**: `test-main.js` (el proceso principal entero, con Electron y reloj falsos) y

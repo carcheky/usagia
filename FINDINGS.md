@@ -17,8 +17,8 @@ consume tokens de IA).
 | 3. Valores verificados (2026-11-15 ~14:35) | 131 |
 | 4. Puntos abiertos (para el otro agente) | 359 |
 | 5. Comportamiento de la app | 410 |
-| 6. El paquete (asar): el fallo que no se veía en desarrollo | 736 |
-| 7. Guiones sueltos que ya funcionan | 778 |
+| 6. El paquete (asar): el fallo que no se veía en desarrollo | 758 |
+| 7. Guiones sueltos que ya funcionan | 800 |
 <!-- fin-índice -->
 
 ## 1. Convención de semántica (lo que más confunde)
@@ -709,10 +709,10 @@ la tarjeta o *Configuración…* en el menú del icono) donde se gestionan las
 ### El `target_commitish` de las releases publicadas (2026-12-06)
 
 - Medido en la API de GitHub: las releases que crea `scripts/release.js` llevan
-  `target_commitish` = el **SHA de 40 hex** del commit etiquetado, que es lo que permite comparar el
-  código de la estable con el de las betas (regla `sameCode`). Las betas históricas
-  `v1.0.0-beta.0001..0010` **no** lo traen: se publicaron con el nombre de la rama, así que no hay
-  SHA fiable con el que comparar. Cómo se usa: [docs/releases.md](docs/releases.md#canales).
+  `target_commitish` = el **SHA de 40 hex** del commit etiquetado (la regla `sameCode`, que lo
+  usaba para comparar el código de la estable con el de las betas, se eliminó: el canal `auto` ya
+  sigue el tipo de la versión instalada). Las betas históricas `v1.0.0-beta.0001..0010` **no** lo
+  traen: se publicaron con el nombre de la rama. Contexto: [docs/releases.md](docs/releases.md#canales).
 
 ### El ancla del icono en Windows 11 (UI Automation) (2026-12-06)
 
@@ -732,6 +732,28 @@ la tarjeta o *Configuración…* en el menú del icono) donde se gestionan las
   `config.ilegible-<fecha>.json` (con sufijo `-2`, `-3`… si ya existe). Un fichero vacío o
   inexistente no se copia. Antes de esto, la chincheta y el arrastre (que ahora guardan) podían
   pisar un fichero roto con las cuentas y sus credenciales sin aviso.
+
+### Z-order del panel y detector de «tapado»: lo medido en Windows (2026-12-06)
+
+Medido con el Electron de Windows y una ventana real delante (WinForms, `notepad.exe`). Cómo se usa:
+[docs/panel.md](docs/panel.md); estado: [STATUS.md](STATUS.md).
+
+- **`moveTop()` y `showInactive()` no pasan por delante de la ventana en primer plano de otra app.**
+  Lo que sí funciona sin chincheta es subir a topmost un instante, `moveTop` y soltar (`raiseOnce`).
+- **Con chincheta (topmost), `moveTop()` basta** para subir sobre otra ventana topmost.
+- **Una ventana lanzada como hijo de Electron no obtiene el primer plano**: las pruebas de z-order
+  deben lanzar la «otra app» desde la shell, no desde el proceso de Electron.
+- **PowerShell con `Add-Type` tarda ~430 ms en frío** (detector de tapado: 400-450 ms por clic).
+- **Contar procesos con un `-Command` que contiene el patrón se cuenta a sí mismo**: hay que excluir
+  `$PID`.
+- **`Get-Process notepad | Stop-Process` cierra TODOS los Bloc de notas** del usuario: no usarlo en
+  pruebas.
+
+### Actualizador: la plantilla NSIS no bloquea bajadas (2026-12-06)
+
+- La plantilla NSIS de **electron-builder 26.18.1** (leída, **no ejecutada**) no impide instalar una
+  versión inferior sobre una superior, así que «cambiar de canal y bajar» no necesita parche. Una
+  bajada real con el instalador está **sin verificar** (ver STATUS).
 
 ## 6. El paquete (asar): el fallo que no se veía en desarrollo
 

@@ -168,10 +168,16 @@ texto (por ejemplo en negrita) lo pide, sin recortarlo.
 
 The system SHALL mostrar solo el tooltip nativo de la bandeja al pasar el ratón por el icono,
 SHALL abrir el panel con un clic sobre el icono y cerrarlo con el siguiente clic sobre el icono
-(tenga o no la chincheta), y SHALL NOT cerrar el panel al perder el foco ni al hacer clic fuera;
-el único cierre automático es el ocultado sin chincheta (requisito «Ocultado automático sin
-chincheta»). SHALL vaciar el tooltip nativo mientras el panel esté visible y restaurarlo con los
-datos actuales al cerrarlo.
+(tenga o no la chincheta), salvo que otra ventana lo esté tapando (con la chincheta, solo puede
+hacerlo otra ventana «siempre encima»): entonces el clic SHALL traerlo al frente sin cerrarlo y
+sin robar el foco, SHALL dejarlo siempre encima solo si tiene la chincheta, y el ocultado sin
+chincheta SHALL volver a contar desde ese momento. Si no se puede saber si está tapado (sin
+detector en la plataforma, un fallo o más de 1,5 s), el clic SHALL cerrarlo como siempre. La
+detección SHALL NOT dejar ningún proceso auxiliar en marcha: se lanza una vez por clic y, si
+pasa el tope, se termina. The system SHALL NOT cerrar el panel al perder el foco ni al hacer clic fuera; el único
+cierre automático es el ocultado sin chincheta (requisito «Ocultado automático sin chincheta»).
+SHALL vaciar el tooltip nativo mientras el panel esté visible y restaurarlo con los datos
+actuales al cerrarlo.
 
 #### Scenario: Pasar el ratón
 - **WHEN** el puntero está sobre el icono y el panel está cerrado
@@ -183,11 +189,32 @@ datos actuales al cerrarlo.
 
 #### Scenario: Clic con el panel cerrado
 - **WHEN** el usuario hace clic en el icono y el panel está cerrado
-- **THEN** el panel se abre en su posición guardada o, sin ella, junto al icono
+- **THEN** el panel se abre al frente en su posición guardada o, sin ella, junto al icono
 
 #### Scenario: Clic con el panel abierto
-- **WHEN** el usuario hace clic en el icono y el panel está abierto, tenga o no la chincheta
+- **WHEN** el usuario hace clic en el icono y el panel está abierto y a la vista (ninguna otra ventana lo tapa), tenga o no la chincheta
 - **THEN** el panel se cierra
+
+#### Scenario: Clic con el panel abierto y tapado
+- **WHEN** el usuario hace clic en el icono, el panel está abierto sin chincheta y otra ventana tapa al menos el 10 % de él
+- **THEN** el panel sube al frente sin cerrarse, sin robar el foco y sin quedarse siempre encima
+- **AND** el ocultado a los 10 s cuenta de nuevo desde ese momento
+- **AND** el siguiente clic, ya a la vista, lo cierra
+
+#### Scenario: Clic con la chincheta y tapado por una ventana siempre encima
+- **WHEN** el usuario hace clic en el icono, el panel está abierto con la chincheta y otra ventana «siempre encima» tapa al menos el 10 % de él
+- **THEN** el panel sube por encima de esa ventana sin cerrarse ni robar el foco
+- **AND** sigue siempre encima
+- **AND** el siguiente clic, ya a la vista, lo cierra
+
+#### Scenario: No se sabe si está tapado
+- **WHEN** el usuario hace clic con el panel abierto y la detección falla, no existe en la plataforma o tarda más de 1,5 s
+- **THEN** el panel se cierra y queda constancia en la traza `clic-icono`
+- **AND** no queda ningún proceso de la detección en marcha
+
+#### Scenario: Clic durante la detección
+- **WHEN** llega otro clic en el icono mientras se está comprobando si el panel está tapado
+- **THEN** ese clic no hace nada
 
 #### Scenario: Apartar el ratón con la chincheta
 - **WHEN** el panel está abierto con la chincheta y el puntero se aparta del icono y del panel durante 10 minutos
@@ -359,3 +386,55 @@ vacío no cambia nada; cambiar el intervalo o el estado SHALL reprogramar el ref
 #### Scenario: Doble clic mientras refresca
 - **WHEN** hay un refresco en marcha y el usuario hace doble clic en el botón
 - **THEN** el refresco rápido se alterna igual
+
+### Requirement: Orden de las cuentas en el panel, el tooltip y el menú
+
+The system SHALL mostrar las cuentas en el panel, en el tooltip nativo del icono y en el menú de
+la bandeja en el orden guardado en la configuración, sin reordenarlas por proveedor, por nombre, por
+urgencia ni por la llegada de las respuestas. Las cuentas desactivadas SHALL no aparecer sin alterar
+el orden relativo del resto, y una cuenta sin resultado todavía SHALL conservar su sitio. Al guardar
+un orden nuevo, el tooltip y el panel SHALL rehacerse sin reiniciar la app ni esperar al refresco,
+y el panel SHALL asociar los datos a cada cuenta por su id, no por su posición.
+
+#### Scenario: Respuestas en desorden
+- **WHEN** la respuesta de la última cuenta llega antes que la de la primera
+- **THEN** el panel, el tooltip y el menú siguen mostrando la primera cuenta primero
+
+#### Scenario: Guardar otro orden
+- **WHEN** el usuario guarda otro orden con el panel o el tooltip ya pintados
+- **THEN** el tooltip y el panel salen ya en el orden nuevo, y cada fila conserva los datos de su cuenta
+
+#### Scenario: Panel con datos de la visita anterior
+- **WHEN** el usuario reordena y abre el panel mientras se enseñan los datos de la visita anterior
+- **THEN** las filas salen en el orden nuevo, cada una con los datos de su cuenta
+
+#### Scenario: Reiniciar la app
+- **WHEN** la app arranca con un orden guardado
+- **THEN** el panel, el tooltip y el menú usan ese orden
+
+### Requirement: Ventana que enseña el tooltip de cada cuenta
+
+The system SHALL enseñar en el tooltip nativo, para cada cuenta, la ventana que ella elija: con
+`auto` la más gastada (como siempre), con `5h` la de 5 h, con `weekly` la semanal y con `both` las
+dos en la misma línea. Con varios grupos de la misma ventana SHALL tomarse la más gastada, y un tope
+con ámbito (extra) SHALL NOT contar. Si la respuesta no trae una ventana elegida, el tooltip SHALL
+mostrarla como «— 5 h» o «— sem» junto a lo que haya, sin dejar la línea vacía; si no trae ninguna de
+las dos, o la cuenta no las tiene, SHALL usar la línea de siempre. La elección SHALL afectar solo al
+tooltip: el panel y el menú de la bandeja no cambian. El tooltip SHALL seguir encajando en el
+presupuesto del sistema sin partir líneas y con el marcador de la aplicación en la primera.
+
+#### Scenario: Ambos
+- **WHEN** una cuenta tiene `both` y su respuesta trae 5 h al 10 % y semanal al 74 %
+- **THEN** su línea del tooltip es `Cuenta: 10% 5 h · 74% sem`
+
+#### Scenario: Ventana ausente
+- **WHEN** una cuenta tiene `5h` y la respuesta solo trae la semanal al 40 %
+- **THEN** su línea es `Cuenta: — 5 h · 40% sem`
+
+#### Scenario: Guardar en caliente
+- **WHEN** el usuario cambia la ventana de una cuenta y pulsa «Guardar»
+- **THEN** el tooltip se rehace sin reiniciar y el panel sigue mostrando todas las ventanas
+
+#### Scenario: Reiniciar la app
+- **WHEN** la app arranca con una ventana elegida en la configuración
+- **THEN** el tooltip la usa
