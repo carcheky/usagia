@@ -1,7 +1,9 @@
 <#
   Esta TAPADO el panel de Usagia por otra ventana? Lo usa src/main/covered.js
-  al hacer clic en el icono con el panel abierto y sin chincheta: tapado -> el
-  clic lo sube al frente; a la vista -> el clic lo cierra (panel-logic.accionAlClicar).
+  al hacer clic en el icono con el panel abierto (con chincheta o sin ella):
+  tapado -> el clic lo sube al frente; a la vista -> el clic lo cierra
+  (panel-logic.accionAlClicar). Con chincheta el panel es topmost, asi que
+  solo lo pueden tapar otras ventanas "siempre encima".
 
   Electron no lo sabe, y el panel es transparente, click-through y no
   enfocable, asi que WindowFromPoint no sirve. Se recorre el z-order de las
@@ -20,16 +22,12 @@
     { ok:true, covered:bool, fraction:0..1, by:"titulo [clase]" }
     { ok:false, reason }
 
-  Uso:
-    -Hwnd <decimal>   una consulta y sale (pruebas a mano)
-    -Serve            servidor: lee un HWND por linea de stdin y responde una
-                      linea por consulta; sale al cerrarse stdin. La app lo
-                      deja arrancado mientras el panel esta abierto, para no
-                      pagar en cada clic el arranque de PowerShell y Add-Type.
+  Uso: panel-covered.ps1 -Hwnd <decimal>
+    Una consulta y sale (~0,5 s, casi todo arranque de PowerShell y Add-Type).
+    La app lo lanza una vez por clic: no se deja ningun PowerShell vivo.
 #>
 param(
     [string]$Hwnd = '',
-    [switch]$Serve,
     [double]$MinFraction = 0.10
 )
 
@@ -174,17 +172,6 @@ function Invoke-Check([string]$text) {
         $msg = ($_.Exception.Message -replace '[\\"]', "'")
         return '{"ok":false,"reason":"' + $msg + '"}'
     }
-}
-
-if ($Serve) {
-    [Console]::Out.WriteLine('{"ready":true}')
-    [Console]::Out.Flush()
-    while ($null -ne ($line = [Console]::In.ReadLine())) {
-        if ($line.Trim() -eq '') { continue }
-        [Console]::Out.WriteLine((Invoke-Check $line))
-        [Console]::Out.Flush()
-    }
-    exit 0
 }
 
 Invoke-Check $Hwnd

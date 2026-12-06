@@ -279,12 +279,24 @@ function raiseOnce() {
 
 /**
  * Clic en el icono con el panel abierto pero tapado por otra ventana: lo sube
- * al frente como al abrirlo (raiseOnce), sin cerrarlo ni robar el foco. Con
- * chincheta ya va encima de todo: no hace nada.
+ * al frente sin cerrarlo ni robar el foco.
+ *   - Sin chincheta: como al abrirlo (raiseOnce: topmost un instante y soltar).
+ *   - Con chincheta ya es topmost, y solo lo tapa otra ventana «siempre
+ *     encima». Se reafirma topmost y `moveTop()` (SetWindowPos HWND_TOP) lo
+ *     pone el primero de la banda topmost, por encima de ella; NO se suelta:
+ *     sigue siempre encima. Medido en Windows real con una WinForms TopMost
+ *     activa delante (docs/desarrollo.md, «Detalles finos del panel»).
  */
 function raise() {
-  if (!win || !win.isVisible() || pinned) return;
-  raiseOnce();
+  if (!win || !win.isVisible()) return;
+  if (!pinned) {
+    raiseOnce();
+    return;
+  }
+  win.setAlwaysOnTop(true, 'screen-saver');
+  win.showInactive();
+  if (typeof win.moveTop === 'function') win.moveTop();
+  trace('al-frente', { modo: 'fijado-subido' });
 }
 
 /** HWND del panel (Buffer) para el detector de «tapado», o null. */

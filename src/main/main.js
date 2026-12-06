@@ -913,8 +913,10 @@ function broadcast(force = false) {
 
 /**
  * ¿Esta el panel tapado por otra ventana? (covered.js; en Windows,
- * panel-covered.ps1). Nunca falla: un error o pasar de COVER_TIMEOUT_MS da
- * `covered: null`, y el clic hace lo de siempre (cerrar).
+ * panel-covered.ps1, un proceso por consulta). Nunca falla: un error o pasar
+ * de COVER_TIMEOUT_MS da `covered: null`, y el clic hace lo de siempre
+ * (cerrar). El tope de covered.js mata el PowerShell; este es el cinturon por
+ * si el detector no respondiera nunca.
  * @returns {Promise<{covered: boolean|null, by?: string, error?: string}>}
  */
 function detectCovered() {
@@ -932,7 +934,7 @@ function detectCovered() {
     );
     let pending;
     try {
-      pending = Promise.resolve(covered.check(card.nativeHandle()));
+      pending = Promise.resolve(covered.check(card.nativeHandle(), { timeoutMs: panelLogic.COVER_TIMEOUT_MS }));
     } catch (err) {
       pending = Promise.reject(err);
     }
@@ -992,11 +994,12 @@ function createTray() {
     }
 
     // Clic: abre o cierra el panel; si esta abierto pero otra ventana lo ha
-    // tapado (sin chincheta), lo sube al frente. Cierra tambien un panel
-    // fijado: es la forma explicita de quitarlo sin desfijarlo.
-    const pinned = Boolean(config.load().pinned);
-    if (!panelLogic.debeConsultarTapado({ visible: card.isVisible(), pinned })) {
-      clickAction({ covered: null, por: pinned && card.isVisible() ? 'chincheta' : '', ms: 0 });
+    // tapado (con chincheta, solo una «siempre encima» puede), lo sube al
+    // frente. A la vista, cierra tambien un panel fijado: es la forma
+    // explicita de quitarlo sin desfijarlo. La consulta lanza un PowerShell
+    // por clic (~0,5 s) que sale solo: no se deja ninguno vivo.
+    if (!panelLogic.debeConsultarTapado({ visible: card.isVisible() })) {
+      clickAction({ covered: null, por: '', ms: 0 });
       return;
     }
     evaluating = true;
@@ -1036,11 +1039,6 @@ function createCard() {
     // Y el tooltip nativo se vacia con la tarjeta abierta (Windows lo pinta
     // encima y tapa sus botones) y vuelve al cerrarse.
     updateTooltip();
-    // El detector de «tapado» (PowerShell en Windows) se arranca con el panel
-    // a la vista, para que el clic no espere su arranque, y se para un rato
-    // despues de cerrarlo.
-    if (card.isVisible()) covered.warm();
-    else covered.release();
   });
 }
 
@@ -1457,5 +1455,4 @@ app.on('will-quit', () => {
   clearInterval(pollTimer);
   clearInterval(updateCheckTimer);
   if (updateCheckStart) clearTimeout(updateCheckStart);
-  covered.stop();
 });

@@ -241,7 +241,7 @@ async function boot({ config: initial = BASE, restart = false, displays = [PRIMA
   // Detector de «panel tapado» falso (el de verdad es PowerShell): responde
   // `cover.covered` a los `cover.delayMs` (reloj falso), falla con `fail` y
   // no responde nunca con `hang`.
-  fake.cover = { covered: false, by: 'Bloc de notas [Notepad]', delayMs: 20, fail: false, hang: false, calls: 0, warm: 0 };
+  fake.cover = { covered: false, by: 'Bloc de notas [Notepad]', delayMs: 20, fail: false, hang: false, calls: 0 };
   const covered = require(path.join(root, 'covered'));
   covered.check = () => {
     fake.cover.calls += 1;
@@ -253,9 +253,6 @@ async function boot({ config: initial = BASE, restart = false, displays = [PRIMA
       }, fake.cover.delayMs);
     });
   };
-  covered.warm = () => { fake.cover.warm += 1; };
-  covered.release = () => {};
-  covered.stop = () => {};
   require(path.join(root, 'main.js'));
   await flush();
   await advance(10);
@@ -624,23 +621,42 @@ t.check('abierto + a la vista: el clic lo cierra (toggle de siempre)', async () 
   assert.strictEqual(h.cover.calls, 1, 'se pregunto al detector');
 });
 
-t.check('cerrado: el clic lo abre y lo sube sin preguntar al detector (y lo deja arrancado)', async () => {
+t.check('cerrado: el clic lo abre y lo sube sin preguntar al detector (ni arranca nada para luego)', async () => {
   const h = await boot();
   h.cover.covered = true;
   const calls = await callsDuring(h, () => click(h));
   assert.strictEqual(h.visible(), true);
   assertRaisedOnce(calls, 'abrir');
   assert.strictEqual(h.cover.calls, 0, 'con el panel cerrado no hay nada que tapar');
-  assert.ok(h.cover.warm > 0, 'al abrir se calienta el detector para el siguiente clic');
 });
 
-t.check('con chincheta: el clic lo cierra aunque el detector dijera tapado (ni se le pregunta)', async () => {
+t.check('con chincheta y a la vista: el clic lo cierra (tras preguntar al detector)', async () => {
   const h = await boot({ config: { ...BASE, pinned: true } });
   await click(h);
-  h.cover.covered = true;
   await click(h);
   assert.strictEqual(h.visible(), false);
-  assert.strictEqual(h.cover.calls, 0);
+  assert.strictEqual(h.cover.calls, 1, 'tambien fijado se pregunta: una ventana siempre encima puede taparlo');
+});
+
+t.check('con chincheta y tapado por una ventana siempre encima: el clic lo sube y sigue siempre encima', async () => {
+  const h = await boot({ config: { ...BASE, pinned: true, debug: true } });
+  await click(h);
+  h.cover.covered = true;
+  h.cover.by = 'Administrador de tareas [TaskManagerWindow]';
+  const calls = await callsDuring(h, () => click(h));
+  assert.strictEqual(h.visible(), true, 'no se cierra');
+  assert.ok(!calls.includes('hide'), JSON.stringify(calls));
+  assert.ok(calls.includes('moveTop'), `se sube (moveTop): ${JSON.stringify(calls)}`);
+  assert.ok(!calls.includes('aot:false'), `fijado no se suelta nunca: ${JSON.stringify(calls)}`);
+  assert.ok(!calls.includes('focus'), `sin robar el foco: ${JSON.stringify(calls)}`);
+  assert.strictEqual(h.win().aot, true, 'sigue siempre encima');
+  assert.strictEqual(h.win().aotLevel, 'screen-saver');
+  const last = panelEvents().filter((e) => e.panel === 'clic-icono').pop();
+  assert.strictEqual(last.accion, 'subir');
+  assert.strictEqual(last.por, 'Administrador de tareas [TaskManagerWindow]');
+  h.cover.covered = false;
+  await click(h);
+  assert.strictEqual(h.visible(), false, 'ya a la vista, el siguiente clic lo cierra');
 });
 
 t.check('el detector falla: cae al toggle (cierra) y lo deja en la traza', async () => {

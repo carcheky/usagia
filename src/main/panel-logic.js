@@ -7,8 +7,8 @@
  * Comportamiento fijo:
  *   - pasar el raton por el icono -> solo el tooltip nativo del sistema;
  *   - clic en el icono -> abre el panel; el siguiente clic lo cierra, salvo
- *     que otra ventana lo haya tapado (sin chincheta): entonces lo sube al
- *     frente (accionAlClicar);
+ *     que otra ventana lo haya tapado (con chincheta, solo una «siempre
+ *     encima» puede): entonces lo sube al frente (accionAlClicar);
  *   - sin chincheta, el panel se oculta solo a los AUTO_HIDE_MS (10 s) con el
  *     raton fuera del icono y del panel (y sin arrastrarlo). Con chincheta no
  *     se cierra solo nunca. Ni el foco ni un clic fuera lo cierran;
@@ -73,29 +73,29 @@ const COVER_TIMEOUT_MS = 1500;
 
 /**
  * ¿Hay que preguntar si el panel esta tapado antes de decidir el clic? Solo
- * abierto y sin chincheta: cerrado se abre sin mas, y fijado va siempre
- * encima (el clic lo cierra).
+ * con el panel abierto (cerrado se abre sin mas), tenga o no la chincheta:
+ * fijado va encima de las ventanas normales, pero otra ventana «siempre
+ * encima» puede taparlo igual.
  */
-function debeConsultarTapado({ visible, pinned }) {
-  return Boolean(visible) && !pinned;
+function debeConsultarTapado({ visible }) {
+  return Boolean(visible);
 }
 
 /**
  * Que hace un clic en el icono:
  *   - cerrado -> 'abrir' (al frente, card.show);
- *   - abierto sin chincheta y TAPADO por otra ventana -> 'subir' (al frente,
- *     sin cerrarlo);
- *   - abierto y a la vista, fijado, o sin saber si esta tapado -> 'cerrar'.
+ *   - abierto y TAPADO por otra ventana -> 'subir' (al frente, sin cerrarlo),
+ *     con chincheta o sin ella;
+ *   - abierto y a la vista, o sin saber si esta tapado -> 'cerrar'.
  *
  * @param {object} e
  * @param {boolean} e.visible panel abierto
- * @param {boolean} e.pinned chincheta
+ * @param {boolean} [e.pinned] chincheta (no cambia la decision; se conserva por claridad)
  * @param {boolean|null} e.covered tapado (solo `true` cuenta; null = no se sabe)
  * @returns {'abrir'|'subir'|'cerrar'}
  */
-function accionAlClicar({ visible, pinned, covered }) {
+function accionAlClicar({ visible, covered }) {
   if (!visible) return 'abrir';
-  if (pinned) return 'cerrar';
   return covered === true ? 'subir' : 'cerrar';
 }
 
