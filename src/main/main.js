@@ -722,7 +722,16 @@ function cardMaxHeight() {
   return display.workArea.height;
 }
 
-function broadcast() {
+/**
+ * Manda el estado a la tarjeta. Con la tarjeta oculta NO se manda: los datos
+ * nuevos (refresco en segundo plano, ajustes...) solo se ven cuando el
+ * usuario la despliega (hover o clic), que siempre llama a `broadcast()` justo
+ * despues de `card.show()`. Asi la tarjeta no cambia por detras y la animacion
+ * de barras y contadores se ve al abrirla. `force` salta la guarda (carga
+ * inicial del renderer).
+ */
+function broadcast(force = false) {
+  if (!force && !card.isVisible()) return;
   const payload = {
     updatedAt: state.updatedAt,
     refreshing: state.refreshing,
@@ -960,7 +969,7 @@ app.whenReady().then(async () => {
     if (url && /^https?:\/\//.test(url)) shell.openExternal(url);
   });
   ipcMain.on('card:settings', () => settings.open());
-  ipcMain.on('card:ready', () => broadcast());
+  ipcMain.on('card:ready', () => broadcast(true));
   // Boton del aviso de la tarjeta: si ya esta bajada, instala; si no, baja.
   ipcMain.on('card:update', () => {
     if (updateState.phase === 'ready') {
