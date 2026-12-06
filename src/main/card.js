@@ -277,6 +277,22 @@ function raiseOnce() {
   trace('al-frente', { modo: 'subido-y-soltado' });
 }
 
+/**
+ * Clic en el icono con el panel abierto pero tapado por otra ventana: lo sube
+ * al frente como al abrirlo (raiseOnce), sin cerrarlo ni robar el foco. Con
+ * chincheta ya va encima de todo: no hace nada.
+ */
+function raise() {
+  if (!win || !win.isVisible() || pinned) return;
+  raiseOnce();
+}
+
+/** HWND del panel (Buffer) para el detector de «tapado», o null. */
+function nativeHandle() {
+  if (!win || win.isDestroyed() || typeof win.getNativeWindowHandle !== 'function') return null;
+  return win.getNativeWindowHandle();
+}
+
 let traceListener = null;
 
 /** Traza del panel (panel-trace.js en el proceso principal): `fn(evento, detalles)`. */
@@ -463,6 +479,8 @@ module.exports = {
   endDrag,
   isDragging,
   show,
+  raise,
+  nativeHandle,
   showAt,
   hide,
   isVisible,

@@ -736,6 +736,55 @@ t.check('arrastreVigente: sin arrastre, no; con actividad reciente, si; sin mous
   assert.strictEqual(panelLogic.arrastreVigente({ drag: {}, now: 10 }), false, 'sin marca de tiempo no vale');
 });
 
+t.section('clic en el icono con el panel tapado (panelLogic.accionAlClicar / covered.hwndOf):');
+
+t.check('accionAlClicar: cerrado abre; abierto y tapado sube; a la vista, fijado o sin saberlo, cierra', () => {
+  const accion = panelLogic.accionAlClicar;
+  assert.strictEqual(typeof accion, 'function');
+  for (const covered of [true, false, null]) {
+    assert.strictEqual(accion({ visible: false, pinned: false, covered }), 'abrir', `cerrado (${covered})`);
+    assert.strictEqual(accion({ visible: false, pinned: true, covered }), 'abrir', `cerrado y fijado (${covered})`);
+    assert.strictEqual(accion({ visible: true, pinned: true, covered }), 'cerrar', `fijado (${covered}): va encima, cierra`);
+  }
+  assert.strictEqual(accion({ visible: true, pinned: false, covered: true }), 'subir', 'tapado: lo sube');
+  assert.strictEqual(accion({ visible: true, pinned: false, covered: false }), 'cerrar', 'a la vista: cierra');
+  assert.strictEqual(accion({ visible: true, pinned: false, covered: null }), 'cerrar', 'sin saberlo: lo de siempre');
+  assert.strictEqual(accion({ visible: true, pinned: false, covered: 'si' }), 'cerrar', 'solo true cuenta como tapado');
+});
+
+t.check('debeConsultarTapado: solo con el panel abierto y sin chincheta (si no, no se lanza el detector)', () => {
+  assert.strictEqual(panelLogic.debeConsultarTapado({ visible: true, pinned: false }), true);
+  assert.strictEqual(panelLogic.debeConsultarTapado({ visible: true, pinned: true }), false);
+  assert.strictEqual(panelLogic.debeConsultarTapado({ visible: false, pinned: false }), false);
+  assert.ok(panelLogic.COVER_TIMEOUT_MS >= 500 && panelLogic.COVER_TIMEOUT_MS <= 2000, `tope razonable: ${panelLogic.COVER_TIMEOUT_MS}`);
+});
+
+t.check('covered.hwndOf: HWND de 64 y 32 bits en decimal; sin buffer, null', () => {
+  const covered = require(path.join(root, 'covered'));
+  const b64 = Buffer.alloc(8);
+  b64.writeBigUInt64LE(1773454n);
+  assert.strictEqual(covered.hwndOf(b64), '1773454');
+  const b32 = Buffer.alloc(4);
+  b32.writeUInt32LE(4242);
+  assert.strictEqual(covered.hwndOf(b32), '4242');
+  assert.strictEqual(covered.hwndOf(null), null);
+  assert.strictEqual(covered.hwndOf(Buffer.alloc(2)), null);
+});
+
+t.check('covered.check fuera de Windows: no se sabe (covered null) y no lanza PowerShell', async () => {
+  const covered = require(path.join(root, 'covered'));
+  const original = Object.getOwnPropertyDescriptor(process, 'platform');
+  Object.defineProperty(process, 'platform', { value: 'linux' });
+  try {
+    const res = await covered.check(Buffer.alloc(8));
+    assert.strictEqual(res.covered, null);
+    covered.warm(); // tampoco arranca nada
+    covered.stop();
+  } finally {
+    Object.defineProperty(process, 'platform', original);
+  }
+});
+
 t.section('trazas del panel (panel-trace):');
 
 const { createPanelTrace } = require(path.join(root, 'panel-trace'));

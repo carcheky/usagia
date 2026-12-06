@@ -39,7 +39,7 @@ justo encima.
 | Si haces esto… | …pasa esto |
 |---|---|
 | Pasas el ratón por el icono | Sale un resumen corto de cada IA. No abre nada |
-| Haces clic en el icono | Se abre el panel. Otro clic lo cierra |
+| Haces clic en el icono | Se abre el panel. Otro clic lo cierra. Si está tapado por otra ventana, un clic en el icono lo trae al frente; con otro clic se cierra |
 | Apartas el ratón | Sin chincheta, el panel se oculta solo a los 10 segundos. Si vuelves antes, se queda |
 | Pulsas la chincheta 📌 | El panel se queda siempre encima de las demás ventanas y ya no se oculta solo. Solo lo cierra un clic en el icono |
 | Arrastras el panel | Se queda donde lo dejes, también la próxima vez que lo abras o reinicies |

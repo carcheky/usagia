@@ -92,6 +92,20 @@ check('los scripts que ejecuta el codigo existen', () => {
   console.log(`       (${referenced.size} scripts referenciados)`);
 });
 
+// 3-bis) El detector de «panel tapado» (clic en el icono): si no viaja
+// desempaquetado, el clic nunca sube un panel tapado (cae siempre a cerrar).
+check('panel-covered.ps1 viaja en el paquete y desempaquetado', () => {
+  const name = 'scripts/panel-covered.ps1';
+  assert.ok(fs.existsSync(path.join(repo, name)), `falta ${name}`);
+  const code = fs.readFileSync(path.join(repo, 'src', 'main', 'covered.js'), 'utf8');
+  assert.ok(/script\(\s*'panel-covered\.ps1'\s*\)/.test(code), 'covered.js no lo ejecuta con script-path');
+  const glob = (pattern) =>
+    new RegExp(`^${pattern.replace(/\\/g, '/').replace(/[.+^${}()|[\]]/g, '\\$&').replace(/\*\*/g, '\u0000').replace(/\*/g, '[^/]*').replace(/\u0000/g, '.*')}$`);
+  const matches = (list) => (list || []).some((pattern) => glob(pattern).test(name));
+  assert.ok(matches(build.files), `build.files no lo incluye: ${JSON.stringify(build.files)}`);
+  assert.ok(matches(build.asarUnpack), `build.asarUnpack no lo desempaqueta: ${JSON.stringify(build.asarUnpack)}`);
+});
+
 // 4) El renderer (tarjeta y configuracion) tiene que estar en el paquete.
 check('el renderer se incluye en el paquete', () => {
   const files = build.files || [];
