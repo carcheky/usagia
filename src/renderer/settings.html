@@ -31,17 +31,10 @@
       <section class="block">
         <h2>General</h2>
         <p class="hint">
-          Al pasar el ratón por el icono sale el tooltip del sistema; un clic en el icono abre o
-          cierra el panel. El panel se puede arrastrar desde cualquier punto y se puede fijar con su
-          botón (siempre encima, sin cierre automático).
-        </p>
-        <label class="field">
-          <span>Cerrar la tarjeta tras (ms)</span>
-          <input type="number" id="hoverDelay" min="0" step="50" />
-        </label>
-        <p class="hint">
-          Cuenta desde que el ratón sale del icono y del panel. No se aplica si el panel está
-          fijado: un clic en el icono lo cierra igualmente.
+          Al pasar el ratón por el icono sale el tooltip del sistema. Un clic en el icono abre el
+          panel y el siguiente clic lo cierra: no se cierra solo. Se puede arrastrar desde cualquier
+          punto (se queda donde lo dejes, también al reiniciar; «Colocar junto al icono» en el menú
+          del icono lo devuelve) y la chincheta 📌 lo pone siempre encima.
         </p>
         <label class="field">
           <span>Actualizar cada (segundos)</span>
@@ -49,7 +42,7 @@
         </label>
         <label class="check" style="margin-top: 8px;">
           <input type="checkbox" id="debug" />
-          <span>Modo debug (guarda las respuestas en debug.log)</span>
+          <span>Modo debug (guarda las respuestas y lo que hace el panel en debug.log, y comprueba actualizaciones al abrir el panel)</span>
         </label>
       </section>
 

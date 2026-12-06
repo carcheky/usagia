@@ -59,7 +59,6 @@ const canal = cardState.createCardState((payload) => card.send('state', payload)
 let refreshTimer = null;
 let anchorTimer = null;
 let pollTimer = null;
-let hideTimer = null;
 let updateCheckTimer = null;
 let lastPanelUpdateCheckAt = 0;
 
@@ -97,7 +96,8 @@ function orderedResults() {
 }
 
 /**
- * Trazas de abrir/cerrar/cierre diferido del panel: en debug.log con el modo
+ * Trazas del panel (abrir y cerrar con clic, chincheta, arrastre, posicion,
+ * ancla): en debug.log con el modo
  * debug, y por consola con --verbose (ver panel-trace.js).
  */
 const panelTrace = createPanelTrace({
@@ -578,6 +578,11 @@ function buildMenu() {
     click: () => refresh(),
   });
   items.push({
+    // Olvida la posición a la que se arrastró el panel y lo vuelve al icono.
+    label: 'Colocar junto al icono',
+    click: () => placeNextToIcon(),
+  });
+  items.push({
     label: 'Configuración…',
     click: () => settings.open(),
   });
@@ -616,11 +621,20 @@ function buildMenu() {
   return Menu.buildFromTemplate(items);
 }
 
+/** «Colocar junto al icono»: borra la posición guardada y vuelve al ancla. */
+function placeNextToIcon() {
+  try {
+    config.save({ panelPosition: null });
+  } catch (err) {
+    console.log(`[usagia] no se pudo borrar la posicion del panel: ${err.message}`);
+  }
+  card.resetPosition();
+  panelTrace('colocar-junto-al-icono', { ancla: currentAnchor() });
+}
+
 /* ------------------------------------------------------------------- hover */
 
 let warnedHidden = false;
-// Ultimo motivo trazado de por que el panel sigue abierto (ver handlePointer).
-let lastCloseReason = null;
 let lastAnchorTrace = '';
 let anchorFallback = false;
 
@@ -658,7 +672,7 @@ async function refreshAnchor() {
   if (hidden && !warnedHidden) {
     warnedHidden = true;
     console.log(
-      '[usagia] aviso: el icono está en "iconos ocultos" de Windows. Arrástralo a la zona visible de la bandeja para colocar bien el panel junto al icono.'
+      '[usagia] aviso: el icono está en "iconos ocultos" de Windows. Arrástralo a la zona visible de la bandeja: el uso sale en el tooltip al pasar el ratón y, con un clic, el panel se abre junto al icono.'
     );
     notifyHiddenIcon();
   }
@@ -672,7 +686,7 @@ function notifyHiddenIcon() {
     if (!Notification.isSupported()) return;
     const notification = new Notification({
       title: 'Usagia ya está en la bandeja',
-      body: 'Windows lo ha dejado en "iconos ocultos". Arrástralo a la zona visible de la bandeja para ver el uso al pasar el ratón.',
+      body: 'Windows lo ha dejado en "iconos ocultos". Arrástralo a la zona visible de la bandeja: al pasar el ratón verás el uso en el tooltip, y con un clic se abre el panel junto al icono.',
       silent: true,
     });
     notification.on('click', () => shell.openExternal('https://learn.microsoft.com/windows/taskbar/tray-icon'));
@@ -682,8 +696,13 @@ function notifyHiddenIcon() {
   }
 }
 
+/**
+ * Sondeo del puntero (cada 150 ms). Solo hace dos cosas: volver la tarjeta
+ * interactiva cuando el raton esta encima (si no, es click-through) y dejar
+ * los datos al dia cuando el raton entra en el icono (para el tooltip). NO
+ * abre ni cierra el panel: eso solo lo hace un clic en el icono.
+ */
 function handlePointer() {
-  const cfg = config.load();
   const point = screen.getCursorScreenPoint();
   const rect = currentAnchor();
   const overIcon = hover.inside(point, rect, 6);
@@ -705,60 +724,6 @@ function handlePointer() {
   // lo unico que se hace es dejar los datos al dia para que su texto sea
   // correcto cuando el raton entra en el icono.
   if (overIcon && !card.isVisible()) refreshIfStale();
-
-  // Cierre diferido: el panel abierto por clic se cierra cuando el raton se
-  // ha ido del icono y de la tarjeta. Fijado, arrastrandose o con el raton
-  // encima, no se cierra (y se cancela el cierre pendiente).
-  const dragging = card.isDragging();
-  const cerrar = panelLogic.debeCerrarPorInactividad({
-    pinned: Boolean(cfg.pinned),
-    visible: card.isVisible(),
-    overIcon,
-    overCard,
-    dragging,
-  });
-  // Por que NO se cierra (solo se traza al cambiar, no cada 150 ms).
-  const motivo = !card.isVisible()
-    ? null
-    : cfg.pinned
-      ? 'fijado'
-      : dragging
-        ? 'arrastrando'
-        : overIcon
-          ? 'raton-en-icono'
-          : overCard
-            ? 'raton-en-panel'
-            : 'cierre-pendiente';
-  if (motivo !== lastCloseReason) {
-    lastCloseReason = motivo;
-    if (motivo) panelTrace('estado', { motivo, puntero: point, ancla: rect, ventana: card.bounds() });
-  }
-  if (!cerrar) {
-    if (hideTimer) {
-      clearTimeout(hideTimer);
-      hideTimer = null;
-      panelTrace('cierre-cancelado', { motivo });
-    }
-    return;
-  }
-  if (!hideTimer) {
-    const delay = Number.isFinite(cfg.hoverCloseDelayMs) ? cfg.hoverCloseDelayMs : 6000;
-    panelTrace('cierre-armado', { ms: delay });
-    hideTimer = setTimeout(() => {
-      hideTimer = null;
-      const pt = screen.getCursorScreenPoint();
-      const check = {
-        pinned: Boolean(config.load().pinned),
-        visible: card.isVisible(),
-        overIcon: hover.inside(pt, currentAnchor(), 6),
-        overCard: hover.inside(pt, card.bounds(), 2),
-        dragging: card.isDragging(),
-      };
-      const again = panelLogic.debeCerrarPorInactividad(check);
-      panelTrace(again ? 'cerrado-por-inactividad' : 'cierre-descartado', check);
-      if (again) card.hide();
-    }, delay);
-  }
 }
 
 /* ------------------------------------------------------------------ tarjeta */
@@ -872,7 +837,21 @@ function createTray() {
 
 function createCard() {
   card.create(path.join(__dirname, '..', 'preload', 'preload.js'));
-  card.setPinned(config.load().pinned);
+  // Estado guardado: la chincheta (siempre encima o no) y la posicion que dejo
+  // el usuario (o junto al icono).
+  const cfg = config.load();
+  card.setPinned(cfg.pinned);
+  card.setSavedPosition(cfg.panelPosition);
+  // Un arrastre deja el panel en otro sitio: se guarda para reabrirlo ahi
+  // (tambien tras reiniciar), con chincheta o sin ella.
+  card.onMoved((pos) => {
+    try {
+      config.save({ panelPosition: pos });
+      panelTrace('posicion-guardada', pos);
+    } catch (err) {
+      console.log(`[usagia] no se pudo guardar la posicion del panel: ${err.message}`);
+    }
+  });
   // Al mostrarse la tarjeta, le llega el estado que se quedo pendiente: con
   // la tarjeta oculta no se repinta (3d6369b), pero al abrirla tiene que
   // ensenar los datos, no quedarse con los de antes.
@@ -909,6 +888,12 @@ function watchDisplayChanges() {
   const onChange = () => {
     hover.invalidate();
     refreshAnchor();
+    // Un panel abierto en un monitor que ya no esta (o fuera tras cambiar la
+    // resolucion) vuelve dentro de la pantalla visible.
+    if (card.isVisible()) {
+      card.relocate();
+      panelTrace('posicion-recolocada', card.bounds() || {});
+    }
   };
   screen.on('display-metrics-changed', onChange);
   screen.on('display-added', onChange);
@@ -1258,5 +1243,4 @@ app.on('will-quit', () => {
   clearInterval(pollTimer);
   clearInterval(updateCheckTimer);
   if (updateCheckStart) clearTimeout(updateCheckStart);
-  if (hideTimer) clearTimeout(hideTimer);
 });

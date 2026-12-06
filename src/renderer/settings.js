@@ -7,7 +7,6 @@ const accountsEl = document.getElementById('accounts');
 const emptyEl = document.getElementById('empty');
 const statusEl = document.getElementById('status');
 const refreshEl = document.getElementById('refresh');
-const hoverDelayEl = document.getElementById('hoverDelay');
 const debugEl = document.getElementById('debug');
 const updateCheckEl = document.getElementById('updateCheck');
 const updateAutoDownloadEl = document.getElementById('updateAutoDownload');
@@ -382,7 +381,6 @@ document.getElementById('save').addEventListener('click', async () => {
       accounts: collect(),
       general: {
         refreshSeconds: Number(refreshEl.value),
-        hoverCloseDelayMs: Number(hoverDelayEl.value),
         debug: debugEl.checked,
         updateCheck: updateCheckEl.checked,
         updateAutoDownload: updateAutoDownloadEl.checked,
@@ -470,7 +468,6 @@ async function init() {
     }));
     const general = data.general || {};
     refreshEl.value = general.refreshSeconds ?? 120;
-    hoverDelayEl.value = general.hoverCloseDelayMs ?? 6000;
     debugEl.checked = general.debug === true;
     updateCheckEl.checked = general.updateCheck !== false;
     updateAutoDownloadEl.checked = general.updateAutoDownload !== false;

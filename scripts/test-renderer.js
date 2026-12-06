@@ -1245,7 +1245,7 @@ function loadSettings({
   autoUpdate = { ok: true },
 } = {}) {
   const ids = [
-    'accounts', 'empty', 'status', 'refresh', 'hoverDelay', 'debug',
+    'accounts', 'empty', 'status', 'refresh', 'debug',
     'updateCheck', 'updateAutoDownload', 'updateInstallOnQuit', 'updateChannel',
     'checkNow', 'applyUpdate', 'versionInfo', 'updateStatus', 'add', 'save', 'cancel', 'reveal',
   ];
@@ -1269,7 +1269,6 @@ function loadSettings({
         accounts: [],
         general: {
           refreshSeconds: 120,
-          hoverCloseDelayMs: 6000,
           debug: false,
           updateCheck: true,
           updateAutoDownload: true,
@@ -1334,30 +1333,32 @@ t.check('la ventana ya no tiene el ajuste del raton y conserva los demas', async
   assert.strictEqual(world.byId.hoverMode, undefined, 'el desplegable hoverMode no existe');
   assert.strictEqual(world.byId.showOnHover, undefined, 'la casilla showOnHover no existe');
   // Los demas ajustes siguen en su sitio.
-  assert.strictEqual(world.byId.hoverDelay.value, 6000);
   assert.strictEqual(world.byId.refresh.value, 120);
   assert.strictEqual(world.byId.debug.checked, false);
 });
 
-t.check('al guardar no manda hoverMode ni showOnHover', async () => {
+t.check('al guardar no manda hoverMode, showOnHover ni hoverCloseDelayMs (el panel no se cierra solo)', async () => {
   const world = loadSettings({ general: { hoverMode: 'tooltip' } });
   await settle();
   await world.byId.save.listeners.click({});
   await settle();
   assert.ok(world.bridge.saved, 'se mando algo');
-  assert.ok(!('hoverMode' in world.bridge.saved.general), 'no se manda el ajuste eliminado');
-  assert.ok(!('showOnHover' in world.bridge.saved.general), 'no se manda la casilla eliminada');
-  assert.strictEqual(world.bridge.saved.general.hoverCloseDelayMs, 6000);
+  for (const key of ['hoverMode', 'showOnHover', 'hoverCloseDelayMs']) {
+    assert.ok(!(key in world.bridge.saved.general), `no se manda ${key}`);
+  }
+  assert.strictEqual(world.bridge.saved.general.refreshSeconds, 120);
 });
 
-t.check('el HTML del bloque General explica el comportamiento fijo y no tiene el desplegable', () => {
+t.check('el HTML del bloque General: modelo clic/chincheta, sin cierre diferido y debug que tambien comprueba', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'settings.html'), 'utf8');
   assert.ok(!html.includes('showOnHover'), 'la casilla desaparece de la ventana');
   assert.ok(!html.includes('id="hoverMode"'), 'el desplegable del raton desaparece');
-  assert.ok(/Cerrar la tarjeta tras/.test(html), 'sigue el ajuste del cierre');
+  assert.ok(!html.includes('id="hoverDelay"'), 'el ajuste del cierre diferido desaparece');
+  assert.ok(!/Cerrar la tarjeta tras|cierre autom/i.test(html), 'ni su etiqueta ni su explicacion');
   assert.ok(/tooltip/i.test(html), 'se explica el tooltip del sistema');
+  assert.ok(/clic en el icono/i.test(html) && /siempre encima/i.test(html), 'clic abre/cierra; chincheta = siempre encima');
   assert.ok(/Actualizar cada/.test(html), 'sigue el ajuste de refresco');
-  assert.ok(/Modo debug/.test(html), 'sigue el modo debug');
+  assert.ok(/Modo debug[^<]*actualizaciones al abrir el panel/.test(html), 'debug dice que comprueba actualizaciones al abrir');
 });
 
 t.section('ventana de configuracion (zona de actualizaciones):');

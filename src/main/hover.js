@@ -1,7 +1,8 @@
 'use strict';
 
-// Deteccion de la zona del icono de bandeja para saber si el puntero esta
-// encima (y entonces mostrar la tarjeta).
+// Localiza el icono de la bandeja: es el ancla junto a la que se coloca el
+// panel (sin posicion guardada) y la zona donde, al entrar el raton, se
+// refrescan los datos del tooltip. El hover NO abre el panel: eso es un clic.
 //
 //  - macOS / Linux: Electron da el rectangulo real del icono (tray.getBounds).
 //  - Windows: el shell es dueno del icono, asi que se localiza por UI

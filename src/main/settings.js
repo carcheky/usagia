@@ -122,7 +122,6 @@ function snapshot() {
     accounts: instances.list(),
     general: {
       refreshSeconds: cfg.refreshSeconds,
-      hoverCloseDelayMs: cfg.hoverCloseDelayMs,
       debug: cfg.debug,
       updateCheck: cfg.updateCheck,
       updateChannel: cfg.updateChannel,
@@ -162,12 +161,10 @@ function generalPatch(raw) {
   if (Number.isFinite(Number(general.refreshSeconds))) {
     patch.refreshSeconds = Math.max(30, Math.round(Number(general.refreshSeconds)));
   }
-  if (Number.isFinite(Number(general.hoverCloseDelayMs))) {
-    patch.hoverCloseDelayMs = Math.max(0, Math.round(Number(general.hoverCloseDelayMs)));
-  }
-  // OJO: `showOnHover` y `hoverMode` ya no existen (el raton no tiene
-  // ajustes). Si alguien los manda, se ignoran. `pinned` tampoco pasa por
-  // aqui: lo alterna el boton del panel.
+  // OJO: `showOnHover`, `hoverMode` y `hoverCloseDelayMs` ya no existen (el
+  // raton no tiene ajustes y el panel no se cierra solo). Si alguien los
+  // manda, se ignoran. `pinned` y `panelPosition` tampoco pasan por aqui: los
+  // cambian la chincheta y el arrastre del panel.
   if (typeof general.debug === 'boolean') {
     patch.debug = general.debug;
   }

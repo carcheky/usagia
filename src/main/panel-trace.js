@@ -1,8 +1,9 @@
 'use strict';
 
 /**
- * Trazas del panel (abrir, cerrar, cierre diferido, arrastre, fijar) para
- * diagnosticar por que un panel no se cierra solo.
+ * Trazas del panel (abrir y cerrar con clic, chincheta, arrastre, posicion
+ * guardada o recolocada, ancla del icono) para diagnosticar lo que hace el
+ * panel en la maquina del usuario.
  *
  * - Con el modo debug (`debug` en la configuracion) se anade una linea JSON a
  *   debug.log: `{"timestamp":..., "panel":"<evento>", ...detalles}`.
