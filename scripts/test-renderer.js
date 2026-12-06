@@ -709,6 +709,86 @@ t.check('sin requestAnimationFrame (o sin cambio) se pinta el valor final sin an
   assert.strictEqual(metric.querySelector('.metric-delta').textContent, '+200 k/min');
 });
 
+/* ------------------------------------------------- destacar lo que se mueve */
+
+t.section('destacar los datos en movimiento:');
+
+const destacarDatos = (count, pct, value) => [
+  {
+    id: 'deepseek',
+    label: 'DeepSeek',
+    status: 'ok',
+    primary: '',
+    metrics: [
+      { label: 'tokens mes', value, pct: null, tone: 'neutral', kind: 'tokens', count },
+      { label: 'ventana 5 h', value: `${Math.round(pct * 100)}% usado`, pct, tone: 'ok' },
+    ],
+  },
+];
+const valuesOf = (world) => metricsOf(findAll(world.byId.rows, '.row')[0]).map((m) => m.querySelector('.metric-value'));
+const badgesOf = (world) => findAll(world.byId.rows, '.metric-delta');
+
+t.check('mientras se anima, el valor lleva "actualizando" y al terminar se quita', () => {
+  const world = loadCard();
+  const t0 = 1700000000000;
+  world.render(basePayload(destacarDatos(1000000, 0.2, '1.0 M'), { updatedAt: t0 }));
+  assert.ok(!valuesOf(world)[0].classList.contains('actualizando'), 'la primera vez no hay nada que destacar');
+  world.render(basePayload(destacarDatos(1200000, 0.25, '1.2 M'), { updatedAt: t0 + 120000 }));
+  const [tokens, quota] = valuesOf(world);
+  assert.ok(tokens.classList.contains('actualizando'), 'tokens destacados durante la animacion');
+  assert.ok(quota.classList.contains('actualizando'), 'cuota destacada durante la animacion');
+  world.flushFrames();
+  assert.ok(!tokens.classList.contains('actualizando'), 'tokens: la marca se quita al terminar');
+  assert.ok(!quota.classList.contains('actualizando'), 'cuota: la marca se quita al terminar');
+  assert.strictEqual(tokens.textContent, '1.2 M');
+  assert.strictEqual(quota.textContent, '25% usado');
+});
+
+t.check('un repintado con el mismo updatedAt no marca nada', () => {
+  const world = loadCard();
+  const t0 = 1700000000000;
+  world.render(basePayload(destacarDatos(1000000, 0.2, '1.0 M'), { updatedAt: t0 }));
+  world.render(basePayload(destacarDatos(1200000, 0.25, '1.2 M'), { updatedAt: t0 + 120000 }));
+  world.flushFrames();
+  world.advance(5000);
+  world.render(basePayload(destacarDatos(1200000, 0.25, '1.2 M'), { updatedAt: t0 + 120000, refreshing: true }));
+  for (const node of [...valuesOf(world), ...badgesOf(world)]) {
+    assert.ok(!node.classList.contains('actualizando'), 'repintado sin datos nuevos: sin marca');
+  }
+});
+
+t.check('sin requestAnimationFrame o sin cambio, ningun nodo queda marcado', () => {
+  const sinRaf = loadCard({ noRaf: true });
+  const t0 = 1700000000000;
+  sinRaf.render(basePayload(destacarDatos(1000000, 0.2, '1.0 M'), { updatedAt: t0 }));
+  sinRaf.render(basePayload(destacarDatos(1200000, 0.25, '1.2 M'), { updatedAt: t0 + 120000 }));
+  for (const node of [...valuesOf(sinRaf), ...badgesOf(sinRaf)]) {
+    assert.ok(!node.classList.contains('actualizando'), 'sin rAF no se marca');
+  }
+  const igual = loadCard();
+  igual.render(basePayload(destacarDatos(1000000, 0.2, '1.0 M'), { updatedAt: t0 }));
+  igual.render(basePayload(destacarDatos(1000000, 0.2, '1.0 M'), { updatedAt: t0 + 120000 }));
+  for (const node of valuesOf(igual)) {
+    assert.ok(!node.classList.contains('actualizando'), 'valor sin cambio: no se marca');
+  }
+});
+
+t.check('los ritmos ("+N/min", "+N %/h") se marcan con datos nuevos y la marca caduca', () => {
+  const world = loadCard();
+  const t0 = 1700000000000;
+  world.render(basePayload(destacarDatos(1000000, 0.2, '1.0 M'), { updatedAt: t0 }));
+  world.render(basePayload(destacarDatos(1200000, 0.25, '1.2 M'), { updatedAt: t0 + 120000 }));
+  const badges = badgesOf(world);
+  assert.ok(badges.length >= 1, 'hay al menos el ritmo de tokens');
+  for (const b of badges) assert.ok(b.classList.contains('actualizando'), `${b.textContent} destacado`);
+  world.flushFrames();
+  world.advance(1800);
+  for (const b of badges) assert.ok(!b.classList.contains('actualizando'), 'la marca del ritmo caduca');
+  // Un repintado posterior sin datos nuevos los pinta sin marca.
+  world.render(basePayload(destacarDatos(1200000, 0.25, '1.2 M'), { updatedAt: t0 + 120000, refreshing: true }));
+  for (const b of badgesOf(world)) assert.ok(!b.classList.contains('actualizando'));
+});
+
 /* ------------------------------------------------------------ %/h */
 
 t.section('ritmo de cuota en %/h (rate.js y tarjeta):');

@@ -290,6 +290,26 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* Dato en movimiento: mientras card.js lo anima (1,8 s) lleva `actualizando`.
+   Mas peso, color pleno y un halo suave que se apaga al terminar. La clase
+   la quita card.js; el desvanecido de la transicion hace que no sea un corte. */
+.metric-value,
+.metric-delta {
+  transition:
+    color 0.6s ease-out,
+    background-color 0.6s ease-out,
+    box-shadow 0.6s ease-out;
+  border-radius: 3px;
+}
+
+.metric-value.actualizando,
+.metric-delta.actualizando {
+  color: #fff;
+  font-weight: 700;
+  background-color: rgba(62, 207, 142, 0.22);
+  box-shadow: 0 0 0 2px rgba(62, 207, 142, 0.22);
+}
+
 .note {
   margin-top: 6px;
   font-size: 10.5px;

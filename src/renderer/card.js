@@ -234,18 +234,34 @@ function pctRateOf(key, metric, payload) {
   return rateLib.pctPerHour(base.pct, metric.pct, baseline.updatedAt, Number(payload.updatedAt));
 }
 
+/** Clase del dato que se esta moviendo: se pone al empezar y se quita al acabar. */
+const MOVING = 'actualizando';
+
+/**
+ * Marca un nodo que acaba de recibir un dato nuevo (el ritmo `+N/min`). No
+ * hay fotogramas que avisen del final, asi que la marca caduca sola a los
+ * ANIM_MS. Sin requestAnimationFrame no hay animacion y tampoco marca.
+ */
+function highlightFor(node) {
+  if (typeof requestAnimationFrame !== 'function' || typeof setTimeout !== 'function') return;
+  node.classList.add(MOVING);
+  setTimeout(() => node.classList.remove(MOVING), ANIM_MS);
+}
+
 function animateNumber(node, from, to, format, finalText) {
   if (typeof requestAnimationFrame !== 'function' || from === to) {
     node.textContent = finalText;
     return;
   }
   node.textContent = format(from);
+  node.classList.add(MOVING);
   let start = null;
   const step = (timestamp) => {
     if (start === null) start = timestamp;
     const t = Math.min(1, (timestamp - start) / ANIM_MS);
     if (t >= 1) {
       node.textContent = finalText;
+      node.classList.remove(MOVING);
       return;
     }
     const eased = 1 - Math.pow(1 - t, 3);
@@ -500,7 +516,11 @@ function render(payload, previous) {
         if (metric.kind === 'tokens') {
           const rate = tokenRates.get(key);
           const at = Number(payload.updatedAt) || 0;
-          if (rate && at && at - rate.at <= RATE_MAX_AGE_MS) right.appendChild(deltaBadge(rate));
+          if (rate && at && at - rate.at <= RATE_MAX_AGE_MS) {
+            const badge = deltaBadge(rate);
+            if (isNewData && rate.at === at) highlightFor(badge);
+            right.appendChild(badge);
+          }
         }
         // El ritmo de cuota ("+10 %/h") desde la ultima visualizacion.
         if (hasPct) {
@@ -508,6 +528,7 @@ function render(payload, previous) {
           if (text) {
             const badge = el('span', 'metric-delta metric-rate', text);
             badge.title = `Ritmo de cuota desde la última visualización (${text.slice(1)})`;
+            if (isNewData) highlightFor(badge);
             right.appendChild(badge);
           }
         }
