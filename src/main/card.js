@@ -161,7 +161,7 @@ function setInteractive(on) {
   // Mientras se arrastra, el puntero tiene que seguir "dentro" aunque la
   // ventana vaya un paso por detras: si se volviera click-through se perderia
   // la captura del puntero a mitad del arrastre.
-  const value = Boolean(on) || drag !== null;
+  const value = Boolean(on) || isDragging();
   if (value === interactive) return;
   interactive = value;
   win.setIgnoreMouseEvents(!value, { forward: !value });
@@ -178,6 +178,8 @@ function show() {
   // cuando cambiaba el tamano del contenido.
   const [width, height] = win.getSize();
   const wasVisible = win.isVisible();
+  // Al abrir no hay arrastre posible: uno que quedara colgado no se arrastra.
+  if (!wasVisible) drag = null;
   // Se recoloca junto al icono salvo que el usuario la haya movido y siga
   // abierta o fijada; al cerrar y reabrir sin fijar vuelve al ancla.
   if (logic.debeRecolocar({ moved, pinned, reopening: !wasVisible })) {
@@ -245,7 +247,12 @@ function startDrag(point) {
   if (!win || !win.isVisible() || !point) return;
   const [x, y] = win.getPosition();
   const [width, height] = win.getSize();
-  drag = { origin: { x, y }, start: { x: Number(point.x), y: Number(point.y) }, size: { width, height } };
+  drag = {
+    origin: { x, y },
+    start: { x: Number(point.x), y: Number(point.y) },
+    size: { width, height },
+    lastAt: Date.now(),
+  };
   setInteractive(true);
 }
 
@@ -253,6 +260,7 @@ function moveDrag(point) {
   if (!win || !drag || !point) return;
   const current = { x: Number(point.x), y: Number(point.y) };
   if (!Number.isFinite(current.x) || !Number.isFinite(current.y)) return;
+  drag.lastAt = Date.now();
   let pos = logic.dragPosition({ origin: drag.origin, start: drag.start, current });
   const area = screen.getDisplayNearestPoint(current).workArea;
   pos = logic.clampToArea(pos, drag.size, area);
@@ -264,7 +272,16 @@ function endDrag() {
   drag = null;
 }
 
+/**
+ * ¿Se esta arrastrando? Un arrastre sin actividad en `DRAG_IDLE_MS` se da por
+ * terminado aqui mismo: si se perdio el `mouseup`, el panel no se queda
+ * abierto para siempre (ver panel-logic.arrastreVigente).
+ */
 function isDragging() {
+  if (drag && !logic.arrastreVigente({ drag, now: Date.now() })) {
+    drag = null;
+    if (process.argv.includes('--verbose')) console.log('[usagia] arrastre caducado (sin drag-end)');
+  }
   return drag !== null;
 }
 

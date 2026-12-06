@@ -659,6 +659,18 @@ t.check('el texto del tooltip nativo se vacia con el panel visible y vuelve al c
 
 /* ------------------------------- estado de la actualizacion (ventana de ajustes) */
 
+t.section('arrastre que caduca (panelLogic.arrastreVigente):');
+
+t.check('arrastreVigente: sin arrastre, no; con actividad reciente, si; sin mousemove en DRAG_IDLE_MS, caduca', () => {
+  const idle = panelLogic.DRAG_IDLE_MS;
+  assert.ok(Number.isFinite(idle) && idle > 0 && idle <= 5000, `tope razonable: ${idle}`);
+  assert.strictEqual(panelLogic.arrastreVigente({ drag: null, now: 10 }), false);
+  assert.strictEqual(panelLogic.arrastreVigente({ drag: { lastAt: 1000 }, now: 1000 + idle - 1 }), true);
+  assert.strictEqual(panelLogic.arrastreVigente({ drag: { lastAt: 1000 }, now: 1000 + idle }), false,
+    'un drag-start sin drag-end (mouseup perdido) no bloquea el cierre para siempre');
+  assert.strictEqual(panelLogic.arrastreVigente({ drag: {}, now: 10 }), false, 'sin marca de tiempo no vale');
+});
+
 t.section('trazas del panel (panel-trace):');
 
 const { createPanelTrace } = require(path.join(root, 'panel-trace'));

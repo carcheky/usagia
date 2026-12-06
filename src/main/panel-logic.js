@@ -40,6 +40,29 @@ function debeCerrarPorInactividad({ pinned, visible, overIcon, overCard, draggin
 }
 
 /**
+ * Un arrastre sin `card:drag-start`/`card:drag-move` en este tiempo se da por
+ * terminado. Red de seguridad: si se pierde el `mouseup` (y con el el
+ * `card:drag-end`), `dragging` se quedaba activo para siempre y el panel no se
+ * cerraba nunca solo. Mientras se arrastra de verdad el puntero esta sobre el
+ * panel (y eso ya impide el cierre), asi que caducar no corta nada.
+ */
+const DRAG_IDLE_MS = 2000;
+
+/**
+ * ¿Sigue vigente el arrastre? Solo si hubo actividad (inicio o movimiento)
+ * hace menos de `maxIdleMs`.
+ *
+ * @param {object} e
+ * @param {{lastAt: number}|null} e.drag arrastre en curso
+ * @param {number} e.now reloj
+ * @param {number} [e.maxIdleMs]
+ */
+function arrastreVigente({ drag, now, maxIdleMs = DRAG_IDLE_MS }) {
+  if (!drag || !Number.isFinite(drag.lastAt)) return false;
+  return now - drag.lastAt < maxIdleMs;
+}
+
+/**
  * Posicion de la tarjeta al arrastrarla: el origen de la ventana mas lo que se
  * ha movido el puntero desde que se empezo (coordenadas de pantalla en DIP).
  */
@@ -86,6 +109,8 @@ module.exports = {
   isReleasesUrl,
   normalizePinned,
   debeCerrarPorInactividad,
+  DRAG_IDLE_MS,
+  arrastreVigente,
   dragPosition,
   clampToArea,
   debeRecolocar,
