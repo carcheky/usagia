@@ -154,7 +154,10 @@ const claudeResponse = {
     { kind: 'weekly_scoped', is_active: true, percent: 46, scope: { model: { display_name: 'Fable' } } },
     { kind: 'weekly_scoped', is_active: false, percent: 99 },
   ],
-  seven_day_breakdown: { rows: [{ key: 'claude_code', percent: 94.2 }] },
+  // `percent` es la parte del CONSUMO semanal (94,2 % de lo gastado viene de
+  // Claude Code); `percent_of_limit` es la parte de la CUOTA (28 %, que casa
+  // con el seven_day.utilization de arriba). No son lo mismo: ver la nota.
+  seven_day_breakdown: { rows: [{ key: 'claude_code', percent: 94.2, percent_of_limit: 28 }] },
   extra_usage: { is_enabled: true, monthly_limit: 50, used_credits: 12, currency: 'USD' },
 };
 
@@ -183,12 +186,27 @@ check('las notas recogen reinicios, reparto y uso extra', () => {
   // El reinicio va en la propia metrica (junto a su barra), no en la nota.
   const fiveHour = metrics.find((m) => m.label === 'ventana 5 h');
   assert.ok(fiveHour.reset, 'la metrica debe decir cuando se reinicia');
-  assert.ok(notes.some((n) => n.includes('Claude Code consume el 94% de la cuota semanal')), notes.join(' | '));
+  // La nota habla de CUOTA y usa percent_of_limit (28 %), no `percent`:
+  // con `percent` decia "94 % de la cuota semanal" mientras la barra marcaba
+  // 28 %, y las dos cosas se contradecian en la misma tarjeta.
+  assert.ok(notes.some((n) => n.includes('Claude Code consume el 28% de la cuota semanal')), notes.join(' | '));
   // El uso extra solo se avisa cuando hay algo que avisar.
   assert.ok(
     notes.some((n) => n.includes('uso extra: 12 de 50 USD')),
     notes.join(' | ')
   );
+});
+
+check('sin percent_of_limit la nota habla del CONSUMO, no de la cuota', () => {
+  // Respuestas antiguas del endpoint (medidas el 2026-11-16) traen solo
+  // `percent`. Ese campo es la parte del consumo semanal, asi que la nota no
+  // puede decir "de la cuota": seria el 94 % de una cuota que va al 28 %.
+  const { notes } = claude.parseUsage({
+    seven_day: { utilization: 28 },
+    seven_day_breakdown: { rows: [{ key: 'claude_code', percent: 94.2 }] },
+  });
+  assert.ok(notes.some((n) => n.includes('Claude Code es el 94% del consumo semanal')), notes.join(' | '));
+  assert.ok(!notes.some((n) => n.includes('de la cuota semanal')), notes.join(' | '));
 });
 
 check('el uso extra desactivado no llena la nota de ruido', () => {

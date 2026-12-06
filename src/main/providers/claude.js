@@ -267,9 +267,22 @@ function parseUsage(data) {
   }
 
   // Reparto de la cuota semanal: cuanto de ella es de Claude Code.
+  //
+  // OJO con los dos porcentajes de cada fila (medido el 2026-12-06):
+  //  - `percent` es la parte del CONSUMO semanal (99 % de lo gastado viene de
+  //    Claude Code, 1 % de Cowork). No es la cuota: decir "99 % de la cuota"
+  //    con la semanal al 50 % contradecia la barra de la misma tarjeta.
+  //  - `percent_of_limit` es la parte de la CUOTA (50 %): la suma de las filas
+  //    cuadra con `seven_day.utilization`. Es el dato que interesa aqui.
+  // Las respuestas antiguas solo traen `percent`; ahi la nota habla del
+  // consumo, que es lo que de verdad mide ese campo.
   const cc = (data?.seven_day_breakdown?.rows || []).find((r) => r.key === 'claude_code');
   if (cc && typeof cc.percent === 'number') {
-    notes.push(`Claude Code consume el ${Math.round(cc.percent)}% de la cuota semanal`);
+    if (typeof cc.percent_of_limit === 'number') {
+      notes.push(`Claude Code consume el ${Math.round(cc.percent_of_limit)}% de la cuota semanal`);
+    } else {
+      notes.push(`Claude Code es el ${Math.round(cc.percent)}% del consumo semanal`);
+    }
   }
 
   const extra = data?.extra_usage;

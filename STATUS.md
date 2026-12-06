@@ -1,8 +1,8 @@
 # Estado de Usagia
 
 > **Última actualización:** 2026-12-06 (Europe/Madrid).
-> **Quién escribe este fichero ahora mismo:** sesión botón de refrescar.
-> Ver [Lo último: botón de refrescar en el pie de la tarjeta](#lo-último-botón-de-refrescar-en-el-pie-de-la-tarjeta-2026-12-06).
+> **Quién escribe este fichero ahora mismo:** sesión reparto semanal.
+> Ver [Lo último: la nota del reparto semanal ya no confunde consumo con cuota](#lo-último-la-nota-del-reparto-semanal-ya-no-confunde-consumo-con-cuota-2026-12-06).
 > **Ojo: hay otra sesión activa** en este repo (la del *onboarding* de cuentas, con su
 > propuesta en `openspec/changes/2026-11-16-onboarding-cuentas/`): **no se ha tocado nada
 > suyo**. Este fichero se ha **fusionado**, no reescrito.
@@ -18,31 +18,54 @@
 <!-- índice-de-secciones: generado con `node scripts/docs-metrics.js --index <fichero>` -->
 | Sección | Línea |
 |---|---|
-| Lo último: botón de refrescar en el pie de la tarjeta (2026-12-06) | 47 |
-| Lo último: enlaces al uso y tokens en la tarjeta (2026-12-06) | 64 |
-| Lo último: Claude sin cuota en el equipo PCCK (2026-12-06) | 102 |
-| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 111 |
-| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 125 |
-| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 153 |
-| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 173 |
-| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 214 |
-| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 253 |
-| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 286 |
-| Resumen en una línea | 308 |
-| Sesiones activas en este repo (2026-11-16 18:45) | 319 |
-| Versiones | 369 |
-| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 401 |
-| Qué funciona (verificado) | 421 |
-| Pendiente / siguiente | 440 |
-| Puntos abiertos y riesgos conocidos | 463 |
-| Límites del entorno de DSH al medir (no son fallos de la app) | 487 |
-| Reparto entre sesiones (acuerdo) | 506 |
-| Cómo mantener este fichero | 528 |
-| Decisiones que son del usuario | 541 |
-| Notas para quien siga | 548 |
-| Retomar (en 5 minutos) | 555 |
-| Actualización automática desde la app (2026-11-16 18:45) | 570 |
+| Lo último: la nota del reparto semanal ya no confunde consumo con cuota (2026-12-06) | 48 |
+| Lo último: botón de refrescar en el pie de la tarjeta (2026-12-06) | 70 |
+| Lo último: enlaces al uso y tokens en la tarjeta (2026-12-06) | 87 |
+| Lo último: Claude sin cuota en el equipo PCCK (2026-12-06) | 125 |
+| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 134 |
+| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 148 |
+| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 176 |
+| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 196 |
+| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 237 |
+| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 276 |
+| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 309 |
+| Resumen en una línea | 331 |
+| Sesiones activas en este repo (2026-11-16 18:45) | 342 |
+| Versiones | 393 |
+| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 425 |
+| Qué funciona (verificado) | 445 |
+| Pendiente / siguiente | 464 |
+| Puntos abiertos y riesgos conocidos | 487 |
+| Límites del entorno de DSH al medir (no son fallos de la app) | 511 |
+| Reparto entre sesiones (acuerdo) | 530 |
+| Cómo mantener este fichero | 552 |
+| Decisiones que son del usuario | 565 |
+| Notas para quien siga | 572 |
+| Retomar (en 5 minutos) | 579 |
+| Actualización automática desde la app (2026-11-16 18:45) | 594 |
 <!-- fin-índice -->
+
+## Lo último: la nota del reparto semanal ya no confunde consumo con cuota (2026-12-06)
+
+**Pregunta del usuario:** «revisa la validez de estos datos», con la tarjeta de
+Claude enseñando `semanal 50 % usado` y la nota «Claude Code consume el 99 %
+de la cuota semanal».
+
+- **Los números eran reales**, comprobados contra el endpoint a las 06:50:
+  `five_hour.utilization = 100` (reinicio 6/12 07:19), `seven_day.utilization =
+  50` (reinicio 9/12 17:59) y 16.379.440 tokens locales en 24 h (93 % de caché
+  → 16,4 M).
+- **El fallo era la frase.** El reparto semanal trae dos campos distintos:
+  `percent` (99: parte del **consumo** semanal) y `percent_of_limit` (50: parte
+  de la **cuota**). La app leía `percent` y lo llamaba «cuota», así que la nota
+  decía 99 % con la barra al 50 %.
+- **Arreglo (`fix:`):** `src/main/providers/claude.js` usa `percent_of_limit`
+  cuando existe —«Claude Code consume el 50 % de la cuota semanal»— y, si no
+  (respuestas antiguas), habla del consumo: «Claude Code es el 94 % del consumo
+  semanal». Pruebas en `scripts/test-parsers.js`: el fixture lleva los dos
+  campos y hay un caso sin `percent_of_limit`.
+- **Verificado:** `npm test` → 12 suites en verde; `npm run lint` limpio.
+  Semántica del campo nuevo en [FINDINGS.md](FINDINGS.md) (§3 y §4).
 
 ## Lo último: botón de refrescar en el pie de la tarjeta (2026-12-06)
 
@@ -334,6 +357,7 @@ ficheros aquí y fusiona en lugar de pisar.
 | `session-cuota` (**esta**) | Cuota y extras: el tope con ámbito de Claude no cuenta para la media, la cabecera ni el icono | `src/main/availability.js` · `src/main/summary.js` · `src/main/tooltip.js` · `src/main/providers/claude.js` · `scripts/test-parsers.js` · `scripts/test-local.js` · `FINDINGS.md` (semántica del extra) · `STATUS.md` |
 | `session-enlaces` (**esta**) | Enlaces al uso en la tarjeta y a crear token en Configuración; tokens 24 h de Claude | `src/renderer/card.*` · `src/renderer/settings.js` · `src/main/providers/{minimax,deepseek,claude}.js` · `src/main/{instances,main,settings}.js` · `src/preload/settings-preload.js` · `scripts/test-{renderer,accounts,providers}.js` · `README.md` · `STATUS.md` |
 | `session-refresh` (**esta**) | Botón `↻` de refrescar en el pie de la tarjeta, al lado del `⚙` (ver *Lo último*) | `src/renderer/card.html` · `src/renderer/card.css` · `src/renderer/card.js` · `scripts/test-renderer.js` · `README.md` (interacción) · `STATUS.md` |
+| `session-reparto` (**esta**) | Nota del reparto semanal de Claude: `percent` es consumo y `percent_of_limit` es cuota (ver *Lo último*) | `src/main/providers/claude.js` · `scripts/test-parsers.js` · `FINDINGS.md` · `STATUS.md` |
 
 El detalle de cada sesión (qué hizo, con qué commits) está en
 [docs/historial.md](docs/historial.md#pausa-del-día-2026-11-16-0200-qué-le-queda-a-cada-sesión).

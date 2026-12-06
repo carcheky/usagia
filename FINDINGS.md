@@ -15,10 +15,10 @@ consume tokens de IA).
 | 1. Convención de semántica (lo que más confunde) | 24 |
 | 2. Endpoints y credenciales | 61 |
 | 3. Valores verificados (2026-11-15 ~14:35) | 102 |
-| 4. Puntos abiertos (para el otro agente) | 302 |
-| 5. Comportamiento de la app | 352 |
-| 6. El paquete (asar): el fallo que no se veía en desarrollo | 576 |
-| 7. Guiones sueltos que ya funcionan | 618 |
+| 4. Puntos abiertos (para el otro agente) | 330 |
+| 5. Comportamiento de la app | 381 |
+| 6. El paquete (asar): el fallo que no se veía en desarrollo | 605 |
+| 7. Guiones sueltos que ya funcionan | 647 |
 <!-- fin-índice -->
 
 ## 1. Convención de semántica (lo que más confunde)
@@ -184,6 +184,34 @@ O sea: el "100 %" de la tarjeta **no es un bug** (el `pct100()` lo trata bien) y
 cuota que se consume al hacer tareas (5 h y semanal) iba bien. Ver *Los
 EXTRAS* en §5.
 
+### Medición del 2026-12-06 06:50: `percent` es consumo, `percent_of_limit` es cuota
+
+Misma llamada, ahora con el token de la CLI (cuenta Pro). El reparto semanal
+trae **dos** porcentajes por fila y no son lo mismo:
+
+```json
+"five_hour": { "utilization": 100.0, "resets_at": "2026-12-06T07:19:59+01:00" },
+"seven_day": { "utilization": 50.0, "utilization_precise": 49.7,
+               "resets_at": "2026-12-09T17:59:59+01:00" },
+"seven_day_breakdown": { "rows": [
+  { "key": "claude_code", "percent": 99, "percent_of_limit": 50 },
+  { "key": "chat",        "percent": 0,  "percent_of_limit": 0 },
+  { "key": "cowork",      "percent": 1,  "percent_of_limit": 0 },
+  { "key": "other",       "percent": 0,  "percent_of_limit": 0 } ] }
+```
+
+| Dato | Lectura |
+|---|---|
+| `percent` | el **99 % del consumo** semanal viene de Claude Code (reparto entre superficies: 99 + 0 + 1 + 0 = 100) |
+| `percent_of_limit` | Claude Code ha gastado el **50 % de la cuota** semanal (suma 50 = `seven_day.utilization`) |
+
+**Ojo, `percent_of_limit` es nuevo:** no venía en la medición del 2026-11-16
+(arriba). La app leía `percent` y lo llamaba «cuota», así que la nota decía
+«consume el 99 % de la cuota semanal» mientras la barra marcaba 50 %. Corregido
+el 2026-12-06 (`src/main/providers/claude.js`, con prueba en
+`scripts/test-parsers.js`). Si la respuesta no trae `percent_of_limit`
+(endpoint antiguo), la nota habla del **consumo**, que es lo que mide `percent`.
+
 ### Por qué Claude no salía (y cómo se arregla)
 
 Tres cosas a la vez, todas verificadas el 2026-11-16 02:00-02:30:
@@ -323,9 +351,10 @@ Salida de `npm run probe`, los cuatro proveedores en `ok`:
    modelo, y puede ir al 100 % mientras la cuota general (5 h y semanal) va
    bien. `weekly_scoped_shares` dice qué parte de la semanal se le concede
    (`allowance_percent_of_weekly`) y cuánto lleva gastado
-   (`used_percent_of_weekly`). Ojo también con
-   `seven_day_breakdown.rows[].key === "claude_code"`: dice qué parte de la
-   cuota semanal es de Claude Code (frente a chat o cowork).
+   (`used_percent_of_weekly`). Ojo también con `seven_day_breakdown.rows[]`:
+   `percent` es la parte del **consumo** semanal (frente a chat o cowork) y
+   `percent_of_limit` la parte de la **cuota**. No se confunden (medido el
+   2026-12-06, ver §3).
 3. **El endpoint de cuota de Claude no es público** y la comunidad reporta ~5
    peticiones por ventana (429). La app cachea la respuesta **según lo que haya
    pasado** (2026-11-16 14:00): un **acierto, 2 minutos** (el ritmo del refresco;
