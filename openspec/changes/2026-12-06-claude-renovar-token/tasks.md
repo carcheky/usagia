@@ -2,14 +2,14 @@
 
 ## 1. Lanzador de `claude`
 
-- [ ] 1.1 Escribir en `scripts/test-local.js` las pruebas de `src/main/local/claude-cli.js` (rojo): resuelve `{ok:true}` con salida 0, `{ok:false, reason:'no-instalado'}` si `ENOENT`, `{ok:false, reason:'tiempo'}` si agota el tiempo, y prueba el PATH y el respaldo `~/.local/bin`. Verificar: `npm test` falla solo en esas pruebas.
-- [ ] 1.2 Implementar `src/main/local/claude-cli.js` (`run(args, timeout)` con `execFile`, `windowsHide`, 30 s). Verificar: las pruebas de 1.1 pasan en verde.
+- [x] 1.1 Escribir en `scripts/test-local.js` las pruebas de `src/main/local/claude-cli.js` (rojo): resuelve `{ok:true}` con salida 0, `{ok:false, reason:'no-instalado'}` si `ENOENT`, `{ok:false, reason:'tiempo'}` si agota el tiempo, y prueba el PATH y el respaldo `~/.local/bin`. Verificar: `npm test` falla solo en esas pruebas.
+- [x] 1.2 Implementar `src/main/local/claude-cli.js` (`run(args, timeout)` con `execFile`, `windowsHide`, 30 s). Verificar: las pruebas de 1.1 pasan en verde.
 
 ## 2. Renovación en el proveedor de Claude
 
-- [ ] 2.1 Escribir en `scripts/test-providers.js` (rojo) con el lanzador simulado y el HOME falso: token caducado → se lanza `claude -p /usage` una vez y se usa el token releído; token vigente y token manual → no se lanza; fallo → enfriamiento de 10 min (no se repite en el siguiente refresco) y el respaldo local con su nota; dos cuentas a la vez → un solo proceso. Verificar: fallan solo esas pruebas.
-- [ ] 2.2 Implementar en `src/main/providers/claude.js` la renovación previa a `resolve()` con enfriamiento global y promesa compartida, y las notas de motivo (`no instalado`, `tiempo agotado`, `sin efecto`). Verificar: `npm test` y `npm run lint` en verde; las pruebas de 2.1 pasan sin tocar otras suites.
-- [ ] 2.3 Commit `fix:` con 1.x y 2.x (la prueba va en el mismo commit que el arreglo). Verificar: `git status --porcelain` vacío tras el commit y `commitlint` aceptado.
+- [x] 2.1 Escribir en `scripts/test-providers.js` (rojo) con el lanzador simulado y el HOME falso: token caducado → se lanza `claude -p /usage` una vez y se usa el token releído; token vigente y token manual → no se lanza; fallo → enfriamiento de 10 min (no se repite en el siguiente refresco) y el respaldo local con su nota; dos cuentas a la vez → un solo proceso. Verificar: fallan solo esas pruebas.
+- [x] 2.2 Implementar en `src/main/providers/claude.js` la renovación previa a `resolve()` con enfriamiento global y promesa compartida, y las notas de motivo (`no instalado`, `tiempo agotado`, `sin efecto`). Verificar: `npm test` y `npm run lint` en verde; las pruebas de 2.1 pasan sin tocar otras suites.
+- [x] 2.3 Commit `fix:` con 1.x y 2.x (la prueba va en el mismo commit que el arreglo). Verificar: `git status --porcelain` vacío tras el commit y `commitlint` aceptado.
 
 ## 3. Documentación y verificación real
 

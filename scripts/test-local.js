@@ -332,6 +332,84 @@ t.check('test() prueba una credencial sin guardarla y no revienta con un proveed
   assert.ok(!JSON.stringify(config.load()).includes('sk-cp-prueba'));
 });
 
+/* ------------------------------------------- claude-cli (renovar el token) */
+
+t.section('claude-cli:');
+
+const cp = require('child_process');
+const claudeCli = require(path.join(root, 'local', 'claude-cli'));
+const CLAUDE_BIN = process.platform === 'win32' ? 'claude.exe' : 'claude';
+const nativeClaude = path.join(home, '.local', 'bin', CLAUDE_BIN);
+
+/** Sustituye execFile por `fake(file, args, options)`; devuelve las llamadas hechas. */
+function fakeExecFile(fake) {
+  const calls = [];
+  cp.execFile = (file, args, options, cb) => {
+    calls.push({ file, args, options });
+    const err = fake(file, args, options, calls.length);
+    setImmediate(() => cb(err || null, '', ''));
+    return { kill() {} };
+  };
+  return calls;
+}
+
+const realExecFile = cp.execFile;
+
+t.check('run(): sale bien -> ok, con `claude -p /usage`, sin ventana y con limite de 30 s', async () => {
+  const calls = fakeExecFile(() => null);
+  const r = await claudeCli.run(['-p', '/usage']);
+  cp.execFile = realExecFile;
+  assert.deepStrictEqual(r, { ok: true });
+  assert.strictEqual(calls.length, 1);
+  assert.strictEqual(calls[0].file, 'claude', 'primero se busca por el PATH');
+  assert.deepStrictEqual(calls[0].args, ['-p', '/usage']);
+  assert.strictEqual(calls[0].options.windowsHide, true);
+  assert.strictEqual(calls[0].options.timeout, 30000);
+});
+
+t.check('run(): si no esta en el PATH, prueba ~/.local/bin (instalacion nativa)', async () => {
+  t.writeFile(nativeClaude, '');
+  const calls = fakeExecFile((file) => (file === 'claude' ? Object.assign(new Error('spawn claude ENOENT'), { code: 'ENOENT' }) : null));
+  const r = await claudeCli.run(['-p', '/usage']);
+  cp.execFile = realExecFile;
+  assert.deepStrictEqual(r, { ok: true });
+  assert.strictEqual(calls.length, 2);
+  assert.strictEqual(calls[1].file, nativeClaude);
+});
+
+t.check('run(): ENOENT en todos los sitios -> no-instalado', async () => {
+  const calls = fakeExecFile(() => Object.assign(new Error('spawn ENOENT'), { code: 'ENOENT' }));
+  const r = await claudeCli.run(['-p', '/usage']);
+  cp.execFile = realExecFile;
+  assert.deepStrictEqual(r, { ok: false, reason: 'no-instalado' });
+  assert.strictEqual(calls.length, 2, 'PATH y ~/.local/bin');
+});
+
+t.check('run(): sin ~/.local/bin/claude no se intenta un fichero que no existe', async () => {
+  fs.rmSync(nativeClaude, { force: true });
+  const calls = fakeExecFile(() => Object.assign(new Error('spawn ENOENT'), { code: 'ENOENT' }));
+  const r = await claudeCli.run(['-p', '/usage']);
+  cp.execFile = realExecFile;
+  assert.deepStrictEqual(r, { ok: false, reason: 'no-instalado' });
+  assert.strictEqual(calls.length, 1);
+});
+
+t.check('run(): agota el tiempo -> reason tiempo (y no prueba otro binario)', async () => {
+  t.writeFile(nativeClaude, '');
+  const calls = fakeExecFile(() => Object.assign(new Error('timed out'), { killed: true, signal: 'SIGTERM' }));
+  const r = await claudeCli.run(['-p', '/usage']);
+  cp.execFile = realExecFile;
+  assert.deepStrictEqual(r, { ok: false, reason: 'tiempo' });
+  assert.strictEqual(calls.length, 1);
+});
+
+t.check('run(): sale con error -> reason error', async () => {
+  fakeExecFile(() => Object.assign(new Error('Command failed'), { code: 1 }));
+  const r = await claudeCli.run(['-p', '/usage']);
+  cp.execFile = realExecFile;
+  assert.deepStrictEqual(r, { ok: false, reason: 'error' });
+});
+
 t.finish('OK: los modulos locales pasan', () => {
   t.restoreFetch();
   t.removeDir(home);
