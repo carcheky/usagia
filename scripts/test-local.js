@@ -618,6 +618,13 @@ t.check('URL de «Releases»: solo la pagina de releases del repo', () => {
   }
 });
 
+t.check('settings: un campo vacio no entra en el parche (ni 0 ni un defecto silencioso)', () => {
+  for (const empty of [undefined, null, '', '   ', 0, Number(''), -5, 'abc']) {
+    assert.deepStrictEqual(settings.generalPatch({ refreshSeconds: empty }), {}, `vacio: ${JSON.stringify(empty)}`);
+  }
+  assert.deepStrictEqual(settings.generalPatch({ refreshSeconds: '90' }), { refreshSeconds: 90 });
+});
+
 t.check('no hay cierre diferido: panel-logic ya no lo exporta', () => {
   assert.strictEqual(panelLogic.debeCerrarPorInactividad, undefined);
   assert.strictEqual(panelLogic.debeRecolocar, undefined);

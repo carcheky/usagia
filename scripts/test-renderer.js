@@ -1261,7 +1261,7 @@ function loadSettings({
     querySelector: () => null,
     querySelectorAll: () => [],
   };
-  const bridge = { saved: null, closed: 0, revealed: 0 };
+  const bridge = { saved: null, closed: 0, revealed: 0, checked: [] };
   const window = {
     usagiaSettings: {
       get: async () => ({
@@ -1294,7 +1294,10 @@ function loadSettings({
       },
       test: async () => ({ status: 'ok', summary: 'x' }),
       open: () => {},
-      checkUpdates: async () => ({ available: false }),
+      checkUpdates: async (...args) => {
+        bridge.checked.push(args);
+        return { available: false };
+      },
       applyUpdate: async () => ({ ok: false }),
     },
     addEventListener: () => {},
@@ -1347,6 +1350,24 @@ t.check('al guardar no manda hoverMode, showOnHover ni hoverCloseDelayMs (el pan
     assert.ok(!(key in world.bridge.saved.general), `no se manda ${key}`);
   }
   assert.strictEqual(world.bridge.saved.general.refreshSeconds, 120);
+});
+
+t.check('un campo vacio se manda como vacio (null), no como 0', async () => {
+  const world = loadSettings();
+  await settle();
+  world.byId.refresh.value = '';
+  await world.byId.save.listeners.click({});
+  await settle();
+  assert.strictEqual(world.bridge.saved.general.refreshSeconds, null);
+});
+
+t.check('"Buscar ahora" pide la busqueda con el canal elegido en el desplegable', async () => {
+  const world = loadSettings({ general: { updateChannel: 'stable' } });
+  await settle();
+  world.byId.updateChannel.value = 'beta';
+  await world.byId.checkNow.listeners.click({});
+  await settle();
+  assert.deepStrictEqual(world.bridge.checked, [['beta']]);
 });
 
 t.check('el HTML del bloque General: modelo clic/chincheta, sin cierre diferido y debug que tambien comprueba', () => {

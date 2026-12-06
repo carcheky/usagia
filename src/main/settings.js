@@ -154,13 +154,22 @@ function sanitizeAccounts(raw) {
   return instances.uniqueIds(accounts);
 }
 
+/** Un numero positivo de verdad, o null (vacio, 0, negativo, texto). */
+function positiveNumber(value) {
+  if (value === null || value === undefined) return null;
+  if (typeof value === 'string' && value.trim() === '') return null;
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
 /** Ajustes generales que llegan del renderer, saneados (solo lo valido entra en el parche). */
 function generalPatch(raw) {
   const general = raw || {};
   const patch = {};
-  if (Number.isFinite(Number(general.refreshSeconds))) {
-    patch.refreshSeconds = Math.max(30, Math.round(Number(general.refreshSeconds)));
-  }
+  // Un campo vacio NO cambia nada: ni 0 ni un valor por defecto silencioso.
+  // (`Number('')` es 0, que es como llegaba un campo vacio antes.)
+  const refresh = positiveNumber(general.refreshSeconds);
+  if (refresh !== null) patch.refreshSeconds = Math.max(30, Math.round(refresh));
   // OJO: `showOnHover`, `hoverMode` y `hoverCloseDelayMs` ya no existen (el
   // raton no tiene ajustes y el panel no se cierra solo). Si alguien los
   // manda, se ignoran. `pinned` y `panelPosition` tampoco pasan por aqui: los
@@ -223,6 +232,9 @@ async function test(payload) {
 function register(hooks = {}) {
   onSaved = typeof hooks.onSaved === 'function' ? hooks.onSaved : () => {};
   const applyUpdate = typeof hooks.applyUpdate === 'function' ? hooks.applyUpdate : () => false;
+  // La busqueda del proceso principal (manual, con canal). Sin ella (pruebas
+  // sin proceso principal) se pregunta directamente.
+  const checkUpdates = typeof hooks.checkUpdates === 'function' ? hooks.checkUpdates : null;
   // El estado de la actualizacion (lo lleva el proceso principal).
   setUpdateStateHook(hooks.updateState);
 
@@ -263,11 +275,17 @@ function register(hooks = {}) {
     if (win && !win.isDestroyed()) win.close();
   });
 
-  ipcMain.handle('settings:checkUpdates', async () => {
+  // «Buscar ahora»: pasa por la busqueda del proceso principal (asi cambian
+  // el aviso del panel, la fase y la zona de esta ventana) con el canal que
+  // haya en el desplegable, aunque aun no se haya guardado. Es manual:
+  // funciona con la busqueda automatica apagada.
+  ipcMain.handle('settings:checkUpdates', async (_event, channel) => {
+    const wanted = ['auto', 'stable', 'beta'].includes(channel) ? channel : undefined;
+    if (checkUpdates) return (await checkUpdates(wanted)) || { available: false };
     const cfg = config.load();
     const appRef = electronApp();
     const currentVersion = (appRef && appRef.getVersion()) || '0.0.0';
-    return updates.checkForUpdates(currentVersion, cfg.updateChannel);
+    return updates.checkForUpdates(currentVersion, wanted || cfg.updateChannel);
   });
 
   // Instalar la actualización ya, desde la ventana de configuración.

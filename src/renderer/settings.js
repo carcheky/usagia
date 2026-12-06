@@ -374,13 +374,20 @@ document.getElementById('add').addEventListener('click', () => {
   row.querySelector('.name').focus();
 });
 
+/** El valor de un campo numerico, o null si esta vacio. */
+function numberOrNull(value) {
+  if (value === null || value === undefined || String(value).trim() === '') return null;
+  return Number(value);
+}
+
 document.getElementById('save').addEventListener('click', async () => {
   setStatus('Guardando…');
   try {
     const result = await window.usagiaSettings.save({
       accounts: collect(),
       general: {
-        refreshSeconds: Number(refreshEl.value),
+        // Vacio = no cambiar (null), nunca 0: `Number('')` es 0.
+        refreshSeconds: numberOrNull(refreshEl.value),
         debug: debugEl.checked,
         updateCheck: updateCheckEl.checked,
         updateAutoDownload: updateAutoDownloadEl.checked,
@@ -416,7 +423,8 @@ checkNowEl?.addEventListener('click', async () => {
   checkNowEl.disabled = true;
   checkNowEl.textContent = 'Buscando…';
   try {
-    const result = await window.usagiaSettings.checkUpdates();
+    // Con el canal elegido ahora en el desplegable, aunque no se haya guardado.
+    const result = await window.usagiaSettings.checkUpdates(updateChannelEl.value);
     if (result.available && result.latest) {
       setStatus(`¡Nueva versión ${result.latest.version} disponible!`, 'ok');
     } else if (result.pendingBuild) {

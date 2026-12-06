@@ -196,6 +196,13 @@ const ICON = { x: 2026, y: 1032, width: 32, height: 48 };
 const OVER_ICON = { x: ICON.x + 10, y: ICON.y + 10 };
 const AWAY = { x: 300, y: 300 };
 const BASE = { accounts: [{ id: 'mm', provider: 'minimax', label: 'MM', enabled: false }], updateCheck: false };
+const RELEASE = {
+  tag_name: 'v1.0.0-beta.0200',
+  prerelease: true,
+  html_url: 'https://github.com/carcheky/usagia/releases/tag/v1.0.0-beta.0200',
+  assets: [{ name: 'Usagia-1.0.0-beta.0200-linux-x86_64.AppImage', size: 10, browser_download_url: 'https://x/a' }],
+};
+
 let userData = null;
 
 /**
@@ -285,6 +292,8 @@ async function drag(h, dx, dy) {
   h.ipc['card:drag-end']({});
   await flush();
 }
+
+const okReleases = async () => ({ ok: true, status: 200, text: async () => JSON.stringify([RELEASE]) });
 
 /* -------------------------------------------- clic abre, clic cierra */
 
@@ -502,9 +511,106 @@ t.check('menu "Colocar junto al icono": borra la posicion guardada y vuelve al a
   assert.deepStrictEqual(h.card.bounds(), atIcon, 'y al reabrir sigue junto al icono');
 });
 
+/* ---------------------------------------------------------- menu */
+
+t.section('menu del icono:');
+
+t.check('sin entradas duplicadas: un solo "Refrescar ahora" y ningun "Actualizar datos"', async () => {
+  const h = await boot();
+  const labels = h.menu().map((item) => item.label).filter(Boolean);
+  assert.strictEqual(labels.filter((l) => l === 'Refrescar ahora').length, 1);
+  assert.ok(!labels.includes('Actualizar datos'), labels.join(' | '));
+  assert.strictEqual(new Set(labels).size, labels.length, `repetidas: ${labels.join(' | ')}`);
+});
+
+/* -------------------------------------------------- actualizaciones */
+
+t.section('actualizaciones (menu y ventana de ajustes):');
+
+t.check('"Buscar ahora" de los ajustes pasa por el proceso principal (fase available) y usa el canal elegido', async () => {
+  const h = await boot({ config: { ...BASE, updateCheck: true, updateAutoDownload: false, updateChannel: 'stable' }, fetch: okReleases });
+  const result = await h.handles['settings:checkUpdates']({}, 'beta');
+  assert.strictEqual(result.available, true, 'con el canal del desplegable (beta) la encuentra');
+  assert.strictEqual(result.latest.version, '1.0.0-beta.0200');
+  const snap = await h.handles['settings:get']({});
+  assert.strictEqual(snap.update.phase, 'available', 'el estado del proceso principal cambia');
+  assert.strictEqual(snap.update.version, '1.0.0-beta.0200');
+  assert.ok(h.menuItem(/^(Actualizar a|Descargar) 1\.0\.0-beta\.0200/), 'y el menu lo ofrece');
+});
+
+t.check('menu "Actualizar a X" con la fase available -> empieza la descarga', async () => {
+  process.env.APPIMAGE = '/tmp/Usagia.AppImage';
+  try {
+    const h = await boot({ config: { ...BASE, updateCheck: true, updateAutoDownload: false }, packaged: true, fetch: okReleases });
+    await advance(6000); // la comprobacion de arranque (5 s)
+    assert.strictEqual((await h.handles['settings:get']({})).update.phase, 'available');
+    const item = h.menuItem(/^Actualizar a 1\.0\.0-beta\.0200$/);
+    assert.ok(item, 'sale "Actualizar a"');
+    item.click();
+    await flush();
+    assert.strictEqual((await h.handles['settings:get']({})).update.phase, 'downloading');
+  } finally {
+    delete process.env.APPIMAGE;
+  }
+});
+
+t.check('updateCheck apagado: "Buscar actualizaciones" del menu SI pregunta (manual)', async () => {
+  const h = await boot({ config: { ...BASE, updateCheck: false }, fetch: okReleases });
+  await advance(10 * 1000);
+  assert.strictEqual(h.fetchCalls.length, 0, 'apagado: nada automatico');
+  h.menuItem(/^Buscar actualizaciones$/).click();
+  await advance(10);
+  assert.strictEqual(h.fetchCalls.filter((u) => u.includes('api.github.com')).length, 1, 'el manual hace la peticion');
+  assert.strictEqual((await h.handles['settings:get']({})).update.phase, 'available');
+});
+
+t.check('updateCheck apagado: "Buscar ahora" de los ajustes tambien funciona', async () => {
+  const h = await boot({ config: { ...BASE, updateCheck: false }, fetch: okReleases });
+  const result = await h.handles['settings:checkUpdates']({}, 'auto');
+  assert.strictEqual(result.available, true);
+  assert.strictEqual(h.fetchCalls.length, 1);
+});
+
+t.check('apagar updateCheck no borra el aviso que ya habia', async () => {
+  const h = await boot({ config: { ...BASE, updateCheck: true, updateAutoDownload: false }, fetch: okReleases });
+  await advance(6000);
+  await h.handles['settings:save']({}, { accounts: BASE.accounts, general: { updateCheck: false } });
+  await advance(10);
+  h.menuItem(/^Buscar actualizaciones$/).click();
+  await advance(10);
+  await click(h);
+  const state = h.lastState();
+  assert.strictEqual(state.updateInfo && state.updateInfo.version, '1.0.0-beta.0200');
+  assert.strictEqual(state.updateState.phase, 'available');
+});
+
+t.check('modo debug: el hover no comprueba; abrir con clic si, y reabrir antes de 1 min no repite', async () => {
+  const h = await boot({ config: { ...BASE, updateCheck: true, debug: true }, fetch: async () => ({ ok: true, status: 200, text: async () => '[]' }) });
+  h.setCursor(OVER_ICON);
+  await advance(500);
+  assert.strictEqual(h.fetchCalls.length, 0, 'hover: ni abre ni comprueba');
+  await click(h);
+  assert.strictEqual(h.fetchCalls.length, 1, 'abrir con clic en modo debug comprueba');
+  await click(h);
+  await click(h);
+  assert.strictEqual(h.fetchCalls.length, 1, 'reabrir antes de 1 min no repite');
+});
+
 /* -------------------------------------------------- ventana de ajustes */
 
 t.section('ventana de ajustes y configuracion:');
+
+t.check('un campo vacio (refreshSeconds) no cambia el valor: ni 0 ni un defecto silencioso', async () => {
+  const h = await boot({ config: { ...BASE, refreshSeconds: 300 } });
+  for (const empty of [null, '', Number('')]) {
+    const result = await h.handles['settings:save']({}, { accounts: BASE.accounts, general: { refreshSeconds: empty } });
+    assert.strictEqual(result.ok, true);
+    assert.strictEqual(h.config.load().refreshSeconds, 300, `vacio (${JSON.stringify(empty)}) no cambia`);
+    assert.strictEqual(h.disk().refreshSeconds, 300);
+  }
+  await h.handles['settings:save']({}, { accounts: BASE.accounts, general: { refreshSeconds: 90 } });
+  assert.strictEqual(h.config.load().refreshSeconds, 90, 'un valor de verdad si se guarda');
+});
 
 t.check('claves obsoletas (hoverMode, showOnHover, hoverCloseDelayMs): fuera al leer y al guardar', async () => {
   const h = await boot({ config: { ...BASE, hoverMode: 'tooltip', showOnHover: true, hoverCloseDelayMs: 1000 } });

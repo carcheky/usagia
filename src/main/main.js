@@ -251,27 +251,37 @@ function autoUpdateSupport() {
 let notifiedVersion = null;
 
 /**
- * Comprueba si hay una versión nueva y actualiza el estado.
- * Si hay una y se puede instalar sola, empieza la descarga.
+ * Comprueba si hay una versión nueva y actualiza el estado (el aviso del
+ * panel, la fase y la zona de la ventana de ajustes). Si hay una y se puede
+ * instalar sola, empieza la descarga (si está activada la descarga sola).
+ *
+ * `updateCheck` apagado SOLO apaga la búsqueda automática: la manual
+ * («Buscar actualizaciones» del menú, «Buscar ahora» de los ajustes) funciona
+ * igual, y apagarlo no borra el aviso ni lo ya descargado.
+ *
+ * @param {object} [opts]
+ * @param {boolean} [opts.manual] la pide el usuario
+ * @param {string} [opts.channel] canal a usar (el del desplegable de ajustes);
+ *   por defecto el guardado
+ * @returns {Promise<object|null>} el resultado de `updates.checkForUpdates`,
+ *   o null si no se busco
  */
-async function checkForUpdates() {
+async function checkForUpdates({ manual = false, channel } = {}) {
   const cfg = config.load();
-  if (!cfg.updateCheck) {
-    state.updateInfo = null;
-    updateState = { phase: 'idle', version: '', percent: 0, error: '' };
-    broadcast();
-    return;
-  }
+  if (!cfg.updateCheck && !manual) return null;
+  const effectiveChannel = ['auto', 'stable', 'beta'].includes(channel) ? channel : cfg.updateChannel;
 
   // Un re-chequeo (cambio de canal, guardar ajustes) no puede pisar lo que ya
   // está en marcha: si se está bajando o ya está lista, se respeta la fase.
   const busy = ['downloading', 'ready', 'installing'].includes(updateState.phase);
+  const before = { ...updateState, info: state.updateInfo };
   if (updateState.phase === 'idle') {
     updateState = { phase: 'available', version: '', percent: 0, error: '' };
   }
 
+  let result = null;
   try {
-    const result = await updates.checkForUpdates(currentVersion(), cfg.updateChannel);
+    result = await updates.checkForUpdates(currentVersion(), effectiveChannel);
     if (result.available && result.latest) {
       state.updateInfo = result.latest;
       // Si esta versión ya falló al instalarse, no se reintenta en bucle: se
@@ -287,7 +297,7 @@ async function checkForUpdates() {
         updateLog(`la instalación de ${result.latest.version} falló antes; no se reintenta sola`);
         console.log(`[usagia] la instalación de ${result.latest.version} falló antes; no se reintenta sola`);
         broadcast();
-        return;
+        return result;
       }
       if (!busy) updateState = { phase: 'available', version: result.latest.version, percent: 0, error: '' };
       console.log(`[usagia] nueva versión disponible: ${result.latest.version}`);
@@ -297,22 +307,37 @@ async function checkForUpdates() {
       // Desatendido: si se puede instalar sola, se baja ya y queda lista
       // para instalarse al salir (o al pulsar el aviso).
       if (cfg.updateAutoDownload && autoUpdateSupport().ok) startDownload();
-      return;
+      return result;
     }
-    // Al cambiar de canal o tras actualizar, el aviso viejo ya no vale.
-    state.updateInfo = null;
-    updateState = { phase: 'idle', version: '', percent: 0, error: '' };
     if (result.error) {
+      // No se pudo preguntar: lo que se sabia sigue valiendo.
+      restoreUpdateState(before);
       console.log(`[usagia] error al buscar actualizaciones: ${result.error}`);
       updateLog(`no se pudo comprobar: ${result.error}`);
+    } else if (!busy) {
+      // Al cambiar de canal o tras actualizar, el aviso viejo ya no vale. Lo
+      // que se esta bajando o ya esta bajado se respeta.
+      state.updateInfo = null;
+      updateState = { phase: 'idle', version: '', percent: 0, error: '' };
     }
   } catch (err) {
-    state.updateInfo = null;
-    updateState = { phase: 'idle', version: '', percent: 0, error: '' };
+    restoreUpdateState(before);
     console.log(`[usagia] error al buscar actualizaciones: ${err.message}`);
     updateLog(`no se pudo comprobar: ${err.message}`);
   }
   broadcast();
+  return result;
+}
+
+/** Vuelve al estado de la actualizacion de antes de una busqueda fallida. */
+function restoreUpdateState(before) {
+  const { info, ...phase } = before;
+  state.updateInfo = info || null;
+  updateState = phase;
+  // «Disponible» sin version que lo respalde no es un estado real.
+  if (!state.updateInfo && updateState.phase === 'available') {
+    updateState = { phase: 'idle', version: '', percent: 0, error: '' };
+  }
 }
 
 /**
@@ -570,12 +595,9 @@ function buildMenu() {
     click: () => refresh(),
   });
   items.push({
+    // Manual: funciona aunque la búsqueda automática esté apagada.
     label: 'Buscar actualizaciones',
-    click: () => checkForUpdates(),
-  });
-  items.push({
-    label: 'Actualizar datos',
-    click: () => refresh(),
+    click: () => checkForUpdates({ manual: true }),
   });
   items.push({
     // Olvida la posición a la que se arrastró el panel y lo vuelve al icono.
@@ -611,7 +633,9 @@ function buildMenu() {
       label: auto
         ? `Actualizar a ${state.updateInfo.version}`
         : `Descargar ${state.updateInfo.version} (este binario no se actualiza solo)`,
-      click: () => (auto ? installUpdate({ relaunch: true }) : shell.openExternal(state.updateInfo.url)),
+      // Disponible pero sin bajar: la descarga empieza ahora (queda lista para
+      // «Reiniciar e instalar»). Si no se actualiza solo, se abre la release.
+      click: () => (auto ? startDownload() : shell.openExternal(state.updateInfo.url)),
     });
   }
   items.push({ label: `Versión ${version}`, enabled: false });
@@ -1097,6 +1121,9 @@ app.whenReady().then(async () => {
     // solo enseñe el botón de instalar si hay algo listo (spec
     // "ajustes-actualizaciones").
     updateState: () => ({ ...updateState }),
+    // «Buscar ahora» de la ventana: la busqueda de siempre, manual y con el
+    // canal del desplegable.
+    checkUpdates: (channel) => checkForUpdates({ manual: true, channel }),
   });
 
   // Modo vista previa: abre la tarjeta con datos reales, fija en pantalla.

@@ -8,7 +8,8 @@ contextBridge.exposeInMainWorld('usagiaSettings', {
   test: (payload) => ipcRenderer.invoke('settings:test', payload),
   reveal: () => ipcRenderer.invoke('settings:reveal'),
   open: (url) => ipcRenderer.invoke('settings:open', url),
-  checkUpdates: () => ipcRenderer.invoke('settings:checkUpdates'),
+  // El canal del desplegable (aunque aun no se haya guardado).
+  checkUpdates: (channel) => ipcRenderer.invoke('settings:checkUpdates', channel),
   applyUpdate: () => ipcRenderer.invoke('settings:applyUpdate'),
   close: () => ipcRenderer.send('settings:close'),
 });
