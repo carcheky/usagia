@@ -296,6 +296,18 @@ check('el catalogo expone los proveedores con su campo de credencial', () => {
   );
 });
 
+check('hoverMode se guarda y se lee, y un valor raro vuelve a "panel"', () => {
+  writeConfig({});
+  config.save({ hoverMode: 'tooltip' });
+  config.invalidate();
+  assert.strictEqual(config.load().hoverMode, 'tooltip');
+  config.save({ hoverMode: 'panel' });
+  config.invalidate();
+  assert.strictEqual(config.load().hoverMode, 'panel');
+  config.save({ hoverMode: 'basura' });
+  config.invalidate();
+  assert.strictEqual(config.load().hoverMode, 'panel');
+});
 fs.rmSync(fakeHome, { recursive: true, force: true });
 
 console.log(failures ? `\nFALLO: ${failures} prueba(s) fallida(s)` : '\nOK: todas las pruebas pasan');

@@ -56,7 +56,7 @@ openspec archive <id>             # fusiona el delta en specs/ y mueve el cambio
 |---|---|---|
 | [2026-11-16-onboarding-cuentas](changes/2026-11-16-onboarding-cuentas/proposal.md) | Conectar las cuentas sin adivinar | Propuesta (otra sesión) |
 | [2026-12-06-claude-renovar-token](changes/2026-12-06-claude-renovar-token/proposal.md) | Renovar el token caducado de Claude con `claude -p "/usage"` | Implementado en `fix/claude-renovar-token`; falta verificar con la app real y archivar |
-| [2026-12-06-panel-refresco-intensidad](changes/2026-12-06-panel-refresco-intensidad/proposal.md) | Panel de uso: refresco a 30 s, cierre a 6 s, datos viejos primero, %/h y tooltip fuera de en medio | Propuesta |
+| [2026-12-06-panel-refresco-intensidad](changes/2026-12-06-panel-refresco-intensidad/proposal.md) | Panel de uso: refresco a 30 s, cierre a 6 s, datos viejos primero, %/h y tooltip fuera de en medio | Implementado; falta verificar el tooltip con Windows real (4.3) y archivar |
 | [2026-11-16-docs-carga-selectiva](changes/archive/2026-11-16-docs-carga-selectiva/proposal.md) | La documentación, con índice y carga selectiva; `STATUS.md` partido | Implementado, pendiente de archivar |
 
 ## Qué NO es este directorio

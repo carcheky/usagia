@@ -18,34 +18,35 @@
 <!-- índice-de-secciones: generado con `node scripts/docs-metrics.js --index <fichero>` -->
 | Sección | Línea |
 |---|---|
-| Lo último: renovar el token caducado de Claude (2026-12-06) | 51 |
-| Lo último: refresco y animación al abrir la tarjeta (2026-12-06) | 64 |
-| Lo último: no se avisa de una versión sin binario para el sistema (2026-12-06) | 98 |
-| Lo último: la nota del reparto semanal ya no confunde consumo con cuota (2026-12-06) | 118 |
-| Lo último: botón de refrescar en el pie de la tarjeta (2026-12-06) | 140 |
-| Lo último: enlaces al uso y tokens en la tarjeta (2026-12-06) | 157 |
-| Lo último: Claude sin cuota en el equipo PCCK (2026-12-06) | 195 |
-| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 204 |
-| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 218 |
-| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 246 |
-| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 266 |
-| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 307 |
-| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 346 |
-| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 379 |
-| Resumen en una línea | 401 |
-| Sesiones activas en este repo (2026-11-16 18:45) | 412 |
-| Versiones | 477 |
-| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 509 |
-| Qué funciona (verificado) | 529 |
-| Pendiente / siguiente | 548 |
-| Puntos abiertos y riesgos conocidos | 571 |
-| Límites del entorno de DSH al medir (no son fallos de la app) | 595 |
-| Reparto entre sesiones (acuerdo) | 622 |
-| Cómo mantener este fichero | 644 |
-| Decisiones que son del usuario | 657 |
-| Notas para quien siga | 664 |
-| Retomar (en 5 minutos) | 671 |
-| Actualización automática desde la app (2026-11-16 18:45) | 693 |
+| Lo último: renovar el token caducado de Claude (2026-12-06) | 52 |
+| Lo último: panel de uso: refresco a 30 s, cierre a 6 s, %/h y tooltip (2026-12-06) | 65 |
+| Lo último: refresco y animación al abrir la tarjeta (2026-12-06) | 83 |
+| Lo último: no se avisa de una versión sin binario para el sistema (2026-12-06) | 117 |
+| Lo último: la nota del reparto semanal ya no confunde consumo con cuota (2026-12-06) | 137 |
+| Lo último: botón de refrescar en el pie de la tarjeta (2026-12-06) | 159 |
+| Lo último: enlaces al uso y tokens en la tarjeta (2026-12-06) | 176 |
+| Lo último: Claude sin cuota en el equipo PCCK (2026-12-06) | 214 |
+| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 223 |
+| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 237 |
+| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 265 |
+| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 285 |
+| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 326 |
+| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 365 |
+| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 398 |
+| Resumen en una línea | 420 |
+| Sesiones activas en este repo (2026-11-16 18:45) | 431 |
+| Versiones | 497 |
+| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 529 |
+| Qué funciona (verificado) | 549 |
+| Pendiente / siguiente | 568 |
+| Puntos abiertos y riesgos conocidos | 591 |
+| Límites del entorno de DSH al medir (no son fallos de la app) | 615 |
+| Reparto entre sesiones (acuerdo) | 642 |
+| Cómo mantener este fichero | 664 |
+| Decisiones que son del usuario | 677 |
+| Notas para quien siga | 684 |
+| Retomar (en 5 minutos) | 691 |
+| Actualización automática desde la app (2026-11-16 18:45) | 713 |
 <!-- fin-índice -->
 
 ## Lo último: renovar el token caducado de Claude (2026-12-06)
@@ -60,6 +61,24 @@
 - **Pendiente (tarea 3.3):** la verificación con la app real **no concluyó**: con ~19 procesos
   `claude` abiertos el token se renueva solo en 1-2 s, antes de que la app actúe. Repetirla sin
   ningún Claude Code abierto. Hasta entonces el cambio **no se ha archivado** (tarea 3.4).
+
+## Lo último: panel de uso: refresco a 30 s, cierre a 6 s, %/h y tooltip (2026-12-06)
+
+Cambio de OpenSpec [2026-12-06-panel-refresco-intensidad](openspec/changes/2026-12-06-panel-refresco-intensidad/proposal.md),
+rama `feat/panel-refresco-intensidad` (sin push; la caché de Claude **no** se toca).
+
+- **Umbral y cierre**: `freshness.STALE_MS` 60 → 30 s; `hoverCloseDelayMs` 400 → 6000 con migración
+  de una vez (`migrations.hoverCloseDelay6s`); el `|| 400` de `main.js` ya respeta el `0`.
+- **%/h** (`src/renderer/rate.js`, puro): subida de % desde la base entre horas, solo si ≥ 2 min; no
+  se calcula en el saldo (`kind: 'balance'`).
+- **Datos de la última visualización**: `card:shown`/`card:hidden` (IPC desde `card.js`, solo al pasar
+  de oculta a visible y al revés); el renderer pinta la base y anima a 1 s o al llegar el refresco; la
+  base no se mueve si hay < 2 min. Solo vive en memoria.
+- **`hoverMode`** `panel|tooltip` (ventana de configuración) y tooltip nativo vacío con el panel
+  abierto (`tooltip.visibleText`).
+- **Sin verificar con Windows real**: que el tooltip ya pintado desaparezca al vaciarlo y el modo
+  `tooltip` con ratón real (tarea 4.3 sin marcar; detalle en `FINDINGS.md`). Por eso el cambio no
+  está archivado.
 
 ## Lo último: refresco y animación al abrir la tarjeta (2026-12-06)
 
@@ -431,6 +450,7 @@ ficheros aquí y fusiona en lugar de pisar.
 | `session-renovar-token` (**esta**) | Renovar el token caducado de Claude con `claude -p "/usage"` (ver *Lo último*) | `src/main/providers/claude.js` · `src/main/local/claude-cli.js` · `scripts/test-providers.js` · `scripts/test-local.js` (bloque `claude-cli`) · `FINDINGS.md` (sección 2) · `STATUS.md` · `openspec/README.md` (su fila) |
 | `session-abrir-anim` (**esta**) | Refresco al abrir (>1 min) y animación de barras/contadores con ritmo de tokens (ver *Lo último*) | `src/main/freshness.js` · `src/main/main.js` · `src/main/providers/{claude,deepseek}.js` · `src/renderer/card.*` · `scripts/test-{local,providers,renderer}.js` · `eslint.config.js` · `README.md` · `STATUS.md` |
 | `session-actualizaciones` (**esta**) | No avisar de una versión que aún no tiene binario para el sistema (ver *Lo último*). Nota: el árbol tenía a la vez los cambios a medias de otra sesión (frescura/animación), que no se tocaron | `src/main/updates.js` · `src/renderer/settings.js` · `scripts/test-updates.js` · `STATUS.md` |
+| `session-panel-refresco` (**esta**) | Panel de uso: refresco a 30 s, cierre a 6 s, datos viejos primero, %/h y `hoverMode` (ver *Lo último*) | `src/main/{freshness,main,config,settings,card,tooltip}.js` · `src/renderer/{card.js,card.html,rate.js,settings.*}` · `src/preload/preload.js` · `scripts/test-{renderer,local,accounts}.js` · `README.md` (interacción) · `FINDINGS.md` (tooltip) · `STATUS.md` |
 
 ### Buzón entre sesiones (2026-12-06)
 

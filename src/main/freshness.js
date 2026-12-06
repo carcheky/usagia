@@ -1,11 +1,11 @@
 'use strict';
 
 // ¿Los datos de la tarjeta son viejos? Al abrirla (ratón o clic) se refresca
-// si el último refresco tiene más de un minuto. Es una regla pura para poder
+// si el último refresco tiene más de 30 segundos. Es una regla pura para poder
 // probarla sin Electron (scripts/test-local.js).
 
-/** Umbral: un minuto. "Más de un minuto" es `>`, no `>=`. */
-const STALE_MS = 60 * 1000;
+/** Umbral: 30 segundos. "Más de 30 s" es `>`, no `>=`. */
+const STALE_MS = 30 * 1000;
 
 /**
  * @param {number} updatedAt milisegundos epoch del último refresco (0 = nunca)

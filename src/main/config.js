@@ -11,7 +11,14 @@ const DEFAULTS = {
   // Mostrar la tarjeta rica al pasar el ratón por el icono de la bandeja.
   showOnHover: true,
   // Segundos sin mover el ratón dentro de la zona del icono para cerrar la tarjeta.
-  hoverCloseDelayMs: 400,
+  hoverCloseDelayMs: 6000,
+  // Que hace el hover sobre el icono: 'panel' abre el panel (y el tooltip del
+  // sistema se vacia mientras esta abierto, porque lo pinta encima y tapa sus
+  // botones); 'tooltip' solo ensena el tooltip del sistema y el panel se abre
+  // con clic.
+  hoverMode: 'panel',
+  // Ajustes de una sola vez ya aplicados (ver migrate()).
+  migrations: {},
   // Modo debug: guarda las respuestas de los proveedores en debug.log.
   debug: false,
   // Buscar actualizaciones automáticamente.
@@ -36,6 +43,8 @@ const DEFAULTS = {
   // a mano (siguen siendo la última fuente antes de las variables de entorno).
   credentials: {},
 };
+
+const HOVER_MODES = ['panel', 'tooltip'];
 
 let cache = null;
 
@@ -135,8 +144,26 @@ function encryptAccounts(accounts) {
   });
 }
 
+/**
+ * Migraciones de una sola vez sobre el fichero leído. El indicador se escribe
+ * siempre, así un valor elegido a mano después no se vuelve a tocar.
+ * - hoverCloseDelay6s: el cierre pasó de 400 ms a 6000 ms; quien tenía 400
+ *   (el antiguo defecto) pasa a 6000. Cualquier otro valor, incluido 0, se respeta.
+ */
+function migrate(file) {
+  const done = file.migrations && typeof file.migrations === 'object' ? { ...file.migrations } : {};
+  const out = { ...file };
+  if (done.hoverCloseDelay6s !== true && out.hoverCloseDelayMs === 400) {
+    out.hoverCloseDelayMs = DEFAULTS.hoverCloseDelayMs;
+  }
+  done.hoverCloseDelay6s = true;
+  out.migrations = done;
+  return out;
+}
+
 /** Rellena los huecos y normaliza los tipos del archivo de configuración. */
 function normalize(file, decrypt = true) {
+  file = migrate(file);
   const base = { ...DEFAULTS, ...file };
   // Solo se copian objetos planos: `{ ...'x' }` da `{ 0: 'x' }` y
   // `{ ...[1] }` da `{ 0: 1 }`, que no son mapas por proveedor.
@@ -158,6 +185,7 @@ function normalize(file, decrypt = true) {
   if (typeof base.updateInstallOnQuit !== 'boolean') {
     base.updateInstallOnQuit = DEFAULTS.updateInstallOnQuit;
   }
+  if (!HOVER_MODES.includes(base.hoverMode)) base.hoverMode = DEFAULTS.hoverMode;
   const UPDATE_CHANNELS = ['auto', 'stable', 'beta'];
   if (!UPDATE_CHANNELS.includes(base.updateChannel)) base.updateChannel = DEFAULTS.updateChannel;
   return base;
@@ -196,7 +224,7 @@ function save(patch) {
     ? { ...patch, accounts: encryptAccounts(patch.accounts) }
     : patch;
   // normalize(decrypt=false) para no descifrar lo que ya viene cifrado.
-  const toWrite = normalize({ ...readFile(), ...(patchWithEncrypted || {}) }, /* decrypt */ false);
+  const toWrite = normalize({ ...migrate(readFile()), ...(patchWithEncrypted || {}) }, /* decrypt */ false);
   write(toWrite);
   // Invalidar la caché para que la siguiente lectura descifre de nuevo.
   cache = null;
@@ -224,4 +252,5 @@ module.exports = {
   userDataDir,
   isEncryptionAvailable: crypto.isAvailable,
   DEFAULTS,
+  HOVER_MODES,
 };

@@ -4,6 +4,9 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('usagia', {
   onState: (callback) => ipcRenderer.on('state', (_event, payload) => callback(payload)),
+  // El panel se abre / se cierra (base de los datos de la ultima visualizacion).
+  onShown: (callback) => ipcRenderer.on('card:shown', () => callback()),
+  onHidden: (callback) => ipcRenderer.on('card:hidden', () => callback()),
   reportSize: (size) => ipcRenderer.send('card:size', size),
   refresh: () => ipcRenderer.send('card:refresh'),
   open: (url) => ipcRenderer.send('card:open', url),

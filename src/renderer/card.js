@@ -29,6 +29,27 @@ const MIN_RATE_MINUTES = 0.5;
 let tokenRates = new Map(); // clave -> {delta, minutes, rate, at}
 const tokenBaseline = new Map(); // clave -> {count, at} del ultimo valor distinto
 
+// Ritmo de cuota en %/h (rate.js, funciones puras). Se mide contra la BASE: los
+// datos de la ultima visualizacion ({updatedAt, metrics}); se siembra con el
+// primer payload.
+const rateLib = (typeof window !== 'undefined' && window.UsagiaRate) || null;
+// {updatedAt, metrics, providers, closed}: `closed` es true cuando la base es
+// lo que habia en pantalla al cerrar el panel (antes es solo la semilla).
+let baseline = null;
+
+// Datos viejos primero: al abrir se pinta la base y, pasado SHOW_DELAY_MS, se
+// anima hasta los datos actuales.
+//   shownState: lo que hay pintado ahora (lo que se compara con lo nuevo).
+//   hiddenNow:  entre card:hidden y card:shown no se pinta nada.
+//   phase:      'old' = ensenando la base, esperando al segundo 1; 'live' = normal.
+const SHOW_DELAY_MS = 1000;
+// Una base mas nueva que esto no sustituye a la anterior: mediria segundos.
+const MIN_BASE_MS = (rateLib && rateLib.MIN_RATE_MS) || 2 * 60 * 1000;
+let shownState = null;
+let hiddenNow = false;
+let phase = 'live';
+let phaseTimer = null;
+
 // Boton de configuracion. La tarjeta es "click-through" (para no tapar la
 // barra de tareas), asi que el boton solo recibe clics cuando el raton esta
 // encima de la tarjeta: el proceso principal la vuelve interactiva entonces.
@@ -165,6 +186,52 @@ function updateTokenRates(payload) {
       tokenBaseline.set(key, { count: metric.count, at });
     }
   }
+}
+
+/** La base del ritmo arranca con el primer payload con hora. */
+function seedBaseline(payload) {
+  const at = Number(payload.updatedAt) || 0;
+  if (baseline || !at) return;
+  baseline = { updatedAt: at, metrics: metricMap(payload), providers: payload.providers || [], closed: false };
+}
+
+/**
+ * Al cerrar el panel, lo que habia en pantalla pasa a ser la base, salvo que
+ * la base actual sea de hace menos de 2 min (para no medir intervalos de
+ * segundos con aperturas seguidas).
+ */
+function advanceBaseline() {
+  const shown = shownState;
+  const at = shown && Number(shown.updatedAt);
+  if (!at) return;
+  if (baseline && baseline.closed && at - baseline.updatedAt < MIN_BASE_MS) return;
+  baseline = { updatedAt: at, metrics: metricMap(shown), providers: shown.providers || [], closed: true };
+}
+
+/** Pinta `payload` como lo que se ve ahora, animando desde lo que habia. */
+function paint(payload) {
+  const previous = shownState;
+  shownState = payload;
+  render(payload, previous);
+}
+
+/** Pinta la base (datos de la ultima visualizacion) con el resto del estado al dia. */
+function paintOld() {
+  paint({ ...lastState, updatedAt: baseline.updatedAt, providers: baseline.providers });
+}
+
+function endOld() {
+  phaseTimer = null;
+  phase = 'live';
+  if (lastState) paint(lastState);
+}
+
+/** Ritmo en %/h de una metrica en %, contra la base. null si no hay que ensenarlo. */
+function pctRateOf(key, metric, payload) {
+  if (!rateLib || !baseline || metric.kind === 'balance') return null;
+  const base = baseline.metrics.get(key);
+  if (!base) return null;
+  return rateLib.pctPerHour(base.pct, metric.pct, baseline.updatedAt, Number(payload.updatedAt));
 }
 
 function animateNumber(node, from, to, format, finalText) {
@@ -308,9 +375,6 @@ function render(payload, previous) {
   const isNewData = Boolean(
     previous && previous.updatedAt && payload.updatedAt && payload.updatedAt > previous.updatedAt
   );
-  // La base del ritmo se siembra ya con el PRIMER payload (si no, el segundo
-  // refresco solo serviria para tomar la referencia y no enseñaria nada).
-  updateTokenRates(payload);
   const beforeMetrics = isNewData ? metricMap(previous) : new Map();
 
   rowsEl.textContent = '';
@@ -438,6 +502,15 @@ function render(payload, previous) {
           const at = Number(payload.updatedAt) || 0;
           if (rate && at && at - rate.at <= RATE_MAX_AGE_MS) right.appendChild(deltaBadge(rate));
         }
+        // El ritmo de cuota ("+10 %/h") desde la ultima visualizacion.
+        if (hasPct) {
+          const text = rateLib ? rateLib.formatPctPerHour(pctRateOf(key, metric, payload)) : '';
+          if (text) {
+            const badge = el('span', 'metric-delta metric-rate', text);
+            badge.title = `Ritmo de cuota desde la última visualización (${text.slice(1)})`;
+            right.appendChild(badge);
+          }
+        }
         if (metric.reset) {
           right.appendChild(el('span', 'metric-reset', `↻ ${metric.reset}`));
         }
@@ -495,9 +568,38 @@ function reportSize() {
 }
 
 window.usagia?.onState((payload) => {
-  const previous = lastState;
   lastState = payload;
-  render(payload, previous);
+  // Las bases del ritmo se siembran con lo que LLEGA (se pinte o no): si no, el
+  // segundo refresco solo serviria para tomar la referencia y no enseñaria nada.
+  updateTokenRates(payload);
+  seedBaseline(payload);
+  if (hiddenNow) return;
+  if (phase === 'old' && baseline) paintOld();
+  else paint(payload);
+});
+// El panel se abre: si ya hubo una visualizacion, se ve primero lo de entonces
+// y, pasado 1 s, se anima hasta lo actual. La primera vez no hay nada que animar.
+window.usagia?.onShown?.(() => {
+  hiddenNow = false;
+  if (phaseTimer) clearTimeout(phaseTimer);
+  phaseTimer = null;
+  if (baseline && baseline.closed && lastState) {
+    phase = 'old';
+    paintOld();
+    phaseTimer = setTimeout(endOld, SHOW_DELAY_MS);
+  } else {
+    phase = 'live';
+    shownState = null;
+    if (lastState) paint(lastState);
+  }
+});
+// El panel se cierra: lo que se veia pasa a ser la base de la proxima apertura.
+window.usagia?.onHidden?.(() => {
+  if (phaseTimer) clearTimeout(phaseTimer);
+  phaseTimer = null;
+  phase = 'live';
+  hiddenNow = true;
+  advanceBaseline();
 });
 // La tarjeta puede cargarse DESPUES de que el proceso principal haya
 // enviado el estado: al avisar, el proceso se lo vuelve a mandar.
