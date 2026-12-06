@@ -1,8 +1,8 @@
 # Estado de Usagia
 
 > **Última actualización:** 2026-12-06 (Europe/Madrid).
-> **Quién escribe este fichero ahora mismo:** sesión abrir-animación.
-> Ver [Lo último: refresco y animación al abrir la tarjeta](#lo-último-refresco-y-animación-al-abrir-la-tarjeta-2026-12-06).
+> **Quién escribe este fichero ahora mismo:** sesión release-preview.
+> Ver [Lo último: la release ya no se crea con los valores por defecto (2026-12-06)](#lo-último-la-release-ya-no-se-crea-con-los-valores-por-defecto-2026-12-06).
 > **Ojo: hay otra sesión activa** en este repo (la del *onboarding* de cuentas, con su
 > propuesta en `openspec/changes/2026-11-16-onboarding-cuentas/`): **no se ha tocado nada
 > suyo**. Este fichero se ha **fusionado**, no reescrito.
@@ -18,36 +18,65 @@
 <!-- índice-de-secciones: generado con `node scripts/docs-metrics.js --index <fichero>` -->
 | Sección | Línea |
 |---|---|
-| Lo último: renovar el token caducado de Claude (2026-12-06) | 52 |
-| Lo último: panel de uso: refresco a 30 s, cierre a 6 s, %/h y tooltip (2026-12-06) | 65 |
-| Lo último: refresco y animación al abrir la tarjeta (2026-12-06) | 83 |
-| Lo último: no se avisa de una versión sin binario para el sistema (2026-12-06) | 117 |
-| Lo último: la nota del reparto semanal ya no confunde consumo con cuota (2026-12-06) | 137 |
-| Lo último: botón de refrescar en el pie de la tarjeta (2026-12-06) | 159 |
-| Lo último: enlaces al uso y tokens en la tarjeta (2026-12-06) | 176 |
-| Lo último: Claude sin cuota en el equipo PCCK (2026-12-06) | 214 |
-| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 223 |
-| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 237 |
-| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 265 |
-| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 285 |
-| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 326 |
-| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 365 |
-| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 398 |
-| Resumen en una línea | 420 |
-| Sesiones activas en este repo (2026-11-16 18:45) | 431 |
-| Versiones | 497 |
-| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 529 |
-| Qué funciona (verificado) | 549 |
-| Pendiente / siguiente | 568 |
-| Puntos abiertos y riesgos conocidos | 591 |
-| Límites del entorno de DSH al medir (no son fallos de la app) | 615 |
-| Reparto entre sesiones (acuerdo) | 642 |
-| Cómo mantener este fichero | 664 |
-| Decisiones que son del usuario | 677 |
-| Notas para quien siga | 684 |
-| Retomar (en 5 minutos) | 691 |
-| Actualización automática desde la app (2026-11-16 18:45) | 713 |
+| Lo último: la release ya no se crea con los valores por defecto (2026-12-06) | 53 |
+| Lo último: renovar el token caducado de Claude (2026-12-06) | 81 |
+| Lo último: panel de uso: refresco a 30 s, cierre a 6 s, %/h y tooltip (2026-12-06) | 94 |
+| Lo último: refresco y animación al abrir la tarjeta (2026-12-06) | 112 |
+| Lo último: no se avisa de una versión sin binario para el sistema (2026-12-06) | 146 |
+| Lo último: la nota del reparto semanal ya no confunde consumo con cuota (2026-12-06) | 166 |
+| Lo último: botón de refrescar en el pie de la tarjeta (2026-12-06) | 188 |
+| Lo último: enlaces al uso y tokens en la tarjeta (2026-12-06) | 205 |
+| Lo último: Claude sin cuota en el equipo PCCK (2026-12-06) | 243 |
+| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 252 |
+| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 266 |
+| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 294 |
+| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 314 |
+| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 355 |
+| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 394 |
+| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 427 |
+| Resumen en una línea | 449 |
+| Sesiones activas en este repo (2026-11-16 18:45) | 460 |
+| Versiones | 527 |
+| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 559 |
+| Qué funciona (verificado) | 579 |
+| Pendiente / siguiente | 598 |
+| Puntos abiertos y riesgos conocidos | 621 |
+| Límites del entorno de DSH al medir (no son fallos de la app) | 645 |
+| Reparto entre sesiones (acuerdo) | 672 |
+| Cómo mantener este fichero | 694 |
+| Decisiones que son del usuario | 707 |
+| Notas para quien siga | 714 |
+| Retomar (en 5 minutos) | 721 |
+| Actualización automática desde la app (2026-11-16 18:45) | 743 |
 <!-- fin-índice -->
+
+## Lo último: la release ya no se crea con los valores por defecto (2026-12-06)
+
+**Qué se rompió:** la beta.0023 del 2026-12-06 salió con `prerelease:false` y
+`target_commitish:main` (los valores por defecto de la API), y no con los que
+había puesto `scripts/release.js` (`prerelease:true` y el SHA del commit
+etiquetado). El log del job lo decía: "Creating new GitHub release for tag
+v1.1.0-beta.0023...".
+
+**Por qué:** el paso "Adjuntar los artefactos a la release" usaba
+`softprops/action-gh-release@v3`. Esa acción, si no encuentra la release del
+tag, **la crea** (su `src/github.ts`, función `createRelease`, en la v3.0.5):
+con `prerelease` y `target_commitish` sin poner, salen los de la API (`false` y
+la rama por defecto) y el `draft` sale `true`. **No hay ningún input que lo
+impida** (`prerelease`, `draft`, `make_latest`, `fail_on_unmatched_files`...
+no cambian esa decisión): la única forma de no crear la release es no usarla.
+
+**Arreglo:** los assets se adjuntan con `scripts/upload-assets.js` (nuevo), que
+usa la API de GitHub y **no crea releases**: si la del tag no existe, falla. Y
+antes de subir comprueba que la release es la que espera `scripts/release.js`:
+publicada (no borrador), marcada como prerelease si el tag es de beta y
+apuntando al commit etiquetado (el job `release` expone ahora el `sha`). Si
+algo no cuadra, el job falla en vez de dejar publicada una release con los
+valores equivocados.
+
+**Pruebas:** `scripts/test-upload-assets.js` (release inexistente, borrador,
+prerelease que no cuadra, target que no es el commit etiquetado, subida y
+re-subida de un asset). `npm test` y `npm run lint` en verde.
 
 ## Lo último: renovar el token caducado de Claude (2026-12-06)
 
@@ -451,6 +480,7 @@ ficheros aquí y fusiona en lugar de pisar.
 | `session-abrir-anim` (**esta**) | Refresco al abrir (>1 min) y animación de barras/contadores con ritmo de tokens (ver *Lo último*) | `src/main/freshness.js` · `src/main/main.js` · `src/main/providers/{claude,deepseek}.js` · `src/renderer/card.*` · `scripts/test-{local,providers,renderer}.js` · `eslint.config.js` · `README.md` · `STATUS.md` |
 | `session-actualizaciones` (**esta**) | No avisar de una versión que aún no tiene binario para el sistema (ver *Lo último*). Nota: el árbol tenía a la vez los cambios a medias de otra sesión (frescura/animación), que no se tocaron | `src/main/updates.js` · `src/renderer/settings.js` · `scripts/test-updates.js` · `STATUS.md` |
 | `session-panel-refresco` (**esta**) | Panel de uso: refresco a 30 s, cierre a 6 s, datos viejos primero, %/h y `hoverMode` (ver *Lo último*) | `src/main/{freshness,main,config,settings,card,tooltip}.js` · `src/renderer/{card.js,card.html,rate.js,settings.*}` · `src/preload/preload.js` · `scripts/test-{renderer,local,accounts}.js` · `README.md` (interacción) · `FINDINGS.md` (tooltip) · `STATUS.md` |
+| `session-release-preview` (**esta**) | La release no se crea con los valores por defecto (assets con la API, no con la acción) y el preview enseña los datos (ver *Lo último*) | `.github/workflows/release.yml` · `scripts/upload-assets.js` · `scripts/test-upload-assets.js` · `src/main/{card-state,card,main}.js` · `scripts/test-local.js` · `STATUS.md` |
 
 ### Buzón entre sesiones (2026-12-06)
 

@@ -151,6 +151,7 @@ jobs:
     outputs:
       tag: ${{ steps.publicar.outputs.tag }}
       version: ${{ steps.publicar.outputs.version }}
+      sha: ${{ steps.publicar.outputs.sha }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -201,13 +202,37 @@ jobs:
           # busca uno en el almacen de Windows y falla en un runner limpio.
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
 
+      # Los artefactos se adjuntan con `scripts/upload-assets.js`, NO con
+      # softprops/action-gh-release. POR QUE: esa accion, si no encuentra la
+      # release del tag, LA CREA con SUS valores por defecto. En la v3.0.5 (su
+      # `src/github.ts`, funcion `createRelease`) el `prerelease` y el
+      # `target_commitish` que no se ponen son los de la API (`false` y la
+      # rama por defecto) y el `draft` sale `true`. No hay ningun input que
+      # lo impida (`prerelease`, `draft`, `make_latest`,
+      # `fail_on_unmatched_files`... no cambian esa decision): el unico modo
+      # de NO crear la release es no usar esa accion.
+      #
+      # QUE SE ROMPIO: la beta.0023 del 2026-12-06. El log de la accion decia
+      # "Creating new GitHub release for tag v1.1.0-beta.0023...", y la
+      # release se quedo con `prerelease:false` y `target_commitish:main` (los
+      # valores de la accion) en vez de con los que habia puesto
+      # `scripts/release.js` (`prerelease:true` y el SHA del commit
+      # etiquetado).
+      #
+      # `scripts/upload-assets.js` NO crea releases: si la del tag no existe,
+      # falla. Y antes de subir comprueba que la release es la que espera
+      # `scripts/release.js`: publicada (no borrador), marcada como prerelease
+      # si el tag es de beta y apuntando al commit etiquetado. Si algo no
+      # cuadra, el job falla en vez de dejar publicada una release con los
+      # valores equivocados.
       - name: Adjuntar los artefactos a la release
-        uses: softprops/action-gh-release@v3
-        with:
-          tag_name: ${{ needs.release.outputs.tag }}
-          files: |
-            dist/*.exe
-            dist/*.blockmap
+        run: node scripts/upload-assets.js
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          RELEASE_TAG: ${{ needs.release.outputs.tag }}
+          RELEASE_SHA: ${{ needs.release.outputs.sha }}
+          RELEASE_ASSETS: 'dist/*.exe dist/*.blockmap'
 
   build-linux:
     # Solo se generan binarios de Windows por decision del usuario (2026-12-06).
@@ -248,12 +273,16 @@ jobs:
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
 
+      # Lo mismo que en el job de Windows (mismo script y mismo motivo: la
+      # accion softprops/action-gh-release CREA la release si no la encuentra,
+      # con sus valores por defecto; el script solo adjunta assets a la que
+      # ya existe y falla si no esta).
       - name: Adjuntar los artefactos a la release
-        uses: softprops/action-gh-release@v3
-        with:
-          tag_name: ${{ needs.release.outputs.tag }}
-          files: |
-            dist/*.AppImage
-            dist/*.deb
-            dist/*.blockmap
+        run: node scripts/upload-assets.js
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          RELEASE_TAG: ${{ needs.release.outputs.tag }}
+          RELEASE_SHA: ${{ needs.release.outputs.sha }}
+          RELEASE_ASSETS: 'dist/*.AppImage dist/*.deb dist/*.blockmap'
 
