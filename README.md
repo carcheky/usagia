@@ -85,7 +85,9 @@ de la tarjeta (o *Configuración…* en el menú del clic derecho). Ahí se pued
   borrarla. *Obtener token* abre la web del proveedor donde se crea la clave
   (Minimax y DeepSeek); en Claude y Antigravity, donde el token no se crea en
   una web, abre su página de cuenta/uso.
-- Ajustar cada cuánto se refrescan los datos. (El ratón no tiene ajustes: el
+- Ajustar cada cuánto se refrescan los datos y el intervalo del **refresco
+  rápido** (*Refresco rápido cada*, 30 s por defecto, mínimo 15 s), que se
+  activa con doble clic en ↻. (El ratón no tiene ajustes: el
   hover saca el tooltip y el clic abre o cierra el panel. Un campo que dejes
   vacío no cambia el valor guardado.)
 - Activar el **modo debug**: guarda las respuestas de los proveedores y lo que
@@ -164,6 +166,8 @@ Todo se guarda en `%APPDATA%\Usagia\config.json` (ruta exacta en
 ```json
 {
   "refreshSeconds": 120,
+  "fastRefresh": false,
+  "fastRefreshSeconds": 30,
   "pinned": false,
   "panelPosition": null,
   "updateCheck": true,
@@ -347,7 +351,8 @@ en el binario (`--config.extraMetadata.version=`); en `package.json` queda
 | **📌 Chincheta** (pie del panel) | Pulsada: el panel va **siempre encima** de las demás ventanas. Sin pulsar: al abrirlo sale arriba, pero otras ventanas pueden ponerse encima. No tiene nada que ver con cerrarlo. Se guarda en `config.json` (`pinned`) y sobrevive a reinicios |
 | **⬇ Releases** (pie del panel) | Abre `https://github.com/carcheky/usagia/releases` en el navegador predeterminado |
 | **⚙** en la tarjeta | Abre la ventana de configuración (cuentas y ajustes). Está en el **pie**, junto a la pista |
-| **↻** en la tarjeta | Refresca ya los datos, sin esperar al ciclo automático. Gira mientras consulta |
+| **↻** en la tarjeta | **Clic**: refresca ya los datos, sin esperar al ciclo automático (sale medio segundo después, por si era el primer clic de un doble clic). Gira mientras consulta |
+| **Doble clic en ↻** | Alterna el **refresco rápido**: refresca cada `fastRefreshSeconds` (30 s por defecto, mínimo 15; se cambia en la configuración) en vez de cada `refreshSeconds`, y el botón queda marcado, como la 📌. Otro doble clic vuelve al intervalo normal. No dispara refrescos sueltos de más. Se guarda en `config.json` (`fastRefresh`) y sigue activo tras reiniciar |
 | **Nombre del proveedor** en la tarjeta | Abre su **página de uso** en la web (lleva una flecha ↗) |
 | **Clic derecho** en el icono | Menú con el resumen de cada IA (clic en uno abre su página de uso), *Refrescar ahora*, *Buscar actualizaciones*, *Colocar junto al icono* (olvida la posición guardada y devuelve el panel al icono), configuración, versión y salida |
 
