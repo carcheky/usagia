@@ -38,6 +38,9 @@ function updatePayload(state) {
     version: typeof s.version === 'string' ? s.version : '',
     percent: Number.isFinite(percent) ? Math.max(0, Math.min(100, percent)) : 0,
     error: typeof s.error === 'string' ? s.error : '',
+    // Bajada de versión por cambio de canal: la ventana lo dice claro.
+    downgrade: s.downgrade === true,
+    channel: s.channel === 'stable' || s.channel === 'beta' ? s.channel : '',
   };
 }
 
@@ -243,12 +246,15 @@ function register(hooks = {}) {
   const checkUpdates = typeof hooks.checkUpdates === 'function' ? hooks.checkUpdates : null;
   // El estado de la actualizacion (lo lleva el proceso principal).
   setUpdateStateHook(hooks.updateState);
+  // Cambiar de canal: descarga la ultima version de ese canal (proceso principal).
+  const switchChannel = typeof hooks.switchChannel === 'function' ? hooks.switchChannel : null;
 
   ipcMain.handle('settings:get', () => snapshot());
 
-  ipcMain.handle('settings:save', (_event, payload) => {
+  ipcMain.handle('settings:save', async (_event, payload) => {
     const accounts = sanitizeAccounts(payload?.accounts);
     const patch = { accounts, ...generalPatch(payload?.general) };
+    const previousChannel = config.load().updateChannel;
     try {
       config.save(patch);
     } catch (err) {
@@ -256,7 +262,19 @@ function register(hooks = {}) {
       return { ok: false, error: err.message, accounts };
     }
     onSaved();
-    return { ok: true, accounts };
+    const result = { ok: true, accounts };
+    // Solo si el canal CAMBIA de verdad (no en cada guardado) y es uno
+    // explicito: `auto` no instala nada, sigue la regla del mismo tipo.
+    const channel = patch.updateChannel;
+    if (switchChannel && channel && channel !== previousChannel && (channel === 'stable' || channel === 'beta')) {
+      try {
+        result.channelSwitch = await switchChannel(channel);
+      } catch (err) {
+        // Un fallo al buscar no puede deshacer lo guardado.
+        result.channelSwitch = { available: false, channel, error: err.message };
+      }
+    }
+    return result;
   });
 
   ipcMain.handle('settings:test', (_event, payload) => test(payload));

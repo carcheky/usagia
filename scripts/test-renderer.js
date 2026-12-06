@@ -1600,6 +1600,35 @@ t.check('la funcion pura de la zona de actualizaciones', () => {
   assert.strictEqual(raro.texto, '');
 });
 
+t.check('bajada de version por cambio de canal: lo dice claro y avisa de los ajustes nuevos', () => {
+  const zona = loadSettings().context.zonaActualizacion;
+  const lista = zona({ phase: 'ready', version: '1.1.0', percent: 100, downgrade: true, channel: 'stable' });
+  assert.strictEqual(lista.visible, true);
+  assert.strictEqual(lista.disabled, false);
+  assert.strictEqual(lista.texto, 'Bajar ahora y reiniciar');
+  assert.ok(lista.estado.includes('Bajar a v1.1.0 (la última del canal Estable)'), lista.estado);
+  assert.ok(/no entender los ajustes nuevos/.test(lista.estado), lista.estado);
+  assert.ok(/se conserva/.test(lista.estado), lista.estado);
+  const bajando = zona({ phase: 'downloading', version: '1.1.0', percent: 30, downgrade: true, channel: 'stable' });
+  assert.ok(bajando.estado.includes('Bajar a v1.1.0 (la última del canal Estable)'), bajando.estado);
+  const pendiente = zona({ phase: 'available', version: '1.1.0', downgrade: true, channel: 'stable' });
+  assert.ok(pendiente.estado.includes('Bajar a v1.1.0 (la última del canal Estable)'), pendiente.estado);
+  // Sin bajada (p. ej. a beta desde una estable) se queda el texto de siempre, con el canal.
+  const subida = zona({ phase: 'ready', version: '1.2.0-beta.0003', percent: 100, channel: 'beta' });
+  assert.strictEqual(subida.texto, 'Instalar ahora y reiniciar');
+  assert.ok(/1\.2\.0-beta\.0003/.test(subida.estado) && /canal Beta/.test(subida.estado), subida.estado);
+});
+t.check('mensajes al guardar un cambio de canal: bajada, ya tienes la ultima, sin binario, error', () => {
+  const msg = loadSettings().context.mensajeCambioCanal;
+  assert.strictEqual(msg(undefined), null, 'sin cambio de canal no hay mensaje');
+  const bajada = msg({ available: true, downgrade: true, channel: 'stable', latest: { version: '1.1.0' } });
+  assert.ok(/v1\.1\.0.*canal Estable.*más antigua/.test(bajada.texto), bajada.texto);
+  assert.ok(/Descargando v1\.2\.0-beta\.0003.*canal Beta/.test(msg({ available: true, downgrade: false, channel: 'beta', latest: { version: '1.2.0-beta.0003' } }).texto));
+  assert.strictEqual(msg({ available: false, upToDate: true, channel: 'stable' }).texto, 'Ya tienes la última del canal Estable.');
+  const sin = msg({ available: false, noBinary: true, channel: 'stable' });
+  assert.ok(/ninguna versión con instalador/.test(sin.texto) && sin.error === false, sin.texto);
+  assert.strictEqual(msg({ available: false, channel: 'stable', error: 'sin red' }).error, true);
+});
 t.check('si el binario no se puede actualizar solo, el boton sale pero deshabilitado', async () => {
   const world = loadSettings({
     update: { phase: 'ready', version: '1.2.3', percent: 100, error: '' },

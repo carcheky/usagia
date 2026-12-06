@@ -458,6 +458,85 @@ t.check('429 o error de red: sin actualizacion y con el error', async () => {
 });
 
 
+/* ------------------------------------- cambiar de canal: la ultima del canal */
+
+t.section('checkChannelSwitch (cambiar de canal instala la ultima de ese canal, aunque sea una bajada):');
+
+t.check('a stable con la beta 1.2.0-beta.0003 instalada -> ofrece la estable 1.1.0 (BAJADA)', async () => {
+  t.mockFetch(() => ({ body: [rel('1.2.0-beta.0003'), rel('1.1.0'), rel('1.0.0')] }));
+  const result = await updates.checkChannelSwitch('1.2.0-beta.0003', 'stable', WIN);
+  assert.strictEqual(result.available, true);
+  assert.strictEqual(result.downgrade, true);
+  assert.strictEqual(result.latest.version, '1.1.0');
+  assert.strictEqual(result.channel, 'stable');
+  assert.ok(result.latest.assets.length > 0, 'trae los ficheros para bajar');
+});
+
+t.check('a beta con la estable 1.1.0 instalada -> ofrece la ultima beta (subida, sin bajada)', async () => {
+  t.mockFetch(() => ({ body: [rel('1.2.0-beta.0003'), rel('1.2.0-beta.0002'), rel('1.1.0')] }));
+  const result = await updates.checkChannelSwitch('1.1.0', 'beta', WIN);
+  assert.strictEqual(result.available, true);
+  assert.strictEqual(result.downgrade, false);
+  assert.strictEqual(result.latest.version, '1.2.0-beta.0003');
+});
+
+t.check('a beta con una beta MAS NUEVA instalada que la ultima publicada -> tambien es una bajada', async () => {
+  t.mockFetch(() => ({ body: [rel('1.2.0-beta.0003')] }));
+  const result = await updates.checkChannelSwitch('1.2.0-beta.0005', 'beta', WIN);
+  assert.strictEqual(result.available, true);
+  assert.strictEqual(result.downgrade, true);
+});
+
+t.check('si la ultima del canal ya es la instalada -> nada que ofrecer (idempotente)', async () => {
+  t.mockFetch(() => ({ body: [rel('1.1.0'), rel('1.0.0')] }));
+  const result = await updates.checkChannelSwitch('1.1.0', 'stable', WIN);
+  assert.strictEqual(result.available, false);
+  assert.strictEqual(result.latest, null);
+  assert.strictEqual(result.upToDate, true);
+  assert.strictEqual(result.noBinary, false);
+  assert.strictEqual(result.error, null);
+});
+
+t.check('elige la ultima release CON binario del sistema (la recien creada sin adjuntos no vale)', async () => {
+  const sinBinario = { ...rel('1.1.1'), assets: [] };
+  t.mockFetch(() => ({ body: [sinBinario, rel('1.1.0')] }));
+  const result = await updates.checkChannelSwitch('1.2.0-beta.0003', 'stable', WIN);
+  assert.strictEqual(result.latest.version, '1.1.0');
+});
+
+t.check('canal sin ninguna release con binario -> noBinary, sin error', async () => {
+  t.mockFetch(() => ({ body: [{ ...rel('1.1.0'), assets: [] }, rel('1.2.0-beta.0003')] }));
+  const result = await updates.checkChannelSwitch('1.2.0-beta.0003', 'stable', WIN);
+  assert.strictEqual(result.available, false);
+  assert.strictEqual(result.noBinary, true);
+  assert.strictEqual(result.error, null);
+  t.mockFetch(() => ({ body: [rel('1.1.0')] }));
+  const vacio = await updates.checkChannelSwitch('1.1.0', 'beta', WIN);
+  assert.strictEqual(vacio.noBinary, true, 'un canal sin releases tampoco es un error');
+  assert.strictEqual(vacio.error, null);
+});
+
+t.check('a auto no se busca nada (sigue la regla del mismo tipo)', async () => {
+  t.forbidFetch();
+  const result = await updates.checkChannelSwitch('1.2.0-beta.0003', 'auto', WIN);
+  assert.strictEqual(result.available, false);
+  assert.strictEqual(result.error, null);
+});
+
+t.check('429, red caida y version local invalida: sin oferta y con el error', async () => {
+  t.mockFetch(() => ({ status: 429, body: { message: 'API rate limit exceeded' } }));
+  const limitado = await updates.checkChannelSwitch('1.2.0-beta.0003', 'stable', WIN);
+  assert.strictEqual(limitado.available, false);
+  assert.ok(limitado.error.includes('rate limit'), limitado.error);
+  t.mockFetch(() => {
+    throw new Error('network down');
+  });
+  const caido = await updates.checkChannelSwitch('1.2.0-beta.0003', 'stable', WIN);
+  assert.ok(caido.error.includes('network down'), caido.error);
+  t.forbidFetch();
+  const mala = await updates.checkChannelSwitch('invalid', 'stable', WIN);
+  assert.strictEqual(mala.error, 'versión local no válida');
+});
 t.section('releaseHasPlatformAsset (¿ya salió el binario del sistema?):');
 
 t.check('reconoce los binarios de cada sistema', () => {
@@ -572,6 +651,14 @@ t.check('porcentaje entero y acotado', () => {
 /* ------------------------------------------------------ installScript */
 
 t.section('installScript (instalador silencioso de Windows):');
+
+t.check('el instalador no compara versiones: una BAJADA se instala igual que una subida', () => {
+  const sube = updateInstall.installScript({ installer: 'C:\\u\\Setup-1.2.0.exe', exe: 'C:\\app\\Usagia.exe', version: '1.2.0' });
+  const baja = updateInstall.installScript({ installer: 'C:\\u\\Setup-1.1.0.exe', exe: 'C:\\app\\Usagia.exe', version: '1.1.0' });
+  assert.strictEqual(baja.replace(/1\.1\.0/g, 'X'), sube.replace(/1\.2\.0/g, 'X'), 'mismo guion salvo el nombre del instalador');
+  assert.ok(baja.includes('start /wait "" "C:\\u\\Setup-1.1.0.exe" /S --updated'), 'silencioso, sin parametro de version');
+  assert.ok(!/\b(?:downgrade|version|ver)\b/i.test(baja.replace(/Setup-1\.1\.0/g, '')), 'sin comprobaciones de version');
+});
 
 const updateInstall = require(path.join(__dirname, '..', 'src', 'main', 'update-install'));
 

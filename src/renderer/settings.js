@@ -60,32 +60,70 @@ function setStatus(text, kind = '') {
  * @param {object} update {phase, version, percent, error}
  * @returns {{visible: boolean, disabled: boolean, texto: string, estado: string}}
  */
+const CHANNEL_LABELS = { stable: 'Estable', beta: 'Beta', auto: 'Automático' };
+
+/**
+ * Lo que se le dice al usuario al guardar un cambio de canal (función pura).
+ * @param {object} [cambio] `channelSwitch` que devuelve el guardado
+ * @returns {{texto: string, error: boolean}|null} null si no hubo cambio de canal
+ */
+function mensajeCambioCanal(cambio) {
+  if (!cambio) return null;
+  const canal = `canal ${CHANNEL_LABELS[cambio.channel] || cambio.channel}`;
+  if (cambio.error) return { texto: `No se pudo buscar la última del ${canal}: ${cambio.error}.`, error: true };
+  if (cambio.noBinary) {
+    return { texto: `El ${canal} no tiene ninguna versión con instalador para este sistema.`, error: false };
+  }
+  if (cambio.upToDate) return { texto: `Ya tienes la última del ${canal}.`, error: false };
+  if (cambio.available && cambio.latest) {
+    return {
+      texto: cambio.downgrade
+        ? `Bajando a v${cambio.latest.version}, la última del ${canal} (es una versión más antigua).`
+        : `Descargando v${cambio.latest.version}, la última del ${canal}.`,
+      error: false,
+    };
+  }
+  return null;
+}
+
 function zonaActualizacion(update) {
   const phase = (update && update.phase) || 'idle';
   const version = (update && update.version) || '';
   const percent = Number(update && update.percent) || 0;
   const error = (update && update.error) || '';
+  // Cambio de canal: «la última del canal X». Si es MÁS ANTIGUA que la
+  // instalada es una bajada de versión y se dice sin rodeos.
+  const canal = update && update.channel ? `canal ${CHANNEL_LABELS[update.channel] || update.channel}` : '';
+  const bajada = Boolean(update && update.downgrade && version);
+  const bajarA = bajada ? `Bajar a v${version} (la última del ${canal})` : '';
+  const AVISO_BAJADA =
+    ' Una versión antigua puede no entender los ajustes nuevos: tu configuración se conserva, pero lo nuevo se ignora.';
   switch (phase) {
     case 'ready':
+      if (bajada) {
+        return { visible: true, disabled: false, texto: 'Bajar ahora y reiniciar', estado: `${bajarA}.${AVISO_BAJADA}` };
+      }
       return {
         visible: true,
         disabled: false,
         texto: 'Instalar ahora y reiniciar',
-        estado: version ? `v${version} lista para instalar` : 'Lista para instalar',
+        estado: version ? `v${version} lista para instalar${canal ? ` (la última del ${canal})` : ''}` : 'Lista para instalar',
       };
     case 'downloading':
       return {
         visible: true,
         disabled: true,
         texto: `Descargando ${Math.round(percent)} %`,
-        estado: version ? `Descargando v${version}` : 'Descargando…',
+        estado: bajada ? `Descargando. ${bajarA}.${AVISO_BAJADA}` : version ? `Descargando v${version}` : 'Descargando…',
       };
     case 'available':
       return {
         visible: false,
         disabled: true,
         texto: '',
-        estado: version
+        estado: bajada
+          ? `${bajarA}: se descargará en segundo plano.${AVISO_BAJADA}`
+          : version
           ? `Hay una actualización disponible (v${version}): se descargará en segundo plano.`
           : 'Hay una actualización disponible: se descargará en segundo plano.',
       };
@@ -404,8 +442,14 @@ document.getElementById('save').addEventListener('click', async () => {
     }
     state.accounts = result.accounts || [];
     render();
-    setStatus('Guardado', 'ok');
-    setTimeout(() => setStatus(''), 2500);
+    const cambio = mensajeCambioCanal(result.channelSwitch);
+    setStatus(cambio ? `Guardado. ${cambio.texto}` : 'Guardado', cambio && cambio.error ? 'error' : 'ok');
+    if (result.channelSwitch) {
+      // El cambio de canal deja una descarga en marcha (o nada): se repinta la zona.
+      const data = await window.usagiaSettings.get();
+      pintarUpdate(data && data.update, data && data.autoUpdate);
+    }
+    setTimeout(() => setStatus(''), cambio ? 6000 : 2500);
   } catch (err) {
     setStatus(err?.message || String(err), 'error');
   }

@@ -306,23 +306,7 @@ async function checkForUpdates(currentVersion, channel = 'auto', ctx = {}) {
 
     return {
       available,
-      latest: available
-        ? {
-            version: latestV.raw.replace(/^v/, ''),
-            tag: latestRelease.tag_name,
-            url: latestRelease.html_url,
-            publishedAt: latestRelease.published_at,
-            prerelease: latestRelease.prerelease,
-            body: latestRelease.body || '',
-            // Los ficheros de la release: con ellos se puede bajar e instalar
-            // sin pasar por el navegador.
-            assets: (latestRelease.assets || []).map((asset) => ({
-              name: asset.name,
-              size: asset.size,
-              url: asset.browser_download_url,
-            })),
-          }
-        : null,
+      latest: available ? describeRelease(latestRelease) : null,
       current,
       channel: effective,
       // Versión publicada cuyo binario para este sistema aún no ha salido:
@@ -335,6 +319,65 @@ async function checkForUpdates(currentVersion, channel = 'auto', ctx = {}) {
   }
 }
 
+/**
+ * La release en la forma que usa el resto de la app (versión, enlace y los
+ * ficheros que se pueden bajar e instalar sin pasar por el navegador).
+ */
+function describeRelease(release) {
+  const v = parseVersion(release.tag_name);
+  return {
+    version: v.raw.replace(/^v/, ''),
+    tag: release.tag_name,
+    url: release.html_url,
+    publishedAt: release.published_at,
+    prerelease: release.prerelease,
+    body: release.body || '',
+    assets: (release.assets || []).map((asset) => ({
+      name: asset.name,
+      size: asset.size,
+      url: asset.browser_download_url,
+    })),
+  };
+}
+/**
+ * Cambiar de canal en Configuración: ofrece la ÚLTIMA versión publicada de ese
+ * canal (con binario para este sistema), sea más nueva o más antigua que la
+ * instalada. Una más antigua es una BAJADA de versión deliberada
+ * (`downgrade: true`): el usuario eligió salir de las betas (o entrar en
+ * ellas) y la última de su canal es lo que pidió.
+ *
+ * `auto` no instala nada: sigue la regla de «mismo tipo que la instalada,
+ * solo más nuevas» (`checkForUpdates`). Si la última del canal ya es la
+ * instalada, no hay nada que ofrecer (`upToDate`); si ninguna release del canal
+ * trae binario del sistema, `noBinary` (no es un error).
+ *
+ * @param {string} currentVersion - versión instalada (sin "v")
+ * @param {'auto'|'stable'|'beta'} channel - canal elegido
+ * @param {{platform?: string}} ctx
+ * @returns {Promise<{available: boolean, latest: object|null, downgrade: boolean, upToDate: boolean, noBinary: boolean, channel: string, error: string|null}>}
+ */
+async function checkChannelSwitch(currentVersion, channel, ctx = {}) {
+  const none = { available: false, latest: null, downgrade: false, upToDate: false, noBinary: false, channel, error: null };
+  const current = parseVersion(currentVersion);
+  if (!current) return { ...none, error: 'versión local no válida' };
+  if (channel !== 'stable' && channel !== 'beta') return none;
+
+  try {
+    const releases = await fetchReleases();
+    // Solo las que ya traen binario del sistema: la recién creada, sin
+    // adjuntos, no vale (y no se baja a una vieja por esperar a la nueva).
+    const built = filterByChannel(releases, channel).filter((r) => releaseHasPlatformAsset(r, ctx));
+    const latestRelease = findLatest(built);
+    if (!latestRelease) return { ...none, noBinary: true };
+
+    const latestV = parseVersion(latestRelease.tag_name);
+    const order = compareVersions(latestV, current);
+    if (order === 0) return { ...none, upToDate: true };
+    return { ...none, available: true, latest: describeRelease(latestRelease), downgrade: order < 0 };
+  } catch (err) {
+    return { ...none, error: err.message };
+  }
+}
 /**
  * Formatea una versión para mostrar.
  * @param {string} version
@@ -362,6 +405,7 @@ module.exports = {
   findLatest,
   fetchReleases,
   checkForUpdates,
+  checkChannelSwitch,
   formatVersion,
   REPO,
 };

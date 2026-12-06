@@ -805,6 +805,8 @@ t.check('snapshot() lleva el estado de la actualizacion, saneado', () => {
     version: '',
     percent: 0,
     error: '',
+    downgrade: false,
+    channel: '',
   });
 
   // Con hook: el estado llega tal cual.
@@ -814,7 +816,17 @@ t.check('snapshot() lleva el estado de la actualizacion, saneado', () => {
     version: '1.2.3',
     percent: 100,
     error: '',
+    downgrade: false,
+    channel: '',
   });
+
+  // Con marcas de cambio de canal (bajada): llegan saneadas.
+  settings.setUpdateStateHook(() => ({ phase: 'ready', version: '1.1.0', percent: 100, error: '', downgrade: true, channel: 'stable' }));
+  assert.strictEqual(settings.snapshot().update.downgrade, true);
+  assert.strictEqual(settings.snapshot().update.channel, 'stable');
+  settings.setUpdateStateHook(() => ({ phase: 'ready', version: '1.1.0', percent: 100, error: '', downgrade: 'si', channel: 'nightly' }));
+  assert.strictEqual(settings.snapshot().update.downgrade, false);
+  assert.strictEqual(settings.snapshot().update.channel, '');
 
   // Una fase que no existe vuelve a idle; el porcentaje se recorta.
   settings.setUpdateStateHook(() => ({ phase: 'inventado', version: '9', percent: 250, error: 'x' }));

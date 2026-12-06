@@ -314,7 +314,9 @@ async function checkForUpdates({ manual = false, channel } = {}) {
       restoreUpdateState(before);
       console.log(`[usagia] error al buscar actualizaciones: ${result.error}`);
       updateLog(`no se pudo comprobar: ${result.error}`);
-    } else if (!busy) {
+    } else if (!busy && !(state.updateInfo && state.updateInfo.channel === effectiveChannel)) {
+      // (La oferta de un cambio de canal, p. ej. una bajada, sigue en pie
+      // mientras el canal elegido sea ese: la busqueda normal no la borra.)
       // Al cambiar de canal o tras actualizar, el aviso viejo ya no vale. Lo
       // que se esta bajando o ya esta bajado se respeta.
       state.updateInfo = null;
@@ -326,6 +328,45 @@ async function checkForUpdates({ manual = false, channel } = {}) {
     updateLog(`no se pudo comprobar: ${err.message}`);
   }
   broadcast();
+  return result;
+}
+
+/** Marcas de la actualizacion en curso (bajada por cambio de canal) que la ventana ensena. */
+function updateFlags() {
+  const info = state.updateInfo;
+  return info && info.channel ? { downgrade: info.downgrade === true, channel: info.channel } : {};
+}
+
+/**
+ * Cambiar de canal en Configuracion: busca la ULTIMA version de ese canal
+ * (aunque sea mas antigua que la instalada: es una bajada deliberada), la
+ * descarga y la deja lista. No instala sola: la ventana pregunta con
+ * "Instalar ahora", y si se cierra la app se instala segun `updateInstallOnQuit`.
+ *
+ * @param {'stable'|'beta'} channel
+ * @returns {Promise<object>} el resultado de `updates.checkChannelSwitch`
+ */
+async function switchUpdateChannel(channel) {
+  const result = await updates.checkChannelSwitch(currentVersion(), channel, { platform: process.platform });
+  // Lo que ya se esta instalando o bajando no se pisa.
+  if (updateState.phase === 'installing' || downloadInFlight) return result;
+  if (result.error) {
+    updateLog(`no se pudo cambiar de canal a ${channel}: ${result.error}`);
+    return result;
+  }
+  if (!result.available) {
+    // Nada que ofrecer en este canal: el aviso viejo (de otro canal) ya no vale.
+    state.updateInfo = null;
+    updateState = { phase: 'idle', version: '', percent: 0, error: '' };
+    updateLog(`canal ${channel}: ${result.noBinary ? 'ninguna release con instalador para este sistema' : 'ya tienes la ultima'}`);
+    broadcast();
+    return result;
+  }
+  state.updateInfo = { ...result.latest, downgrade: result.downgrade, channel };
+  updateState = { phase: 'available', version: result.latest.version, percent: 0, error: '', downgrade: result.downgrade, channel };
+  updateLog(`canal ${channel}: ${result.downgrade ? 'bajada' : 'subida'} ${currentVersion()} -> ${result.latest.version}`);
+  broadcast();
+  if (autoUpdateSupport().ok) startDownload();
   return result;
 }
 
@@ -370,7 +411,7 @@ function startDownload() {
   try {
     const info = fs.statSync(dest);
     if (asset.size > 0 && info.size === asset.size) {
-      updateState = { phase: 'ready', version: state.updateInfo.version, percent: 100, error: '' };
+      updateState = { phase: 'ready', version: state.updateInfo.version, percent: 100, error: '', ...updateFlags() };
       broadcast();
       return Promise.resolve({ file: dest, bytes: info.size });
     }
@@ -378,7 +419,7 @@ function startDownload() {
     /* no estaba: se baja */
   }
 
-  updateState = { phase: 'downloading', version: state.updateInfo.version, percent: 0, error: '' };
+  updateState = { phase: 'downloading', version: state.updateInfo.version, percent: 0, error: '', ...updateFlags() };
   broadcast();
   console.log(`[usagia] bajando ${asset.name} (${Math.round(asset.size / 1048576)} MB)`);
   updateLog(`bajando ${asset.name} (${asset.size} bytes) desde ${asset.url}`);
@@ -397,7 +438,7 @@ function startDownload() {
       },
     })
     .then((result) => {
-      updateState = { phase: 'ready', version: state.updateInfo.version, percent: 100, error: '' };
+      updateState = { phase: 'ready', version: state.updateInfo.version, percent: 100, error: '', ...updateFlags() };
       console.log(`[usagia] actualización descargada: ${result.file}`);
       updateLog(`descargada: ${result.file} (${result.bytes} bytes)`);
       broadcast();
@@ -1184,6 +1225,8 @@ app.whenReady().then(async () => {
     // «Buscar ahora» de la ventana: la busqueda de siempre, manual y con el
     // canal del desplegable.
     checkUpdates: (channel) => checkForUpdates({ manual: true, channel }),
+    // Cambiar de canal al guardar: baja la ultima de ese canal.
+    switchChannel: (channel) => switchUpdateChannel(channel),
   });
 
   // Modo vista previa: abre la tarjeta con datos reales, fija en pantalla.
