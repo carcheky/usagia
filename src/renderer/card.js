@@ -18,7 +18,7 @@ const MAX_METRICS = 4;
 // Animacion de los datos nuevos: la barra se rellena y los contadores suben
 // desde el valor anterior, para que el salto se VEA (si no, un "16.3 M" que
 // pasa a "16.4 M" cambia sin que nadie lo note).
-const ANIM_MS = 700;
+const ANIM_MS = 1800;
 // El ritmo es "desde el ultimo dato nuevo". Si el contador lleva mas de esto
 // sin moverse (una cache, una ventana de 24 h), el ritmo viejo ya no se
 // enseña: se quedaria pegado toda la tarde.

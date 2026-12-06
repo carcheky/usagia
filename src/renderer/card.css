@@ -239,7 +239,7 @@ body {
   background: var(--ok);
   /* La barra se RELLENA al llegar datos nuevos (card.js la arranca en el
      valor viejo): el salto tiene que verse, no ser un cambio instantaneo. */
-  transition: width 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: width 1.8s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .bar > i.warning {
