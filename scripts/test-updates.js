@@ -368,6 +368,169 @@ t.check('en macOS no hay binario publicado: nunca se avisa', async () => {
 
 /* --------------------------------------------- releaseHasPlatformAsset */
 
+/* ------------------- la beta no salta a la estable que es su mismo codigo */
+
+t.section('checkForUpdates: una release con el MISMO codigo que la instalada no se ofrece en el canal beta:');
+
+// SHAs de 40 hex como los que pone scripts/release.js en `target_commitish`.
+const SHA_A = 'a'.repeat(40);
+const SHA_B = 'b'.repeat(40);
+const SHA_C = 'c'.repeat(40);
+const win = (version) => [{ name: `Usagia-Setup-${version}-win-x64.exe`, size: 100, browser_download_url: `https://x/${version}` }];
+/** Release como la devuelve GET /releases (solo los campos que se usan). */
+const rel = (version, sha) => ({
+  tag_name: `v${version}`,
+  draft: false,
+  prerelease: /-beta\./.test(version),
+  target_commitish: sha,
+  html_url: `https://example.com/${version}`,
+  assets: win(version),
+});
+
+t.check('ultima beta instalada + estable del mismo commit (fast-forward a main) -> en auto NO se ofrece', async () => {
+  t.mockFetch(() => ({ body: [rel('1.1.0', SHA_B), rel('1.1.0-beta.0028', SHA_B), rel('1.1.0-beta.0027', SHA_A)] }));
+  const result = await updates.checkForUpdates('1.1.0-beta.0028', 'auto', { platform: 'win32' });
+  assert.strictEqual(result.channel, 'beta');
+  assert.strictEqual(result.available, false);
+  assert.strictEqual(result.latest, null);
+  assert.strictEqual(result.pendingBuild, null);
+  assert.strictEqual(result.sameCode, '1.1.0', 'dice cual se ha saltado y por que (para el registro)');
+});
+
+t.check('...y tampoco con el canal beta explicito', async () => {
+  t.mockFetch(() => ({ body: [rel('1.1.0', SHA_B), rel('1.1.0-beta.0028', SHA_B)] }));
+  const result = await updates.checkForUpdates('1.1.0-beta.0028', 'beta', { platform: 'win32' });
+  assert.strictEqual(result.available, false);
+});
+
+t.check('beta ANTERIOR + estable del commit de la ultima beta -> se ofrece la estable', async () => {
+  t.mockFetch(() => ({ body: [rel('1.1.0', SHA_B), rel('1.1.0-beta.0028', SHA_B), rel('1.1.0-beta.0027', SHA_A)] }));
+  const result = await updates.checkForUpdates('1.1.0-beta.0027', 'auto', { platform: 'win32' });
+  assert.strictEqual(result.available, true);
+  assert.strictEqual(result.latest.version, '1.1.0');
+  assert.strictEqual(result.sameCode, null);
+});
+
+t.check('ultima beta instalada + estable igual + beta nueva con otro codigo -> se ofrece la beta nueva', async () => {
+  t.mockFetch(() => ({
+    body: [rel('1.2.0-beta.0001', SHA_C), rel('1.1.0', SHA_B), rel('1.1.0-beta.0028', SHA_B)],
+  }));
+  const result = await updates.checkForUpdates('1.1.0-beta.0028', 'auto', { platform: 'win32' });
+  assert.strictEqual(result.available, true);
+  assert.strictEqual(result.latest.version, '1.2.0-beta.0001');
+});
+
+t.check('ultima beta instalada + beta nueva (sin estable) -> se ofrece', async () => {
+  t.mockFetch(() => ({ body: [rel('1.1.0-beta.0029', SHA_C), rel('1.1.0-beta.0028', SHA_B)] }));
+  const result = await updates.checkForUpdates('1.1.0-beta.0028', 'auto', { platform: 'win32' });
+  assert.strictEqual(result.available, true);
+  assert.strictEqual(result.latest.version, '1.1.0-beta.0029');
+});
+
+t.check('ultima beta instalada + estable de OTRO commit -> se ofrece', async () => {
+  t.mockFetch(() => ({ body: [rel('1.1.0', SHA_C), rel('1.1.0-beta.0028', SHA_B)] }));
+  const result = await updates.checkForUpdates('1.1.0-beta.0028', 'auto', { platform: 'win32' });
+  assert.strictEqual(result.available, true);
+  assert.strictEqual(result.latest.version, '1.1.0');
+});
+
+t.check('canal stable EXPLICITO con la ultima beta instalada -> si se ofrece la estable equivalente', async () => {
+  // Quien elige "estable" a mano pide salir del carril de las betas: se le
+  // da el binario estable aunque el codigo sea el mismo.
+  t.mockFetch(() => ({ body: [rel('1.1.0', SHA_B), rel('1.1.0-beta.0028', SHA_B)] }));
+  const result = await updates.checkForUpdates('1.1.0-beta.0028', 'stable', { platform: 'win32' });
+  assert.strictEqual(result.available, true);
+  assert.strictEqual(result.latest.version, '1.1.0');
+});
+
+t.check('estable instalada + estable nueva -> se ofrece (la regla no afecta a las estables)', async () => {
+  t.mockFetch(() => ({ body: [rel('1.1.1', SHA_C), rel('1.1.0', SHA_B)] }));
+  const result = await updates.checkForUpdates('1.1.0', 'auto', { platform: 'win32' });
+  assert.strictEqual(result.channel, 'stable');
+  assert.strictEqual(result.available, true);
+  assert.strictEqual(result.latest.version, '1.1.1');
+});
+
+t.check('sin SHA fiable (nombre de rama, vacio, o la instalada no esta en la lista) -> se ofrece como siempre', async () => {
+  // Las betas v1.0.0-beta.0001..0010 se publicaron con target_commitish
+  // "beta" (el nombre de la rama): no dice que codigo llevan. Ante la duda se
+  // ofrece: reinstalar lo mismo es inocuo; no ofrecer podria dejar a alguien
+  // atascado para siempre.
+  const casos = [
+    [rel('1.1.0', 'main'), rel('1.1.0-beta.0028', 'main')],
+    [rel('1.1.0', SHA_B), rel('1.1.0-beta.0028', 'beta')],
+    [rel('1.1.0', undefined), rel('1.1.0-beta.0028', SHA_B)],
+    [rel('1.1.0', SHA_B)],
+  ];
+  for (const body of casos) {
+    t.mockFetch(() => ({ body }));
+    const result = await updates.checkForUpdates('1.1.0-beta.0028', 'auto', { platform: 'win32' });
+    assert.strictEqual(result.available, true, JSON.stringify(body.map((r) => [r.tag_name, r.target_commitish])));
+    assert.strictEqual(result.latest.version, '1.1.0');
+  }
+});
+
+t.check('el SHA se compara sin distinguir mayusculas', async () => {
+  t.mockFetch(() => ({ body: [rel('1.1.0', SHA_B.toUpperCase()), rel('1.1.0-beta.0028', SHA_B)] }));
+  const result = await updates.checkForUpdates('1.1.0-beta.0028', 'auto', { platform: 'win32' });
+  assert.strictEqual(result.available, false);
+});
+
+t.check('429 o error de red no cambian el resultado: sameCode queda null', async () => {
+  t.mockFetch(() => ({ status: 429, body: { message: 'API rate limit exceeded' } }));
+  const limitado = await updates.checkForUpdates('1.1.0-beta.0028', 'auto', { platform: 'win32' });
+  assert.strictEqual(limitado.available, false);
+  assert.strictEqual(limitado.sameCode, null);
+  assert.ok(limitado.error.includes('rate limit'), limitado.error);
+
+  t.mockFetch(() => {
+    throw new Error('network down');
+  });
+  const caido = await updates.checkForUpdates('1.1.0-beta.0028', 'auto', { platform: 'win32' });
+  assert.strictEqual(caido.available, false);
+  assert.strictEqual(caido.sameCode, null);
+  assert.ok(caido.error.includes('network down'), caido.error);
+});
+
+t.section('sameCode y reliableSha (función pura, sin red):');
+
+t.check('la última beta instalada devuelve la estable que se salta; una beta anterior, null', () => {
+  const releases = [rel('1.1.0', SHA_B), rel('1.1.0-beta.0028', SHA_B), rel('1.1.0-beta.0027', SHA_A)];
+  assert.strictEqual(updates.sameCode('1.1.0-beta.0028', releases), '1.1.0');
+  assert.strictEqual(updates.sameCode('1.1.0-beta.0027', releases), null, 'una beta anterior sí se actualiza');
+});
+
+t.check('no aplica si hay una beta más nueva, si no hay beta, o si no hay estable', () => {
+  assert.strictEqual(
+    updates.sameCode('1.1.0-beta.0028', [rel('1.2.0-beta.0001', SHA_C), rel('1.1.0', SHA_B), rel('1.1.0-beta.0028', SHA_B)]),
+    null,
+    'la candidata es una beta, no la estable'
+  );
+  assert.strictEqual(updates.sameCode('1.1.0-beta.0028', [rel('1.1.0', SHA_B)]), null, 'sin beta publicada');
+  assert.strictEqual(updates.sameCode('1.1.0-beta.0028', [rel('1.1.0-beta.0028', SHA_B)]), null, 'sin estable');
+});
+
+t.check('una estable instalada nunca devuelve sameCode', () => {
+  assert.strictEqual(updates.sameCode('1.1.0', [rel('1.1.1', SHA_C), rel('1.1.0', SHA_B)]), null);
+});
+
+t.check('sin SHA fiable no se compara (degradación segura)', () => {
+  assert.strictEqual(updates.sameCode('1.1.0-beta.0028', [rel('1.1.0', 'main'), rel('1.1.0-beta.0028', 'main')]), null);
+  assert.strictEqual(updates.sameCode('1.1.0-beta.0028', [rel('1.1.0', SHA_B), rel('1.1.0-beta.0028', 'beta')]), null);
+  assert.strictEqual(updates.sameCode('1.1.0-beta.0028', [rel('1.1.0', undefined), rel('1.1.0-beta.0028', SHA_B)]), null);
+  assert.strictEqual(updates.sameCode('1.1.0-beta.0028', [rel('1.1.0', SHA_B)]), null, 'la instalada no está en la lista');
+});
+
+t.check('reliableSha solo acepta un SHA de 40 hex y lo devuelve en minúsculas', () => {
+  assert.strictEqual(updates.reliableSha({ target_commitish: SHA_B.toUpperCase() }), SHA_B);
+  assert.strictEqual(updates.reliableSha({ target_commitish: SHA_B }), SHA_B);
+  assert.strictEqual(updates.reliableSha({ target_commitish: 'main' }), null);
+  assert.strictEqual(updates.reliableSha({ target_commitish: 'beta' }), null);
+  assert.strictEqual(updates.reliableSha({ target_commitish: '' }), null);
+  assert.strictEqual(updates.reliableSha({}), null);
+  assert.strictEqual(updates.reliableSha(null), null);
+});
+
 t.section('releaseHasPlatformAsset (¿ya salió el binario del sistema?):');
 
 t.check('reconoce los binarios de cada sistema', () => {
