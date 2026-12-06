@@ -77,6 +77,11 @@ Para añadir o cambiar una cuenta, abre la configuración (⚙):
   DeepSeek). En Claude y Antigravity, **Página del proveedor** abre su página
   de cuenta.
 - **Probar** comprueba que la clave funciona antes de guardar.
+- **▲ ▼** mueven la cuenta arriba o abajo. **El orden de la lista es el del
+  panel, el del tooltip del icono y el del menú**: la primera cuenta sale la
+  primera en todos. El orden se aplica al pulsar **Guardar** (con **Cancelar**
+  se descarta); una cuenta nueva se añade al final y una desactivada conserva su
+  sitio en la lista, aunque no salga en el panel.
 - Si dejas la clave vacía, Usagia la busca sola en tu equipo.
 
 Si una IA no tiene clave, aparece en el panel como *sin credencial*, con una
@@ -100,6 +105,7 @@ En la ventana de configuración (⚙):
 
 | Ajuste | Qué hace |
 |---|---|
+| Cuentas (▲ ▼) | El orden de la lista es el del panel, el tooltip y el menú (ver [Cuentas y proveedores](#cuentas-y-proveedores)) |
 | Actualizar cada (segundos) | Cada cuánto se piden los datos en segundo plano (2 minutos de serie) |
 | Refresco rápido cada (segundos) | El intervalo del refresco rápido que activas con doble clic en ↻ (30 s de serie, mínimo 15) |
 | Modo debug | Guarda un registro detallado para diagnosticar problemas y comprueba actualizaciones al abrir el panel |
