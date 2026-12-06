@@ -17,8 +17,8 @@ consume tokens de IA).
 | 3. Valores verificados (2026-11-15 ~14:35) | 128 |
 | 4. Puntos abiertos (para el otro agente) | 356 |
 | 5. Comportamiento de la app | 407 |
-| 6. El paquete (asar): el fallo que no se veía en desarrollo | 658 |
-| 7. Guiones sueltos que ya funcionan | 700 |
+| 6. El paquete (asar): el fallo que no se veía en desarrollo | 668 |
+| 7. Guiones sueltos que ya funcionan | 710 |
 <!-- fin-índice -->
 
 ## 1. Convención de semántica (lo que más confunde)
@@ -422,6 +422,16 @@ Salida de `npm run probe`, los cuatro proveedores en `ok`:
   dividir por 2 para colocar el puntero.
 - En Windows el tooltip del sistema está limitado a ~127 caracteres: ahí cabe
   el resumen corto de las cuatro IAs; la tarjeta es la vista completa.
+- **El botón de instalar de la ventana de configuración solo sale si hay algo
+  listo.** El estado de la actualización vive en el proceso principal
+  (`updateState` en `src/main/main.js`: `idle` | `available` | `downloading` |
+  `ready` | `installing` | `error`) y la ventana lo recibe en su `snapshot()`
+  (`settings.register({ updateState })`). Con `ready` el botón sale activo; con
+  `downloading` sale desactivado y con el progreso; en los demás casos no sale y
+  se dice qué pasa (la versión disponible o el motivo del fallo). Ojo: si el
+  binario **no se puede actualizar solo** (portable, `.deb` o desarrollo) el
+  botón sale pero deshabilitado; en ese caso la fase `ready` no llega a darse,
+  porque la descarga solo arranca si `autoUpdateSupport().ok`.
 - **El tooltip nativo de Windows se pinta ENCIMA de la tarjeta** (lo vio el
   usuario en su captura del 2026-12-06: tapaba el botón de refrescar, el de
   configuración y el aviso de actualización). Por eso, con la tarjeta a la

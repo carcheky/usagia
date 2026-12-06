@@ -1026,6 +1026,10 @@ app.whenReady().then(async () => {
       startDownload();
       return true;
     },
+    // El estado de la actualización, para que la ventana de configuración
+    // solo enseñe el botón de instalar si hay algo listo (spec
+    // "ajustes-actualizaciones").
+    updateState: () => ({ ...updateState }),
   });
 
   // Modo vista previa: abre la tarjeta con datos reales, fija en pantalla.

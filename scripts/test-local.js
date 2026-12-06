@@ -615,6 +615,45 @@ t.check('el texto del tooltip nativo se vacia con el panel visible y vuelve al c
   assert.strictEqual(tooltip.visibleText('', false), '');
 });
 
+/* ------------------------------- estado de la actualizacion (ventana de ajustes) */
+
+t.section('estado de la actualizacion en la ventana de ajustes:');
+
+t.check('snapshot() lleva el estado de la actualizacion, saneado', () => {
+  // Sin hook: no hay nada que instalar y la ventana no se rompe.
+  settings.setUpdateStateHook(null);
+  assert.deepStrictEqual(settings.snapshot().update, {
+    phase: 'idle',
+    version: '',
+    percent: 0,
+    error: '',
+  });
+
+  // Con hook: el estado llega tal cual.
+  settings.setUpdateStateHook(() => ({ phase: 'ready', version: '1.2.3', percent: 100, error: '' }));
+  assert.deepStrictEqual(settings.snapshot().update, {
+    phase: 'ready',
+    version: '1.2.3',
+    percent: 100,
+    error: '',
+  });
+
+  // Una fase que no existe vuelve a idle; el porcentaje se recorta.
+  settings.setUpdateStateHook(() => ({ phase: 'inventado', version: '9', percent: 250, error: 'x' }));
+  const raro = settings.snapshot().update;
+  assert.strictEqual(raro.phase, 'idle');
+  assert.strictEqual(raro.percent, 100);
+  assert.strictEqual(raro.version, '9');
+  assert.strictEqual(raro.error, 'x');
+
+  // Un estado que no es un objeto no rompe nada.
+  settings.setUpdateStateHook(() => null);
+  assert.strictEqual(settings.snapshot().update.phase, 'idle');
+  settings.setUpdateStateHook(() => 'basura');
+  assert.strictEqual(settings.snapshot().update.phase, 'idle');
+  settings.setUpdateStateHook(null);
+});
+
 t.finish('OK: los modulos locales pasan', () => {
   t.restoreFetch();
   t.removeDir(home);

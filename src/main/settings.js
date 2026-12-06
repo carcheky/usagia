@@ -15,6 +15,42 @@ const { byId } = require('./providers');
 let win = null;
 let onSaved = () => {};
 
+/** Las fases que puede tener la actualizacion (ver src/main/main.js). */
+const UPDATE_PHASES = ['idle', 'available', 'downloading', 'ready', 'installing', 'error'];
+
+/**
+ * De donde lee la ventana el estado de la actualizacion. Lo pone
+ * `register({ updateState })` con el getter del proceso principal.
+ */
+let updateStateHook = null;
+
+/**
+ * El estado de la actualizacion que ve la ventana, saneado: una fase que no
+ * exista vuelve a `idle` y el porcentaje se recorta a 0..100.
+ *
+ * @param {object} state {phase, version, percent, error}
+ */
+function updatePayload(state) {
+  const s = state && typeof state === 'object' ? state : {};
+  const percent = Number(s.percent);
+  return {
+    phase: UPDATE_PHASES.includes(s.phase) ? s.phase : 'idle',
+    version: typeof s.version === 'string' ? s.version : '',
+    percent: Number.isFinite(percent) ? Math.max(0, Math.min(100, percent)) : 0,
+    error: typeof s.error === 'string' ? s.error : '',
+  };
+}
+
+/**
+ * De donde lee la ventana de configuracion el estado de la actualizacion.
+ *
+ * Lo pone `register({ updateState })` (el proceso principal pasa su getter).
+ * Se exporta para poder probarlo sin Electron.
+ */
+function setUpdateStateHook(fn) {
+  updateStateHook = typeof fn === 'function' ? fn : null;
+}
+
 function preloadPath() {
   return path.join(__dirname, '..', 'preload', 'settings-preload.js');
 }
@@ -101,6 +137,9 @@ function snapshot() {
       packaged: Boolean(appRef && appRef.isPackaged),
       env: process.env,
     }),
+    // Y en qué punto está la actualización: sin esto, el botón de instalar
+    // saldría siempre, incluso sin nada que instalar.
+    update: updatePayload(updateStateHook ? updateStateHook() : null),
     configPath: config.configPath(),
   };
 }
@@ -190,6 +229,8 @@ async function test(payload) {
 function register(hooks = {}) {
   onSaved = typeof hooks.onSaved === 'function' ? hooks.onSaved : () => {};
   const applyUpdate = typeof hooks.applyUpdate === 'function' ? hooks.applyUpdate : () => false;
+  // El estado de la actualizacion (lo lleva el proceso principal).
+  setUpdateStateHook(hooks.updateState);
 
   ipcMain.handle('settings:get', () => snapshot());
 
@@ -239,4 +280,14 @@ function register(hooks = {}) {
   ipcMain.handle('settings:applyUpdate', () => ({ ok: Boolean(applyUpdate()) }));
 }
 
-module.exports = { open, get, register, snapshot, test, sanitizeAccounts, generalPatch };
+module.exports = {
+  open,
+  get,
+  register,
+  snapshot,
+  test,
+  sanitizeAccounts,
+  generalPatch,
+  updatePayload,
+  setUpdateStateHook,
+};

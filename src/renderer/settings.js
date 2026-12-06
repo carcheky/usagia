@@ -16,6 +16,7 @@ const updateInstallOnQuitEl = document.getElementById('updateInstallOnQuit');
 const updateChannelEl = document.getElementById('updateChannel');
 const checkNowEl = document.getElementById('checkNow');
 const applyUpdateEl = document.getElementById('applyUpdate');
+const updateStatusEl = document.getElementById('updateStatus');
 const versionInfoEl = document.getElementById('versionInfo');
 
 const state = {
@@ -37,6 +38,105 @@ function providerMeta(id) {
 function setStatus(text, kind = '') {
   statusEl.textContent = text || '';
   statusEl.className = `status ${kind}`.trim();
+}
+
+/* ------------------------------------------------------ actualizaciones */
+
+/**
+ * Que se ve en la zona de actualizaciones, según el estado.
+ *
+ * El botón "Instalar ahora y reiniciar" SOLO sale si hay una actualización
+ * descargada y lista: si no hay nada, un botón que no hace nada (y que al
+ * pulsarlo responde "no hay ninguna actualización lista") hace que la ventana
+ * parezca rota.
+ *
+ *   - `ready`       → el botón, activo.
+ *   - `downloading` → el botón, desactivado y con el progreso.
+ *   - `available`   → sin botón, pero se dice que hay una versión nueva.
+ *   - `error`       → sin botón, y el motivo del fallo.
+ *   - `idle`        → nada (es lo normal: no hay nada que instalar).
+ *
+ * Es una función pura (sin DOM) para poder probarla en Node.
+ *
+ * @param {object} update {phase, version, percent, error}
+ * @returns {{visible: boolean, disabled: boolean, texto: string, estado: string}}
+ */
+function zonaActualizacion(update) {
+  const phase = (update && update.phase) || 'idle';
+  const version = (update && update.version) || '';
+  const percent = Number(update && update.percent) || 0;
+  const error = (update && update.error) || '';
+  switch (phase) {
+    case 'ready':
+      return {
+        visible: true,
+        disabled: false,
+        texto: 'Instalar ahora y reiniciar',
+        estado: version ? `v${version} lista para instalar` : 'Lista para instalar',
+      };
+    case 'downloading':
+      return {
+        visible: true,
+        disabled: true,
+        texto: `Descargando ${Math.round(percent)} %`,
+        estado: version ? `Descargando v${version}` : 'Descargando…',
+      };
+    case 'available':
+      return {
+        visible: false,
+        disabled: true,
+        texto: '',
+        estado: version
+          ? `Hay una actualización disponible (v${version}): se descargará en segundo plano.`
+          : 'Hay una actualización disponible: se descargará en segundo plano.',
+      };
+    case 'error':
+      return {
+        visible: false,
+        disabled: true,
+        texto: '',
+        estado: `No se pudo preparar la actualización${error ? `: ${error}` : ''}.`,
+      };
+    default:
+      return { visible: false, disabled: true, texto: '', estado: '' };
+  }
+}
+
+/** Pinta el botón de instalar y el texto de estado. */
+function pintarUpdate(update, autoUpdate) {
+  const info = zonaActualizacion(update);
+  if (applyUpdateEl) {
+    applyUpdateEl.hidden = !info.visible;
+    // Sin auto-actualización (portable, .deb o desarrollo) el botón no puede
+    // instalar nada: sale deshabilitado y se dice por qué.
+    const puede = Boolean(autoUpdate && autoUpdate.ok);
+    applyUpdateEl.disabled = info.disabled || !puede;
+    applyUpdateEl.textContent = info.texto;
+    applyUpdateEl.title = puede
+      ? ''
+      : 'Este binario no se puede actualizar solo (portable, .deb o desarrollo)';
+  }
+  if (updateStatusEl) updateStatusEl.textContent = info.estado || '';
+}
+
+// El estado de la actualización vive en el proceso principal y puede cambiar
+// con la ventana abierta (una descarga que termina sola, un fallo). La vía
+// más simple sin tocar el preload es PREGUNTAR: se pide el estado cada
+// POLL_MS y se repinta la zona. La ventana se abre poco, así que una IPC
+// cada 1,5 s no se nota.
+const POLL_MS = 1500;
+let pollTimer = null;
+
+function startPoll() {
+  if (pollTimer) return;
+  pollTimer = setInterval(async () => {
+    try {
+      const data = await window.usagiaSettings.get();
+      pintarUpdate(data && data.update, data && data.autoUpdate);
+    } catch {
+      /* la ventana se está cerrando */
+    }
+  }, POLL_MS);
 }
 
 /* --------------------------------------------------------------- cuentas */
@@ -331,6 +431,10 @@ checkNowEl?.addEventListener('click', async () => {
     } else {
       setStatus('Ya tienes la última versión', 'ok');
     }
+    // La búsqueda cambia el estado de la actualización (o la deja como
+    // estaba): se vuelve a pedir para que el botón y el texto estén al día.
+    const data = await window.usagiaSettings.get();
+    pintarUpdate(data && data.update, data && data.autoUpdate);
     setTimeout(() => setStatus(''), 4000);
   } catch (err) {
     setStatus(err?.message || String(err), 'error');
@@ -375,6 +479,10 @@ async function init() {
     updateAutoDownloadEl.checked = general.updateAutoDownload !== false;
     updateInstallOnQuitEl.checked = general.updateInstallOnQuit !== false;
     updateChannelEl.value = general.updateChannel || 'auto';
+    // El estado de la actualización: el botón de instalar solo sale si hay
+    // algo listo.
+    pintarUpdate(data.update, data.autoUpdate);
+    startPoll();
     if (versionInfoEl) {
       const auto = data.autoUpdate;
       const motivo = auto && !auto.ok ? ` · ${auto.reason}` : '';
@@ -383,11 +491,8 @@ async function init() {
         ? `Versión actual: ${version} · se actualiza sola`
         : `Versión actual: ${version} · este binario no se actualiza solo${motivo}`;
     }
-    // Sin auto-actualización, el botón de instalar no tiene nada que hacer.
-    if (applyUpdateEl && !(data.autoUpdate && data.autoUpdate.ok)) {
-      applyUpdateEl.disabled = true;
-      applyUpdateEl.title = 'Este binario no se puede actualizar solo (portable, .deb o desarrollo)';
-    }
+    // Sin auto-actualización, el botón de instalar no tiene nada que hacer
+    // (lo deja desactivado `pintarUpdate`, con el motivo en el title).
     render();
   } catch (err) {
     setStatus(`No se pudo cargar la configuración: ${err?.message || err}`, 'error');

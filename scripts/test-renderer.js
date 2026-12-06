@@ -904,11 +904,15 @@ t.check('con la tarjeta oculta no se pinta nada y sin avisos de mostrar/ocultar 
  * se cargue y pinte el formulario. Se usa para fijar el bloque "General":
  * que enseñe el `hoverMode` guardado y que no quede la casilla que desaparece.
  */
-function loadSettings({ general = {} } = {}) {
+function loadSettings({
+  general = {},
+  update = { phase: 'idle', version: '', percent: 0, error: '' },
+  autoUpdate = { ok: true },
+} = {}) {
   const ids = [
     'accounts', 'empty', 'status', 'refresh', 'hoverDelay', 'hoverMode', 'debug',
     'updateCheck', 'updateAutoDownload', 'updateInstallOnQuit', 'updateChannel',
-    'checkNow', 'applyUpdate', 'versionInfo', 'add', 'save', 'cancel', 'reveal',
+    'checkNow', 'applyUpdate', 'versionInfo', 'updateStatus', 'add', 'save', 'cancel', 'reveal',
   ];
   const byId = {};
   for (const id of ids) {
@@ -940,8 +944,9 @@ function loadSettings({ general = {} } = {}) {
           ...general,
         },
         currentVersion: '0.0.0',
-        autoUpdate: { ok: false, reason: 'prueba' },
+        autoUpdate,
         configPath: '/tmp/config.json',
+        update,
       }),
       save: async (payload) => {
         bridge.saved = payload;
@@ -966,7 +971,7 @@ function loadSettings({ general = {} } = {}) {
     window,
     console: { log: () => {} },
     setTimeout: () => 0,
-    setInterval: () => 0,
+    setInterval: () => 1,
     clearTimeout: () => {},
     Date,
     Math,
@@ -979,7 +984,7 @@ function loadSettings({ general = {} } = {}) {
   vm.createContext(context);
   const code = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'settings.js'), 'utf8');
   vm.runInContext(code, context, { filename: 'settings.js' });
-  return { byId, bridge, window, document };
+  return { byId, bridge, window, document, context };
 }
 
 /** Espera a que termine el `init()` asíncrono de la ventana. */
@@ -1020,6 +1025,91 @@ t.check('el HTML del bloque General no tiene la casilla y explica los dos modos'
   assert.ok(/tooltip/i.test(html), 'se explica el tooltip del sistema');
   assert.ok(/Actualizar cada/.test(html), 'sigue el ajuste de refresco');
   assert.ok(/Modo debug/.test(html), 'sigue el modo debug');
+});
+
+t.section('ventana de configuracion (zona de actualizaciones):');
+
+t.check('sin actualizacion no sale el boton de instalar', async () => {
+  const world = loadSettings({ update: { phase: 'idle', version: '', percent: 0, error: '' } });
+  await settle();
+  assert.strictEqual(world.byId.applyUpdate.hidden, true, 'sin nada que instalar no hay boton');
+  assert.strictEqual(world.byId.updateStatus.textContent, '', 'ni texto de estado');
+});
+
+t.check('con la actualizacion lista el boton sale y se puede pulsar', async () => {
+  const world = loadSettings({ update: { phase: 'ready', version: '1.2.3', percent: 100, error: '' } });
+  await settle();
+  assert.strictEqual(world.byId.applyUpdate.hidden, false, 'el boton sale');
+  assert.strictEqual(world.byId.applyUpdate.disabled, false, 'y se puede pulsar');
+  assert.strictEqual(world.byId.applyUpdate.textContent, 'Instalar ahora y reiniciar');
+});
+
+t.check('mientras se descarga el boton sale pero desactivado, con el progreso', async () => {
+  const world = loadSettings({ update: { phase: 'downloading', version: '1.2.3', percent: 42, error: '' } });
+  await settle();
+  assert.strictEqual(world.byId.applyUpdate.hidden, false);
+  assert.strictEqual(world.byId.applyUpdate.disabled, true, 'no se puede pulsar todavia');
+  assert.ok(/42/.test(world.byId.applyUpdate.textContent), world.byId.applyUpdate.textContent);
+});
+
+t.check('hay una version disponible pero sin descargar: sin boton y con el texto', async () => {
+  const world = loadSettings({ update: { phase: 'available', version: '1.2.3', percent: 0, error: '' } });
+  await settle();
+  assert.strictEqual(world.byId.applyUpdate.hidden, true, 'sin descargar no hay boton de instalar');
+  assert.ok(/1\.2\.3/.test(world.byId.updateStatus.textContent), world.byId.updateStatus.textContent);
+});
+
+t.check('si la preparacion falla, se dice por que y no hay boton', async () => {
+  const world = loadSettings({ update: { phase: 'error', version: '1.2.3', percent: 0, error: 'sin red' } });
+  await settle();
+  assert.strictEqual(world.byId.applyUpdate.hidden, true);
+  assert.ok(/sin red/.test(world.byId.updateStatus.textContent), world.byId.updateStatus.textContent);
+});
+
+t.check('la funcion pura de la zona de actualizaciones', () => {
+  const world = loadSettings();
+  const zona = world.context.zonaActualizacion;
+  assert.strictEqual(typeof zona, 'function', 'la funcion pura existe en el renderer');
+  // Sin estado: nada.
+  const idle = zona({ phase: 'idle' });
+  assert.strictEqual(idle.visible, false);
+  assert.strictEqual(idle.disabled, true);
+  assert.strictEqual(idle.texto, '');
+  assert.strictEqual(idle.estado, '');
+  // Lista: el boton, activo.
+  const lista = zona({ phase: 'ready', version: '1.2.3', percent: 100 });
+  assert.strictEqual(lista.visible, true);
+  assert.strictEqual(lista.disabled, false);
+  assert.strictEqual(lista.texto, 'Instalar ahora y reiniciar');
+  assert.ok(/1\.2\.3/.test(lista.estado), lista.estado);
+  // Descargando: el boton, desactivado y con el progreso.
+  const bajando = zona({ phase: 'downloading', version: '1.2.3', percent: 42 });
+  assert.strictEqual(bajando.visible, true);
+  assert.strictEqual(bajando.disabled, true);
+  assert.ok(/42/.test(bajando.texto), bajando.texto);
+  // Disponible: sin boton, con el texto de la version.
+  const disponible = zona({ phase: 'available', version: '1.2.3' });
+  assert.strictEqual(disponible.visible, false);
+  assert.ok(/1\.2\.3/.test(disponible.estado), disponible.estado);
+  // Error: sin boton, con el motivo.
+  const error = zona({ phase: 'error', version: '1.2.3', error: 'sin red' });
+  assert.strictEqual(error.visible, false);
+  assert.ok(/sin red/.test(error.estado), error.estado);
+  // Un estado raro no rompe nada.
+  const raro = zona(null);
+  assert.strictEqual(raro.visible, false);
+  assert.strictEqual(raro.texto, '');
+});
+
+t.check('si el binario no se puede actualizar solo, el boton sale pero deshabilitado', async () => {
+  const world = loadSettings({
+    update: { phase: 'ready', version: '1.2.3', percent: 100, error: '' },
+    autoUpdate: { ok: false, reason: 'portable' },
+  });
+  await settle();
+  assert.strictEqual(world.byId.applyUpdate.hidden, false, 'hay algo listo: sale');
+  assert.strictEqual(world.byId.applyUpdate.disabled, true, 'pero no se puede instalar');
+  assert.ok(/no se puede actualizar solo/.test(world.byId.applyUpdate.title), world.byId.applyUpdate.title);
 });
 
 t.finish('OK: el renderer pasa');

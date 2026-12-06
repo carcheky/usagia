@@ -2,7 +2,7 @@
 
 > **Última actualización:** 2026-12-06 (Europe/Madrid).
 > **Quién escribe este fichero ahora mismo:** sesión release-preview.
-> Ver [Lo último: el hover tiene un solo ajuste (2026-12-06)](#lo-último-el-hover-tiene-un-solo-ajuste-2026-12-06).
+> Ver [Lo último: el botón de instalar solo sale si hay algo listo (2026-12-06)](#lo-último-el-botón-de-instalar-solo-sale-si-hay-algo-listo-2026-12-06).
 > **Ojo: hay otra sesión activa** en este repo (la del *onboarding* de cuentas, con su
 > propuesta en `openspec/changes/2026-11-16-onboarding-cuentas/`): **no se ha tocado nada
 > suyo**. Este fichero se ha **fusionado**, no reescrito.
@@ -18,39 +18,71 @@
 <!-- índice-de-secciones: generado con `node scripts/docs-metrics.js --index <fichero>` -->
 | Sección | Línea |
 |---|---|
-| Lo último: el hover tiene un solo ajuste (2026-12-06) | 55 |
-| Lo último: el preview de la tarjeta ya enseña los datos (2026-12-06) | 98 |
-| Lo último: la release ya no se crea con los valores por defecto (2026-12-06) | 126 |
-| Lo último: renovar el token caducado de Claude (2026-12-06) | 154 |
-| Lo último: panel de uso: refresco a 30 s, cierre a 6 s, %/h y tooltip (2026-12-06) | 167 |
-| Lo último: refresco y animación al abrir la tarjeta (2026-12-06) | 185 |
-| Lo último: no se avisa de una versión sin binario para el sistema (2026-12-06) | 219 |
-| Lo último: la nota del reparto semanal ya no confunde consumo con cuota (2026-12-06) | 239 |
-| Lo último: botón de refrescar en el pie de la tarjeta (2026-12-06) | 261 |
-| Lo último: enlaces al uso y tokens en la tarjeta (2026-12-06) | 278 |
-| Lo último: Claude sin cuota en el equipo PCCK (2026-12-06) | 316 |
-| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 325 |
-| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 339 |
-| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 367 |
-| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 387 |
-| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 428 |
-| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 467 |
-| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 500 |
-| Resumen en una línea | 522 |
-| Sesiones activas en este repo (2026-11-16 18:45) | 533 |
-| Versiones | 600 |
-| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 632 |
-| Qué funciona (verificado) | 652 |
-| Pendiente / siguiente | 671 |
-| Puntos abiertos y riesgos conocidos | 705 |
-| Límites del entorno de DSH al medir (no son fallos de la app) | 729 |
-| Reparto entre sesiones (acuerdo) | 756 |
-| Cómo mantener este fichero | 778 |
-| Decisiones que son del usuario | 791 |
-| Notas para quien siga | 798 |
-| Retomar (en 5 minutos) | 805 |
-| Actualización automática desde la app (2026-11-16 18:45) | 827 |
+| Lo último: el botón de instalar solo sale si hay algo listo (2026-12-06) | 56 |
+| Lo último: el hover tiene un solo ajuste (2026-12-06) | 87 |
+| Lo último: el preview de la tarjeta ya enseña los datos (2026-12-06) | 130 |
+| Lo último: la release ya no se crea con los valores por defecto (2026-12-06) | 158 |
+| Lo último: renovar el token caducado de Claude (2026-12-06) | 186 |
+| Lo último: panel de uso: refresco a 30 s, cierre a 6 s, %/h y tooltip (2026-12-06) | 199 |
+| Lo último: refresco y animación al abrir la tarjeta (2026-12-06) | 217 |
+| Lo último: no se avisa de una versión sin binario para el sistema (2026-12-06) | 251 |
+| Lo último: la nota del reparto semanal ya no confunde consumo con cuota (2026-12-06) | 271 |
+| Lo último: botón de refrescar en el pie de la tarjeta (2026-12-06) | 293 |
+| Lo último: enlaces al uso y tokens en la tarjeta (2026-12-06) | 310 |
+| Lo último: Claude sin cuota en el equipo PCCK (2026-12-06) | 348 |
+| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 357 |
+| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 371 |
+| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 399 |
+| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 419 |
+| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 460 |
+| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 499 |
+| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 532 |
+| Resumen en una línea | 554 |
+| Sesiones activas en este repo (2026-11-16 18:45) | 565 |
+| Versiones | 632 |
+| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 664 |
+| Qué funciona (verificado) | 684 |
+| Pendiente / siguiente | 703 |
+| Puntos abiertos y riesgos conocidos | 737 |
+| Límites del entorno de DSH al medir (no son fallos de la app) | 761 |
+| Reparto entre sesiones (acuerdo) | 788 |
+| Cómo mantener este fichero | 810 |
+| Decisiones que son del usuario | 823 |
+| Notas para quien siga | 830 |
+| Retomar (en 5 minutos) | 837 |
+| Actualización automática desde la app (2026-11-16 18:45) | 859 |
 <!-- fin-índice -->
+
+## Lo último: el botón de instalar solo sale si hay algo listo (2026-12-06)
+
+**El fallo:** el botón "Instalar ahora y reiniciar" de la ventana de configuración salía
+**siempre**, aunque no hubiera ninguna actualización: al pulsarlo respondía "No hay ninguna
+actualización lista: pulsa Buscar ahora". La ventana recibía la versión y si el binario se podía
+actualizar solo (`autoUpdate`), pero **nada del estado de la actualización**: ese estado vive en el
+proceso principal (`updateState` en `src/main/main.js`, con fases `idle` | `available` |
+`downloading` | `ready` | `installing` | `error`).
+
+**El arreglo** (cambio de OpenSpec
+[2026-12-06-boton-instalar-actualizacion](openspec/changes/2026-12-06-boton-instalar-actualizacion/proposal.md),
+capacidad `ajustes-actualizaciones`):
+
+- El estado llega a la ventana en el `snapshot()` (`settings.register({ updateState })`), saneado:
+  una fase que no exista vuelve a `idle` y el porcentaje se recorta a 0..100. Sin hook, la ventana
+  no se rompe (estado `idle`).
+- La ventana pinta el botón según la fase (`zonaActualizacion()` en `src/renderer/settings.js`, una
+  función pura): `ready` → botón visible y activo; `downloading` → visible pero desactivado, con el
+  progreso ("Descargando 42 %"); `available` → **sin botón** y un texto con la versión disponible;
+  `error` → sin botón y el motivo; `idle` e `installing` → nada.
+- La ventana **se entera sola**: pregunta el estado cada 1,5 s (y al pulsar "Buscar ahora"). Es un
+  sondeo corto en vez de un push: no hay que tocar el preload ni el flujo de la actualización (que
+  está reservado por otra sesión) y la ventana de configuración se abre poco.
+
+**Pruebas:** `scripts/test-local.js` (el payload y el hook del estado, con el saneado) y
+`scripts/test-renderer.js` (la función pura y lo que se ve en la ventana según la fase).
+`npm test` → 13 suites en verde; `npm run lint` limpio.
+
+**Verificado con la app real:** la captura del modo `--settings` sale **sin** el botón (no hay nada
+listo para instalar).
 
 ## Lo último: el hover tiene un solo ajuste (2026-12-06)
 

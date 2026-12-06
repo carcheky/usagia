@@ -233,6 +233,12 @@ input.name {
   margin: 10px 0 0;
 }
 
+/* El atributo `hidden` manda: el botón de instalar solo sale si hay una
+   actualización lista (spec "ajustes-actualizaciones"). */
+[hidden] {
+  display: none !important;
+}
+
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
