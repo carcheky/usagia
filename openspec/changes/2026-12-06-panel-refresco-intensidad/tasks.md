@@ -15,9 +15,9 @@
 
 ## 3. Datos de la última visualización y animación diferida
 
-- [ ] 3.1 Escribir en `scripts/test-renderer.js` (rojo): al abrir se pinta la base, a 1 s se anima hasta los datos actuales, si los datos llegan a los 3 s la animación empieza al llegar, primera apertura sin animación, aperturas con menos de 2 min no mueven la base. Verificar: fallan solo esas pruebas.
-- [ ] 3.2 Añadir `card:shown`/`card:hidden` (`main.js`, `preload.js`) y la lógica de `baseline`/`shownState` en `src/renderer/card.js`. Verificar: pruebas de 3.1 en verde, `npm run lint` limpio y `npm run preview` sin errores.
-- [ ] 3.3 Commit `feat:` de 3.x. Verificar: `git status --porcelain` limpio.
+- [x] 3.1 Escribir en `scripts/test-renderer.js` (rojo): al abrir se pinta la base, a 1 s se anima hasta los datos actuales, si los datos llegan a los 3 s la animación empieza al llegar, primera apertura sin animación, aperturas con menos de 2 min no mueven la base. Verificar: fallan solo esas pruebas.
+- [x] 3.2 Añadir `card:shown`/`card:hidden` (`main.js`, `preload.js`) y la lógica de `baseline`/`shownState` en `src/renderer/card.js`. Verificar: pruebas de 3.1 en verde, `npm run lint` limpio y `npm run preview` sin errores.
+- [x] 3.3 Commit `feat:` de 3.x. Verificar: `git status --porcelain` limpio.
 
 ## 4. Tooltip nativo y `hoverMode`
 

@@ -163,13 +163,22 @@ function show() {
   // cuando cambiaba el tamano del contenido.
   const [width, height] = win.getSize();
   position({ width, height });
+  const wasVisible = win.isVisible();
   win.showInactive();
+  // El renderer enseña primero los datos de la ultima visualizacion y anima al
+  // segundo 1: necesita saber cuando se abre (solo si estaba cerrada; un clic
+  // para fijarla con la tarjeta ya abierta no reinicia nada). El IPC conserva
+  // el orden, asi que llega antes que el `broadcast()` que sigue a show().
+  if (!wasVisible) send('card:shown');
 }
 
 function hide() {
   if (!win) return;
+  const wasVisible = win.isVisible();
   setInteractive(false);
   win.hide();
+  // Lo que se veia al cerrar es la base de la proxima apertura y del %/h.
+  if (wasVisible) send('card:hidden');
 }
 
 function isVisible() {

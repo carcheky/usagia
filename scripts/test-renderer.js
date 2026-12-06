@@ -129,11 +129,42 @@ function loadCard({ noRaf = false } = {}) {
       ts += 50;
     }
   };
-  const bridge = { stateHandler: null, sizes: [], ready: 0, settingsOpened: 0, opened: [], updates: 0, refreshes: 0 };
+  // setTimeout de mentira con tiempo virtual: advance(ms) lo hace correr.
+  const timers = [];
+  let now = 0;
+  let nextTimer = 1;
+  const advance = (ms) => {
+    const target = now + ms;
+    for (;;) {
+      const due = timers.filter((x) => x.at <= target).sort((a, b) => a.at - b.at)[0];
+      if (!due) break;
+      timers.splice(timers.indexOf(due), 1);
+      now = due.at;
+      due.fn();
+    }
+    now = target;
+  };
+  const bridge = {
+    stateHandler: null,
+    shownHandler: null,
+    hiddenHandler: null,
+    sizes: [],
+    ready: 0,
+    settingsOpened: 0,
+    opened: [],
+    updates: 0,
+    refreshes: 0,
+  };
   const window = {
     usagia: {
       onState: (fn) => {
         bridge.stateHandler = fn;
+      },
+      onShown: (fn) => {
+        bridge.shownHandler = fn;
+      },
+      onHidden: (fn) => {
+        bridge.hiddenHandler = fn;
       },
       reportSize: (payload) => bridge.sizes.push(payload),
       ready: () => {
@@ -157,6 +188,16 @@ function loadCard({ noRaf = false } = {}) {
     window,
     console: { log: () => {} },
     setInterval: () => 0,
+    setTimeout: (fn, ms) => {
+      const id = nextTimer;
+      nextTimer += 1;
+      timers.push({ id, at: now + (Number(ms) || 0), fn });
+      return id;
+    },
+    clearTimeout: (id) => {
+      const i = timers.findIndex((x) => x.id === id);
+      if (i >= 0) timers.splice(i, 1);
+    },
     Date,
     Math,
     Number,
@@ -174,7 +215,18 @@ function loadCard({ noRaf = false } = {}) {
     const code = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', file), 'utf8');
     vm.runInContext(code, context, { filename: file });
   }
-  return { card, byId, bridge, frames, flushFrames, render: (payload) => bridge.stateHandler(payload) };
+  return {
+    card,
+    byId,
+    bridge,
+    frames,
+    flushFrames,
+    advance,
+    render: (payload) => bridge.stateHandler(payload),
+    // El proceso principal avisa de que el panel se abre / se cierra.
+    shown: () => bridge.shownHandler && bridge.shownHandler(),
+    hidden: () => bridge.hiddenHandler && bridge.hiddenHandler(),
+  };
 }
 
 function metricsOf(row) {
@@ -712,6 +764,123 @@ t.check('la tarjeta enseña el %/h junto a cada % que sube (no en saldo ni sin b
   assert.strictEqual(metrics[0].querySelector('.metric-rate').textContent, '+10 %/h');
   assert.strictEqual(metrics[1].querySelector('.metric-rate'), null, 'una ventana que baja no tiene ritmo');
   assert.strictEqual(metrics[2].querySelector('.metric-rate'), null, 'el saldo no es consumo de cuota');
+});
+
+/* --------------------------------- datos de la ultima visualizacion */
+
+t.section('datos de la ultima visualizacion y animacion diferida:');
+
+const quota = (pct, updatedAt, extra = {}) =>
+  basePayload(
+    [
+      {
+        id: 'claude',
+        label: 'Claude',
+        status: 'ok',
+        primary: '',
+        metrics: [{ label: 'ventana 5 h', value: `${Math.round(pct * 100)}% usado`, pct, tone: 'ok' }],
+      },
+    ],
+    { updatedAt, ...extra }
+  );
+
+const shownPct = (world) => {
+  const m = metricsOf(findAll(world.byId.rows, '.row')[0])[0];
+  return {
+    width: m.querySelector('.bar').children[0].style.width,
+    text: m.querySelector('.metric-value').textContent,
+    rate: m.querySelector('.metric-rate'),
+  };
+};
+
+const T0 = 1700000000000;
+const MIN = 60 * 1000;
+
+t.check('al abrir se pinta lo de la ultima visualizacion y al segundo 1 se anima hasta lo actual', () => {
+  const world = loadCard();
+  world.render(quota(0.2, T0));
+  world.hidden();
+  world.shown();
+  // Datos mas nuevos llegan justo al abrir (broadcast tras card.show).
+  world.render(quota(0.25, T0 + 3 * MIN));
+  assert.deepStrictEqual([shownPct(world).width, shownPct(world).text], ['20%', '20% usado']);
+  assert.strictEqual(world.frames.length, 0, 'no se anima antes del segundo 1');
+  world.advance(999);
+  assert.strictEqual(shownPct(world).text, '20% usado', 'a 999 ms todavia la base');
+  world.advance(1);
+  // Arranca desde el valor viejo y termina en el nuevo.
+  assert.strictEqual(shownPct(world).text, '20% usado');
+  assert.strictEqual(shownPct(world).width, '20%');
+  world.flushFrames();
+  assert.deepStrictEqual([shownPct(world).width, shownPct(world).text], ['25%', '25% usado']);
+});
+
+t.check('si los datos llegan a los 3 s, la animacion empieza al llegar', () => {
+  const world = loadCard();
+  world.render(quota(0.2, T0));
+  world.hidden();
+  world.shown();
+  world.advance(3000);
+  assert.strictEqual(shownPct(world).text, '20% usado', 'sin datos nuevos se sigue viendo lo anterior');
+  assert.strictEqual(world.frames.length, 0);
+  world.render(quota(0.25, T0 + 3 * MIN));
+  assert.strictEqual(shownPct(world).text, '20% usado', 'al llegar arranca desde la base');
+  assert.ok(world.frames.length > 0, 'la animacion empieza al llegar, no hay que esperar otro segundo');
+  world.flushFrames();
+  assert.strictEqual(shownPct(world).text, '25% usado');
+});
+
+t.check('primera apertura (sin visualizacion previa): datos actuales y sin animacion', () => {
+  const world = loadCard();
+  world.shown();
+  world.render(quota(0.25, T0));
+  assert.deepStrictEqual([shownPct(world).width, shownPct(world).text], ['25%', '25% usado']);
+  assert.strictEqual(world.frames.length, 0);
+  world.advance(5000);
+  assert.strictEqual(world.frames.length, 0);
+});
+
+t.check('aperturas con menos de 2 min no mueven la base, y con mas de 2 min si', () => {
+  const world = loadCard();
+  world.render(quota(0.2, T0));
+  world.hidden(); // base = 20 % @T0
+
+  world.shown();
+  world.render(quota(0.25, T0 + 1 * MIN));
+  world.advance(1000);
+  world.flushFrames();
+  assert.strictEqual(shownPct(world).text, '25% usado');
+  world.hidden(); // 1 min desde la base: la base sigue siendo 20 %
+
+  world.shown();
+  assert.strictEqual(shownPct(world).text, '20% usado', 'la base sigue siendo la primera');
+  world.render(quota(0.3, T0 + 3 * MIN));
+  world.advance(1000);
+  world.flushFrames();
+  assert.strictEqual(shownPct(world).text, '30% usado');
+  // De 20 % a 30 % en 3 min = +200 %/h contra la base conservada.
+  assert.strictEqual(shownPct(world).rate.textContent, '+200 %/h');
+  world.hidden(); // 3 min desde la base: ahora si se mueve
+
+  world.shown();
+  assert.strictEqual(shownPct(world).text, '30% usado', 'la base paso a ser lo ultimo que se vio');
+  assert.strictEqual(shownPct(world).rate, null, 'la base no lleva ritmo');
+});
+
+t.check('con la tarjeta oculta no se pinta nada y sin avisos de mostrar/ocultar sigue la animacion de siempre', () => {
+  const world = loadCard();
+  world.render(quota(0.2, T0));
+  world.hidden();
+  world.render(quota(0.9, T0 + 10 * MIN)); // llega oculta (carga inicial, forzada)
+  assert.strictEqual(shownPct(world).text, '20% usado', 'oculta, no se repinta');
+
+  // Sin eventos shown/hidden (preview, pruebas viejas) todo es como antes.
+  const plain = loadCard();
+  plain.render(quota(0.2, T0));
+  plain.render(quota(0.25, T0 + 3 * MIN));
+  assert.strictEqual(shownPct(plain).text, '20% usado');
+  plain.flushFrames();
+  assert.strictEqual(shownPct(plain).text, '25% usado');
 });
 
 t.finish('OK: el renderer pasa');
