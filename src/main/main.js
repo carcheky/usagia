@@ -9,6 +9,7 @@ const card = require('./card');
 const cardState = require('./card-state');
 const hover = require('./hover');
 const panelLogic = require('./panel-logic');
+const { createPanelTrace } = require('./panel-trace');
 const instances = require('./instances');
 const settings = require('./settings');
 const availability = require('./availability');
@@ -94,6 +95,17 @@ function orderedResults() {
     })
     .filter((entry) => entry.provider);
 }
+
+/**
+ * Trazas de abrir/cerrar/cierre diferido del panel: en debug.log con el modo
+ * debug, y por consola con --verbose (ver panel-trace.js).
+ */
+const panelTrace = createPanelTrace({
+  isDebug: () => config.load().debug,
+  isVerbose: () => process.argv.includes('--verbose'),
+  logPath: () => path.join(config.userDataDir(), 'debug.log'),
+  append: (file, text) => fs.appendFileSync(file, text, 'utf8'),
+});
 
 /**
  * Escribe los resultados en debug.log si el modo debug esta activo.
@@ -607,6 +619,8 @@ function buildMenu() {
 /* ------------------------------------------------------------------- hover */
 
 let warnedHidden = false;
+// Ultimo motivo trazado de por que el panel sigue abierto (ver handlePointer).
+let lastCloseReason = null;
 let anchorFallback = false;
 
 function currentAnchor() {
@@ -694,26 +708,47 @@ function handlePointer() {
     overCard,
     dragging,
   });
+  // Por que NO se cierra (solo se traza al cambiar, no cada 150 ms).
+  const motivo = !card.isVisible()
+    ? null
+    : cfg.pinned
+      ? 'fijado'
+      : dragging
+        ? 'arrastrando'
+        : overIcon
+          ? 'raton-en-icono'
+          : overCard
+            ? 'raton-en-panel'
+            : 'cierre-pendiente';
+  if (motivo !== lastCloseReason) {
+    lastCloseReason = motivo;
+    if (motivo) panelTrace('estado', { motivo, puntero: point, ancla: rect, ventana: card.bounds() });
+  }
   if (!cerrar) {
     if (hideTimer) {
       clearTimeout(hideTimer);
       hideTimer = null;
+      panelTrace('cierre-cancelado', { motivo });
     }
     return;
   }
   if (!hideTimer) {
+    const delay = Number.isFinite(cfg.hoverCloseDelayMs) ? cfg.hoverCloseDelayMs : 6000;
+    panelTrace('cierre-armado', { ms: delay });
     hideTimer = setTimeout(() => {
       hideTimer = null;
       const pt = screen.getCursorScreenPoint();
-      const again = panelLogic.debeCerrarPorInactividad({
+      const check = {
         pinned: Boolean(config.load().pinned),
         visible: card.isVisible(),
         overIcon: hover.inside(pt, currentAnchor(), 6),
         overCard: hover.inside(pt, card.bounds(), 2),
         dragging: card.isDragging(),
-      });
+      };
+      const again = panelLogic.debeCerrarPorInactividad(check);
+      panelTrace(again ? 'cerrado-por-inactividad' : 'cierre-descartado', check);
       if (again) card.hide();
-    }, Number.isFinite(cfg.hoverCloseDelayMs) ? cfg.hoverCloseDelayMs : 6000);
+    }, delay);
   }
 }
 
@@ -809,10 +844,12 @@ function createTray() {
     // forma explicita de quitarlo sin desfijarlo.
     if (card.isVisible()) {
       console.log('[usagia] panel cerrado con clic');
+      panelTrace('cerrado-con-clic');
       card.hide();
       return;
     }
     console.log('[usagia] panel abierto con clic');
+    panelTrace('abierto-con-clic', { pinned: Boolean(config.load().pinned), ancla: currentAnchor() });
     refreshAnchor().finally(() => {
       card.show();
       broadcast();
@@ -1020,12 +1057,19 @@ app.whenReady().then(async () => {
       return;
     }
     card.setPinned(next);
+    panelTrace('fijar', { pinned: next });
     broadcast();
   });
   // Arrastre del panel desde cualquier punto (posiciones de pantalla en DIP).
-  ipcMain.on('card:drag-start', (_event, point) => card.startDrag(point));
+  ipcMain.on('card:drag-start', (_event, point) => {
+    card.startDrag(point);
+    panelTrace('arrastre-inicio', { arrastrando: card.isDragging() });
+  });
   ipcMain.on('card:drag-move', (_event, point) => card.moveDrag(point));
-  ipcMain.on('card:drag-end', () => card.endDrag());
+  ipcMain.on('card:drag-end', () => {
+    card.endDrag();
+    panelTrace('arrastre-fin');
+  });
   ipcMain.on('card:ready', () => broadcast(true));
   // Boton del aviso de la tarjeta: si ya esta bajada, instala; si no, baja.
   ipcMain.on('card:update', () => {

@@ -630,6 +630,65 @@ t.check('el texto del tooltip nativo se vacia con el panel visible y vuelve al c
 
 /* ------------------------------- estado de la actualizacion (ventana de ajustes) */
 
+t.section('trazas del panel (panel-trace):');
+
+const { createPanelTrace } = require(path.join(root, 'panel-trace'));
+
+function traceWith({ debug, verbose, failAppend = false }) {
+  const files = [];
+  const lines = [];
+  const trace = createPanelTrace({
+    isDebug: () => debug,
+    isVerbose: () => verbose,
+    logPath: () => 'X:/debug.log',
+    append: (file, text) => {
+      if (failAppend) throw new Error('disco lleno');
+      files.push({ file, text });
+    },
+    log: (line) => lines.push(line),
+    now: () => Date.UTC(2026, 11, 6, 17, 29, 26),
+  });
+  return { trace, files, lines };
+}
+
+t.check('panel-trace: con debug escribe una linea JSON en debug.log con el evento y los detalles', () => {
+  const { trace, files, lines } = traceWith({ debug: true, verbose: false });
+  trace('estado', { motivo: 'fijado' });
+  assert.strictEqual(files.length, 1);
+  assert.strictEqual(files[0].file, 'X:/debug.log');
+  assert.ok(files[0].text.endsWith('\n'));
+  assert.deepStrictEqual(JSON.parse(files[0].text), {
+    timestamp: '2026-12-06T17:29:26.000Z',
+    panel: 'estado',
+    motivo: 'fijado',
+  });
+  assert.strictEqual(lines.length, 0, 'sin --verbose no sale por consola');
+});
+
+t.check('panel-trace: con --verbose sale por consola; sin debug ni verbose no hace nada', () => {
+  const v = traceWith({ debug: false, verbose: true });
+  v.trace('cierre-armado', { ms: 1000 });
+  assert.strictEqual(v.files.length, 0);
+  assert.deepStrictEqual(v.lines, ['[usagia] panel cierre-armado {"ms":1000}']);
+  const off = traceWith({ debug: false, verbose: false });
+  off.trace('abierto-con-clic');
+  assert.strictEqual(off.files.length + off.lines.length, 0);
+});
+
+t.check('panel-trace: un detalle llamado panel o timestamp no pisa el evento ni la hora', () => {
+  const { trace, files, lines } = traceWith({ debug: true, verbose: true });
+  trace('estado', { panel: { x: 1 }, timestamp: 'otra' });
+  const entry = JSON.parse(files[0].text);
+  assert.strictEqual(entry.panel, 'estado');
+  assert.strictEqual(entry.timestamp, '2026-12-06T17:29:26.000Z');
+  assert.ok(lines[0].startsWith('[usagia] panel estado '), lines[0]);
+});
+
+t.check('panel-trace: un fallo al escribir no rompe el sondeo del puntero', () => {
+  const { trace } = traceWith({ debug: true, verbose: false, failAppend: true });
+  assert.doesNotThrow(() => trace('cerrado-por-inactividad'));
+});
+
 t.section('estado de la actualizacion en la ventana de ajustes:');
 
 t.check('snapshot() lleva el estado de la actualizacion, saneado', () => {
