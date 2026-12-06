@@ -76,6 +76,7 @@ Esta es la tabla que evita abrir medio repositorio para un cambio de tres línea
 | **Medir las cuotas de verdad (probe)** | [FINDINGS.md §3](../FINDINGS.md) + `npm run probe` + [FINDINGS.md §7](../FINDINGS.md) (los guiones sueltos) | `src/` |
 | **Resolver una credencial que no aparece** | [FINDINGS.md §2](../FINDINGS.md) (cascada) + [README § Cómo se autentican los proveedores](../README.md) + `src/main/credentials.js` + `scripts/test-credentials.js` | `src/renderer/`, pipeline |
 | **Ramas, releases o pipeline** | [README § Releases](../README.md) + [AGENTS.md § Ramas y Releases](../AGENTS.md) + `scripts/release.js` | `STATUS.md` |
+| **Publicar una estable o migrar desde la anterior** | [docs/migracion-estable.md](migracion-estable.md) (checklist §8) + `scripts/test-migracion.js` + `scripts/fixtures/v1.0.0/` | `src/renderer/`, proveedores |
 | **Actualizaciones (canal, aviso)** | [README § Actualizaciones](../README.md) + `src/main/updates.js` + `scripts/test-updates.js` | El resto de proveedores |
 | **Android** | [PLAN-ANDROID.md](../PLAN-ANDROID.md) — es la excepción: el plan **se lee entero** | `src/main/hover.js`, `card.js` |
 | **Revisión de código transversal** | [AGENTS.md § Reglas de la app](../AGENTS.md) + [decisions/0001](decisions/0001-documentacion-para-humanos-y-agentes.md) + el código | `STATUS.md` completo |

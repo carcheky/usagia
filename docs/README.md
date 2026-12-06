@@ -20,6 +20,7 @@
 |---|---|---|---|
 | [METODOLOGIA.md](METODOLOGIA.md) | Dónde se documenta cada cosa, cómo se mide el ahorro y qué se carga en cada tarea | Al empezar a documentar, al elegir qué leer, o si dudas de qué leer | ~3,5 k · corto |
 | [historial.md](historial.md) | Qué se hizo y por qué, fase por fase (lo ya cerrado) | Solo si necesitas el porqué de una decisión pasada. **Por secciones** | largo · por secciones |
+| [migracion-estable.md](migracion-estable.md) | Qué cambia y qué se migra al pasar de la estable v1.0.0 a la siguiente; checklist para publicarla y volver atrás | Antes de fusionar `beta` en `main`, al redactar las notas de la estable o al tocar `config.json`/instalador/actualizador | ~3 k · corto |
 | [decisions/0001](decisions/0001-documentacion-para-humanos-y-agentes.md) | Por qué la documentación vive en `docs/` con índice y carga selectiva (y qué alternativas se descartaron) | Al cuestionar o cambiar el esquema documental | ~1 k · corto |
 | [decisions/0002](decisions/0002-skill-y-reparto-del-contexto.md) | Por qué hay una skill y por qué el estado se separa del historial | Al tocar la skill, `STATUS.md` o el reparto de documentos | ~1 k · corto |
 | [README.md](../README.md) | Qué es la app, cómo se instala y se configura, cómo se añade un proveedor, releases e interacción | Casi cualquier tarea de producto | ~4 k |
