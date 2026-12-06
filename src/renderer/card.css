@@ -200,10 +200,18 @@ body {
   gap: 5px;
 }
 
+/* Dos lineas: etiqueta + valor (con ritmo y reinicio) arriba y la BARRA debajo,
+   de lado a lado. Asi la barra no compite por el ancho con el valor ni con
+   la insignia de ritmo: mide lo mismo con o sin ritmo y durante la
+   actualizacion. La barra va debajo porque se lee primero el dato (nombre y
+   cifra) y la barra lo confirma a golpe de vista; ademas queda pegada a su
+   fila y separada de la etiqueta de la siguiente por el hueco entre metricas. */
 .metric {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 8px;
+  column-gap: 8px;
+  row-gap: 3px;
 }
 
 /* Metrica SIN PORCENTAJE (saldo, tokens, peticiones): no hay barra, solo el
@@ -211,21 +219,22 @@ body {
    "cuota agotada" cuando en realidad no hay porcentaje que representar. */
 .metric.plain .metric-label {
   width: auto;
-  flex: 1;
 }
 
 .metric-label {
   font-size: 11px;
   color: var(--fg-dim);
-  width: 122px;
-  flex: none;
+  grid-row: 1;
+  grid-column: 1;
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .bar {
-  flex: 1;
+  grid-row: 2;
+  grid-column: 1 / -1;
   height: 5px;
   border-radius: 3px;
   background: var(--track);
@@ -274,17 +283,8 @@ body {
   align-items: baseline;
   justify-content: flex-end;
   gap: 6px;
-  flex: none;
-}
-
-/* Hueco del ritmo (%/h): siempre ocupa su ancho, haya ritmo o no, para que la
-   barra (lo unico que se estira) mida lo mismo antes y durante la
-   actualizacion. */
-.metric-slot {
-  display: inline-block;
-  width: 52px;
-  flex: none;
-  text-align: right;
+  grid-row: 1;
+  grid-column: 2;
 }
 
 .metric-reset {

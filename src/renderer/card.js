@@ -512,11 +512,6 @@ function render(payload, previous) {
           valueEl.title = `${metric.label}: ${metric.value} · ${metric.remaining}`;
         }
         right.appendChild(valueEl);
-        // Las metricas con barra reservan SIEMPRE el hueco del ritmo (%/h):
-        // si el ritmo solo ocupara sitio al aparecer, la barra (lo unico que
-        // se estira de la fila) cederia ancho justo mientras se anima.
-        const slot = hasPct ? el('span', 'metric-slot') : null;
-        if (slot) right.appendChild(slot);
         // El ritmo de tokens del ultimo intervalo ("+100 k/min"), para que la
         // diferencia se vea aunque el contador redondee a "16.4 M".
         if (metric.kind === 'tokens') {
@@ -535,7 +530,7 @@ function render(payload, previous) {
             const badge = el('span', 'metric-delta metric-rate', text);
             badge.title = `Ritmo de cuota desde la última visualización (${text.slice(1)})`;
             if (isNewData) highlightFor(badge);
-            slot.appendChild(badge);
+            right.appendChild(badge);
           }
         }
         if (metric.reset) {

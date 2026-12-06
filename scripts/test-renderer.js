@@ -862,7 +862,7 @@ t.check('la tarjeta enseña el %/h junto a cada % que sube (no en saldo ni sin b
 
 /* ------------------------- barras que no se estrechan ni se quedan en un pelo */
 
-t.section('barra durante la actualizacion (startPct y hueco del ritmo):');
+t.section('barra durante la actualizacion (startPct y barra a ancho completo):');
 
 t.check('startPct: si la barra venia casi vacia arranca en un tramo visible', () => {
   assert.ok(rate.startPct(0, 0.5) >= rate.MIN_START_PCT, 'desde 0 no se arranca en un pelo');
@@ -899,7 +899,7 @@ t.check('la barra que venia a 0 arranca con relleno visible y llega al valor nue
   assert.strictEqual(fill.style.width, '40%');
 });
 
-t.check('el ritmo ocupa un hueco que ya existe sin ritmo: la barra no cede ancho', () => {
+t.check('el ritmo va junto al valor y la barra, en su propia linea, no compite con el', () => {
   const world = loadCard();
   const t0 = 1700000000000;
   const datos = (p) => [
@@ -913,22 +913,30 @@ t.check('el ritmo ocupa un hueco que ya existe sin ritmo: la barra no cede ancho
   ];
   world.render(basePayload(datos(0.2), { updatedAt: t0 }));
   let metric = metricsOf(findAll(world.byId.rows, '.row')[0])[0];
-  assert.ok(metric.querySelector('.metric-slot'), 'el hueco existe aunque no haya ritmo');
+  assert.strictEqual(metric.querySelector('.metric-slot'), null, 'ya no hay hueco reservado');
   assert.strictEqual(metric.querySelector('.metric-rate'), null);
 
   world.render(basePayload(datos(0.5), { updatedAt: t0 + 90 * 60 * 1000 }));
   metric = metricsOf(findAll(world.byId.rows, '.row')[0])[0];
-  const slot = metric.querySelector('.metric-slot');
-  assert.ok(slot, 'sigue el hueco');
-  assert.ok(findAll(slot, '.metric-rate').length === 1, 'el ritmo va DENTRO del hueco');
+  const right = metric.querySelector('.metric-right');
+  assert.strictEqual(findAll(right, '.metric-rate').length, 1, 'el ritmo va junto al valor');
+  // La barra es hija directa de la metrica (su propia linea), no de la columna del valor.
+  assert.ok(metric.children.includes(metric.querySelector('.bar')), 'la barra es hija de .metric');
 });
 
-t.check('el CSS: el valor crece si lo pide (min-width) y el hueco tiene ancho fijo', () => {
+t.check('el CSS: la barra ocupa toda la linea y el valor crece si lo pide', () => {
   const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'card.css'), 'utf8');
-  const value = /\.metric-value\s*\{[^}]*\}/.exec(css)[0];
+  const block = (sel) => {
+    const m = new RegExp(`(^|\\n)${sel.replace('.', '\\.')}\\s*\\{([^}]*)\\}`).exec(css);
+    return m ? m[2] : '';
+  };
+  const value = block('.metric-value');
   assert.ok(/min-width:\s*80px/.test(value), 'min-width, no width fijo');
   assert.ok(!/(^|[\s;])width:\s*80px/.test(value), 'sin width fijo de 80 px');
-  assert.ok(/\.metric-slot\s*\{[^}]*width:\s*\d+px/.test(css), 'el hueco del ritmo tiene ancho');
+  assert.ok(/display:\s*grid/.test(block('.metric')), '.metric es una rejilla');
+  assert.ok(/grid-column:\s*1\s*\/\s*-1/.test(block('.bar')), 'la barra ocupa todas las columnas');
+  assert.ok(!/flex:\s*1/.test(block('.bar')), 'la barra ya no es la elastica de la fila');
+  assert.ok(!/metric-slot/.test(css), 'sin hueco reservado');
 });
 
 /* --------------------------------- datos de la ultima visualizacion */
