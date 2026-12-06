@@ -359,7 +359,21 @@ function paint(payload) {
 
 /** Pinta la base (datos de la ultima visualizacion) con el resto del estado al dia. */
 function paintOld() {
-  paint({ ...lastState, updatedAt: baseline.updatedAt, providers: baseline.providers });
+  paint({ ...lastState, updatedAt: baseline.updatedAt, providers: inOrderOf(lastState.providers, baseline.providers) });
+}
+
+/**
+ * Las filas de la base en el ORDEN actual de las cuentas (el de `current`).
+ * La base guarda los datos de la ultima visualizacion, pero si el usuario ha
+ * reordenado las cuentas desde entonces, el orden es el nuevo (la clave es el
+ * id de la cuenta, no la posicion). Lo que no esta en `current` va al final.
+ */
+function inOrderOf(current, old) {
+  const rank = new Map((current || []).map((p, i) => [p.id, i]));
+  return Array.from(old || [])
+    .map((p, i) => ({ p, i }))
+    .sort((a, b) => (rank.has(a.p.id) ? rank.get(a.p.id) : Infinity) - (rank.has(b.p.id) ? rank.get(b.p.id) : Infinity) || a.i - b.i)
+    .map((x) => x.p);
 }
 
 function endOld() {

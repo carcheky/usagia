@@ -445,6 +445,36 @@ t.check('lo que llega del renderer se normaliza: ids unicos, proveedores reales,
   assert.deepStrictEqual(settings.sanitizeAccounts('nada'), []);
 });
 
+t.check('el orden de las cuentas que manda la ventana es el que se guarda, con los ids intactos', () => {
+  const entrada = [
+    { id: 'c3', provider: 'deepseek', label: 'DS' },
+    { id: 'c1', provider: 'minimax', label: 'Trabajo', enabled: false },
+    { id: 'c2', provider: 'claude', label: 'Claude' },
+    { id: 'new-x1', provider: 'minimax', label: 'Nueva' },
+  ];
+  const out = settings.sanitizeAccounts(entrada);
+  assert.deepStrictEqual(out.map((a) => a.id), ['c3', 'c1', 'c2', 'new-x1'], 'ni se reordena ni se cambia un id');
+  // Reordenar de nuevo (otro orden) no cambia ningun id ni etiqueta.
+  const otro = settings.sanitizeAccounts([entrada[2], entrada[3], entrada[0], entrada[1]]);
+  assert.deepStrictEqual(otro.map((a) => a.id), ['c2', 'new-x1', 'c3', 'c1']);
+  assert.deepStrictEqual(otro.map((a) => a.label), ['Claude', 'Nueva', 'DS', 'Trabajo']);
+});
+
+t.check('guardar un orden y volver a leerlo (config.json y snapshot) lo conserva; una cuenta nueva va al final', () => {
+  t.writeFile(config.configPath(), { accounts: [
+    { id: 'a', provider: 'minimax', label: 'A' },
+    { id: 'b', provider: 'claude', label: 'B' },
+    { id: 'c', provider: 'deepseek', label: 'C' },
+  ] });
+  config.invalidate();
+  assert.deepStrictEqual(settings.snapshot().accounts.map((a) => a.id), ['a', 'b', 'c'], 'una config existente conserva su orden');
+  const reordenado = [settings.snapshot().accounts[2], settings.snapshot().accounts[0], settings.snapshot().accounts[1]];
+  config.save({ accounts: settings.sanitizeAccounts([...reordenado, { id: 'new-1', provider: 'minimax', label: 'Nueva' }]) });
+  config.invalidate();
+  assert.deepStrictEqual(settings.snapshot().accounts.map((a) => a.id), ['c', 'a', 'b', 'new-1']);
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(config.configPath(), 'utf8')).accounts.map((a) => a.id), ['c', 'a', 'b', 'new-1']);
+});
+
 t.check('snapshot() lleva catalogo, cuentas, ajustes generales, version y la ruta del fichero', () => {
   t.writeFile(config.configPath(), { refreshSeconds: 77, updateChannel: 'beta', accounts: [{ provider: 'deepseek', label: 'DS' }] });
   config.invalidate();

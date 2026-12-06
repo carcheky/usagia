@@ -21,9 +21,6 @@ const TOOLTIP_MAX = 127;
 // PRIMERA linea del tooltip tiene que empezar por aqui.
 const MARKER = 'Usagia';
 
-// Orden de urgencia: lo que peor esta, primero.
-const TONE_RANK = { critical: 0, warning: 1, ok: 2, neutral: 3 };
-
 /**
  * Nombre corto de una ventana ("ventana 5 h" -> "5 h", "semanal" -> "sem").
  *
@@ -111,24 +108,21 @@ function fitTooltip(lines, max = TOOLTIP_MAX) {
  * @returns {string}
  */
 function buildTooltip(providers, marker = MARKER, max = TOOLTIP_MAX) {
+  // El ORDEN es el que llega: el de las cuentas en Configuracion (la unica
+  // fuente). Aqui no se reordena por urgencia ni por nada: el usuario elige
+  // que cuenta va primera, y esa es la que va en la cabecera.
   const entries = (providers || [])
-    // El `tone` se conserva: es lo que ordena las lineas por urgencia.
     .map((provider) => ({
       label: provider.label,
       text: tooltipLine(provider.result),
-      tone: provider.tone,
     }))
     .filter((entry) => entry.text);
 
-  // Lo mas urgente primero: el proveedor que peor esta, para que se vea
-  // sin tener que leer las cuatro lineas.
-  entries.sort((a, b) => (TONE_RANK[a.tone] ?? 3) - (TONE_RANK[b.tone] ?? 3));
-
   const lines = entries.map((entry) => `${entry.label}: ${entry.text}`);
 
-  // La cabecera lleva el marcador y lo mas urgente, en una sola linea:
-  // asi, si Windows solo enseña la primera, se ve lo que importa; y si las
-  // enseña todas, esta informs de todo.
+  // La cabecera lleva el marcador y la primera cuenta, en una sola linea:
+  // asi, si Windows solo enseña la primera, se ve algo util; y si las
+  // enseña todas, esta informa de todo.
   const head = lines.length ? `${marker} · ${lines[0]}` : marker;
   const rest = lines.slice(1);
 

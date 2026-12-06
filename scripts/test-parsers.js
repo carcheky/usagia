@@ -810,7 +810,9 @@ check('el tooltip EMPIEZA por el marcador (si no, el hover no funciona)', () => 
   assert.ok(muchos.length <= 127, `el tooltip no puede pasar del presupuesto: ${muchos.length}`);
 });
 
-check('el tooltip lleva lo mas urgente en la primera linea', () => {
+check('el tooltip respeta el orden de las cuentas (el de Configuracion), no el de urgencia', () => {
+  // Cambio a proposito (orden de proveedores): antes iba lo mas urgente
+  // primero. Ahora manda el orden que el usuario eligio en Configuracion.
   const texto = tooltip.buildTooltip(
     [
       { label: 'Minimax', result: { status: 'ok', metrics: [{ label: 'ventana 5 h', pct: 0.1 }] }, tone: 'ok' },
@@ -819,8 +821,8 @@ check('el tooltip lleva lo mas urgente en la primera linea', () => {
     tooltip.MARKER,
     127
   );
-  // Claude es el mas gastado: va el primero.
-  assert.ok(texto.indexOf('Claude') < texto.indexOf('Minimax'), texto);
+  assert.ok(texto.indexOf('Minimax') < texto.indexOf('Claude'), texto);
+  assert.ok(texto.startsWith(`${tooltip.MARKER} · Minimax`), `la cabecera es la primera cuenta: ${texto}`);
 });
 
 console.log(failures ? `\nFALLO: ${failures} prueba(s) fallida(s)` : '\nOK: todos los parsers pasan');

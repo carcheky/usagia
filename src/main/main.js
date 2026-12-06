@@ -83,7 +83,10 @@ let lastPointerLog = 0;
 
 /* ------------------------------------------------------------------ datos */
 
-// Cuentas activas (una o varias por proveedor) con su ultimo resultado.
+// Cuentas activas (una o varias por proveedor) con su ultimo resultado, EN EL
+// ORDEN de Configuracion (el del array `accounts`): es la unica fuente del
+// orden de la tarjeta, del tooltip y del menu. Se recorre `instances.list()`,
+// nunca `state.results` (cuyo orden es el de llegada de las respuestas).
 function orderedResults() {
   return instances
     .list()
@@ -564,14 +567,13 @@ function updateTrayIcon() {
 
 function updateTooltip() {
   if (!tray) return;
-  // El tooltip lleva una linea por proveedor, lo mas urgente primero, y
+  // El tooltip lleva una linea por cuenta, EN EL ORDEN de Configuracion, y
   // se recorta al presupuesto de Windows sin partir lineas a medias (ver
   // src/main/tooltip.js).
   const text = tooltip.buildTooltip(
     orderedResults().map(({ instance, result }) => ({
       label: instance.label,
       result,
-      tone: result?.status === 'ok' ? availability.providerTone(result) : 'neutral',
     })),
     MARKER,
     TOOLTIP_MAX
@@ -1175,6 +1177,11 @@ app.whenReady().then(async () => {
         // Cambiar de canal o volver a activar la busqueda debe notarse ya.
         scheduleUpdateCheck();
       }
+      // El orden de las cuentas (y el resto de lo guardado) se aplica YA, con
+      // los datos que hay: el tooltip y la tarjeta se rehacen sin esperar al
+      // refresco (que puede tardar, o ya estar en marcha y no repintar).
+      updateTooltip();
+      broadcast();
       refresh();
     },
     // "Instalar ahora" de la ventana de configuración.
