@@ -106,7 +106,7 @@ En la ventana de configuración (⚙):
 | Buscar actualizaciones automáticamente | Mira si hay versión nueva al arrancar y cada 6 horas |
 | Bajarla en cuanto haya una | Descarga la versión nueva sin preguntar |
 | Instalarla sola al cerrar la app | Instala lo descargado cuando cierras Usagia |
-| Canal de actualización | Automático, solo estables, o también betas |
+| Canal de actualización | Automático (el mismo tipo que tu versión), solo estables o solo betas |
 
 Si dejas un campo vacío, se queda el valor que tenía.
 
@@ -116,8 +116,12 @@ Con el instalador de Windows o el AppImage de Linux, **Usagia se actualiza
 sola**: baja la versión nueva en segundo plano y la instala al cerrarla. Si no
 quieres esperar, el aviso del panel tiene un botón para instalarla ya.
 
-- En *Automático*, una beta te avisa de betas nuevas y una estable solo de
-  estables.
+- **Betas solo avisan de betas; estables solo de estables.** En *Automático*,
+  Usagia mira qué tienes instalado: con una beta te avisa de betas nuevas, y con
+  una estable, de estables nuevas. Una beta nunca salta sola a la estable.
+- Para pasar de una beta a la estable, elige el canal *Estable* en
+  Configuración: te la ofrece como cualquier otra actualización (o instala la
+  estable a mano). Para entrar en las betas desde una estable, elige *Beta*.
 - Puedes buscar a mano cuando quieras: *Buscar actualizaciones* en el menú del
   icono o *Buscar ahora* en la configuración.
 - La versión portable y el `.deb` no se actualizan solos: el aviso te lleva a
