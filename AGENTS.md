@@ -230,3 +230,17 @@ del mismo árbol de subagentes. El canal real es el repo.
 
   Solo una sesión escribe en el repo: **la nueva es la propietaria**. No archives
   la sesión de origen hasta que el usuario lo diga.
+- **Tarea barata y medible, a subagentes muy baratos.** Si una comprobación es
+  barata, objetiva y repetible (contar, verificar un hash, contrastar un
+  manifiesto, revisar que un índice de documentación esté al día, sondear el estado
+  de una release), **no la hagas en la sesión que orquesta**. Delégala en un
+  subagente del modelo más barato disponible y acepta su tabla de datos: así se
+  puede repetir muchas veces sin que la sesión principal pague su historial.
+  - **La sesión principal** decide qué se delega, comprueba el resumen y actúa.
+  - **El subagente solo mide**, con un formato de salida fijo para que sus informes
+    se puedan comparar entre repeticiones:
+
+    | comprobación | resultado | valor |
+    |---|---|---|
+
+  No se delega el criterio ni la decisión: solo la medición.
