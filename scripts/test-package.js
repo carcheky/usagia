@@ -127,6 +127,40 @@ check('el instalador NSIS tiene un nombre compatible con el actualizador de vers
   );
 });
 
+console.log('fusibles de Electron (AUD-10 de docs/auditoria-2026-12-07.md):');
+
+// La app no usa `fork` ni `utilityProcess` ni `file://` (sirve el renderer
+// por app://), asi que estos se pueden apagar sin romper nada. La integridad
+// del asar queda pendiente: sin arrancar el binario no se puede comprobar
+// que siga abriendo (ver el informe).
+check('los fusibles peligrosos van apagados y la app solo carga desde app.asar', () => {
+  assert.deepStrictEqual(
+    {
+      runAsNode: build.electronFuses?.runAsNode,
+      enableNodeOptionsEnvironmentVariable: build.electronFuses?.enableNodeOptionsEnvironmentVariable,
+      enableNodeCliInspectArguments: build.electronFuses?.enableNodeCliInspectArguments,
+      onlyLoadAppFromAsar: build.electronFuses?.onlyLoadAppFromAsar,
+      grantFileProtocolExtraPrivileges: build.electronFuses?.grantFileProtocolExtraPrivileges,
+    },
+    {
+      runAsNode: false,
+      enableNodeOptionsEnvironmentVariable: false,
+      enableNodeCliInspectArguments: false,
+      onlyLoadAppFromAsar: true,
+      grantFileProtocolExtraPrivileges: false,
+    }
+  );
+});
+
+check('ningun codigo de la app depende de RunAsNode (fork/utilityProcess/ELECTRON_RUN_AS_NODE)', () => {
+  const src = path.join(repo, 'src');
+  const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
+  for (const file of walk(src).filter((f) => f.endsWith('.js'))) {
+    const text = fs.readFileSync(file, 'utf8');
+    assert.ok(!/\.fork\(|utilityProcess|ELECTRON_RUN_AS_NODE|loadFile\(|['"`]file:\/\//.test(text), path.relative(repo, file));
+  }
+});
+
 console.log('dependencias (AUD-09 de docs/auditoria-2026-12-07.md):');
 
 /** [mayor, menor, parche] de una version x.y.z. */
