@@ -6,7 +6,8 @@
 > release y qué pasos dar (y cómo volver atrás).
 > **Verificado:** 2026-12-06 · `beta` = `190f0bf` (103 commits sobre `v1.0.0` = `c57d3df`);
 > `node scripts/test-migracion.js`, `node scripts/test-migracion-main.js` y
-> `GITHUB_REF_NAME=main node scripts/release.js --dry-run` (sale `v1.1.0`).
+> `GITHUB_REF_NAME=main node scripts/release.js --dry-run` (sale `v1.1.0`). Corregido el
+> 2026-12-07: ocultado a los 10 s, electron-builder 26.18.0, claves nuevas y riesgos del instalador.
 > **No cubre:** el formato de `config.json` campo a campo (eso es el
 > [README](../README.md) y `src/main/config.js`), ni la semántica de los proveedores
 > ([FINDINGS.md](../FINDINGS.md)).
@@ -19,7 +20,7 @@
 | `config.json` ilegible | **Arreglado** (`fix:`): antes de pisarlo se copia a `config.ilegible-<fecha>.json` | ídem, sección «ilegible» |
 | Cambio de interacción (hover → tooltip) | **Avisar en las notas.** No hay ajuste que migrar | §3 |
 | Llegada de la actualización a v1.0.0 | **Manual, una vez.** v1.0.0 no tiene actualizador | §4 |
-| Instalador (NSIS / portable) | **No hace falta.** Mismo `appId`, `productName` y nombre de artefacto | §5 |
+| Instalador (NSIS / portable) | **No hace falta migrar; avisar de tres riesgos** (anclaje, portable abierta, «para todos los usuarios»). Mismo `appId`, `productName` y nombre de artefacto | §5 |
 | Credenciales y cachés | **No hace falta.** Misma cascada, mismo campo `apiKey`, cachés en memoria por id | §2 |
 | Pipeline | **Funciona**: `v1.1.0`, commitlint 0 errores en los 103 commits | §6 |
 | Arranque con Windows | **No hace falta.** Ninguna de las dos versiones lo registra | §5 |
@@ -54,7 +55,9 @@ primer gesto, sin aviso. Ahora queda `config.ilegible-AAAAMMDD-HHMMSS.json` al l
 **Claves nuevas** (todas con valor por defecto, ninguna obligatoria): `pinned` (`false`),
 `panelPosition` (`null` = junto al icono), `migrations` (`{}`; no hay ninguna pendiente),
 `debug` (`false`), `updateCheck` (`true`), `updateChannel` (`auto`), `updateAutoDownload`
-(`true`), `updateInstallOnQuit` (`true`).
+(`true`), `updateInstallOnQuit` (`true`), `fastRefresh` (`false`; doble clic en ↻) y
+`fastRefreshSeconds` (`30`). Y **por cuenta**: `tooltipWindow` (`auto`; qué ventana de la
+cuota enseña el tooltip).
 
 **Volver a v1.0.0** (comprobado cargando el código de `c57d3df` sobre un fichero de la versión
 nueva): arranca, conserva las cuentas y las claves nuevas, y `showOnHover` vuelve a su
@@ -67,8 +70,8 @@ volver a pegarlas.
 | v1.0.0 | Versión nueva |
 |---|---|
 | Pasar el ratón por el icono **abre la tarjeta** (`showOnHover`, por defecto activo) | Pasar el ratón saca **el tooltip** con el resumen |
-| Clic fija la tarjeta; otro clic la suelta | Clic **abre** el panel; otro clic lo cierra. No se cierra solo |
-| — | Chincheta = siempre encima. El panel se puede arrastrar y recuerda dónde se dejó |
+| Clic fija la tarjeta; otro clic la suelta | Clic **abre** el panel; otro clic lo cierra. Sin chincheta se oculta solo a los 10 s sin el ratón encima; con chincheta no |
+| — | Chincheta = siempre encima. Sin ella, el panel es una ventana normal que otras tapan. Se puede arrastrar y recuerda dónde se dejó |
 | Sin búsqueda de actualizaciones | Pregunta a la API de GitHub al arrancar y cada 6 h, **baja e instala sola** al cerrar (desactivable en Configuración) |
 | Claves en claro en `config.json` | Cifradas con DPAPI al guardar en Configuración |
 | Token de Claude caducado → error | Pide a Claude Code que lo renueve (`claude -p "/usage"`) si está instalado |
@@ -95,15 +98,21 @@ ratón ahora tiene que hacer clic. Va en las notas (§7); no hay ajuste que lo d
 ## 5. Instalador y Windows
 
 `package.json → build` solo cambia en quitar `mac` y subir Electron 38 → 45 y
-electron-builder 25 → 26. Iguales: `appId` `com.usagia.tray`, `productName` `Usagia`,
+electron-builder (la v1.0.0 se compiló con la 26.18.0). Iguales: `appId` `com.usagia.tray`, `productName` `Usagia`,
 `nsis.artifactName` `Usagia-Setup-${version}-${os}-${arch}.exe`, `oneClick:false`,
 `allowToChangeInstallationDirectory`, accesos directos. Por tanto el instalador nuevo:
 reemplaza la instalación anterior en su misma carpeta (misma clave de desinstalación) y
 **no toca `%APPDATA%\Usagia`** (`deleteAppDataOnUninstall` sigue en su valor por defecto,
-`false`). *Sin verificar con binarios reales:* que el asistente cierre la v1.0.0 abierta y
-que no pida administrador (solo lo pedirá si en v1.0.0 se eligió «para todos los usuarios»,
-que `oneClick:false` sin `perMachine` ofrece; entonces también las actualizaciones
-silenciosas siguientes pedirán UAC).
+`false`).
+
+**Riesgos demostrados** (decirlos en las notas, §7):
+
+- **Puede perderse el anclaje** a la barra de tareas o a Inicio: hay que volver a anclarla.
+- **La portable 1.0.0 abierta no la cierra el instalador**: hay que salir de ella antes
+  (clic derecho en el icono → Salir).
+- **«Para todos los usuarios» se vuelve a preguntar**: el asistente (`oneClick:false` sin
+  `perMachine`) ofrece de nuevo la elección; si se elige, pide administrador, y también lo
+  pedirán las actualizaciones silenciosas siguientes.
 
 - **Cuándo se instala sola:** al **cerrar** la app (`before-quit`). Una app de bandeja casi
   nunca se cierra; si el apagado de Windows no llega a disparar `before-quit`, la descarga
@@ -144,12 +153,21 @@ se instala encima de la que tienes y conserva tus cuentas, credenciales y ajuste
 
 ## Si usas una beta
 Seguirás en betas: las betas solo avisan de betas y las estables solo de estables. Para pasar
-a esta versión, elige el canal **Estable** en Configuración: al guardar, Usagia descarga la última\nestable y te pregunta antes de instalarla (o instálala a mano).
+a esta versión, elige el canal **Estable** en Configuración: al guardar, Usagia descarga la última
+estable y te pregunta antes de instalarla (o instálala a mano).
+
+## Antes de instalar
+- Si usas la **portable** 1.0.0, ciérrala antes (clic derecho en el icono → Salir): el
+  instalador no la cierra.
+- Puede que tengas que **volver a anclarla** a la barra de tareas o a Inicio.
+- El asistente vuelve a preguntar si instalar **para todos los usuarios**; si lo eliges,
+  pedirá permisos de administrador (también en las actualizaciones siguientes).
 
 ## Lo que cambia
 - **Pasar el ratón por el icono muestra el resumen; el panel se abre con un clic** y se
-  cierra con otro. Ya no se cierra solo.
-- El panel se puede arrastrar y recuerda su sitio; la chincheta lo deja siempre encima.
+  cierra con otro. Sin la chincheta se oculta solo a los 10 s sin el ratón encima.
+- El panel se puede arrastrar y recuerda su sitio; la chincheta lo deja siempre encima y
+  sin ocultarse. Sin ella es una ventana normal: cualquier otra lo puede tapar.
 - Busca, descarga e instala las actualizaciones sola (se puede desactivar en Configuración).
 - Las credenciales se guardan cifradas al pulsar «Guardar» en Configuración.
 - Renueva sola el token caducado de Claude Code; enlaces a la página de uso de cada proveedor.
