@@ -1,0 +1,27 @@
+# Subidas de parche automaticas (AUD-09 y AUD-11 de docs/auditoria-2026-12-07.md).
+#
+# Electron solo parchea el ultimo *minor* de cada rama: sin esto, la app se
+# quedaba en una 45.x sin los backports de Chromium y V8. Las acciones de CI
+# van fijadas por SHA: Dependabot tambien las sube.
+#
+# Los PR van SIEMPRE a `beta` (AGENTS.md: `main` solo la fusiona el usuario).
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    target-branch: "beta"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "chore"
+    open-pull-requests-limit: 5
+    groups:
+      parches:
+        update-types: ["patch", "minor"]
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    target-branch: "beta"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "ci"

@@ -127,5 +127,34 @@ check('el instalador NSIS tiene un nombre compatible con el actualizador de vers
   );
 });
 
+console.log('dependencias (AUD-09 de docs/auditoria-2026-12-07.md):');
+
+/** [mayor, menor, parche] de una version x.y.z. */
+const triple = (v) => String(v).replace(/^[^\d]*/, '').split('.').map((n) => parseInt(n, 10));
+const atLeast = (v, min) => {
+  const a = triple(v);
+  const b = triple(min);
+  for (let i = 0; i < 3; i += 1) if (a[i] !== b[i]) return a[i] > b[i];
+  return true;
+};
+
+// Electron solo parchea el ultimo *minor* de cada rama: la 45.3.x se quedo sin
+// los backports de Chromium y V8 de la 45.6.1 (2026-12-03). Subir este suelo
+// cuando salga otro parche.
+check('Electron no se queda por debajo del ultimo parche conocido de la rama 45 (45.6.1)', () => {
+  const lock = JSON.parse(fs.readFileSync(path.join(repo, 'package-lock.json'), 'utf8'));
+  const installed = lock.packages['node_modules/electron'].version;
+  assert.ok(atLeast(installed, '45.6.1'), `package-lock.json fija Electron ${installed}`);
+  assert.ok(atLeast(pkg.devDependencies.electron, '45.6.1'), `package.json pide ${pkg.devDependencies.electron}`);
+});
+
+check('Dependabot propone los parches de npm y de las acciones, contra beta', () => {
+  const file = path.join(repo, '.github', 'dependabot.yml');
+  assert.ok(fs.existsSync(file), 'falta .github/dependabot.yml');
+  const text = fs.readFileSync(file, 'utf8');
+  for (const eco of ['npm', 'github-actions']) assert.match(text, new RegExp(`package-ecosystem: "?${eco}"?`));
+  assert.ok((text.match(/target-branch: "?beta"?/g) || []).length >= 2, 'los PR van a beta, nunca a main');
+});
+
 console.log(failures ? `\nFALLO: ${failures} comprobacion(es) fallida(s)` : '\nOK: el paquete esta bien');
 process.exit(failures ? 1 : 0);
