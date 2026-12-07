@@ -384,7 +384,8 @@ async function remoteUsage(ctx, credential) {
   // a mano se va por HTTP, que es mas rápido y no depende de PowerShell.
   const useScript = process.platform === 'win32' && credential.kind === 'desktop';
   if (useScript) {
-    const result = await ps.runScript(SCRIPT, ['-Json', ...desktopArgs()]);
+    // Solo PowerShell 7: el script usa AesGcm, que 5.1 no trae (AUD-13).
+    const result = await ps.runScript(SCRIPT, ['-Json', ...desktopArgs()], undefined, { pwshOnly: true });
     if (!result.ok) {
       const detail = firstLine(result.stderr);
       // El script avisa con "HTTP 401" cuando el token que ha elegido esta

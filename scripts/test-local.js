@@ -1076,6 +1076,45 @@ t.check('un config.json escrito a mano con un intervalo enorme se recorta al lee
   config.invalidate();
 });
 
+t.section('local/ps.js: que shell se usa y que se dice si falta (AUD-13):');
+
+/** Carga ps.js de cero con `execFile` falso: `exists` dice que ejecutables hay. */
+async function runPs(exists, opts) {
+  const cpMod = require('child_process');
+  const real = cpMod.execFile;
+  const calls = [];
+  cpMod.execFile = (file, args, options, cb) => {
+    calls.push(file);
+    setImmediate(() =>
+      exists.includes(file)
+        ? cb(null, '{"ok":true}', '')
+        : cb(Object.assign(new Error(`spawn ${file} ENOENT`), { code: 'ENOENT' }), '', '')
+    );
+  };
+  try {
+    delete require.cache[require.resolve(path.join(root, 'local', 'ps'))];
+    const ps = require(path.join(root, 'local', 'ps'));
+    const result = await ps.runScript('x.ps1', [], 1000, opts);
+    return { result, calls };
+  } finally {
+    cpMod.execFile = real;
+  }
+}
+
+t.check('si no esta pwsh.exe, prueba el siguiente candidato (ENOENT no corta la busqueda)', async () => {
+  const { result, calls } = await runPs(['pwsh']);
+  assert.strictEqual(result.ok, true);
+  assert.deepStrictEqual(calls.slice(0, 2), ['pwsh.exe', 'pwsh']);
+});
+
+t.check('con pwshOnly (Claude Desktop necesita AesGcm) no se cae a Windows PowerShell 5.1 y lo dice claro', async () => {
+  const { result, calls } = await runPs(['powershell.exe'], { pwshOnly: true });
+  assert.strictEqual(result.ok, false);
+  assert.ok(!calls.includes('powershell.exe'), `llamadas: ${calls.join(', ')}`);
+  assert.match(result.stderr, /PowerShell 7/);
+  assert.doesNotMatch(result.stderr, /ENOENT/);
+});
+
 t.section('log-file.appendCapped (AUD-06):');
 
 t.check('anade lineas y, al pasar del tope, rota a <fichero>.1 (una sola copia)', () => {
