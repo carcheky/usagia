@@ -227,9 +227,12 @@ del mismo árbol de subagentes. El canal real es el repo.
      commits, los ids de las sesiones y las trampas conocidas.
   2. Lanza la nueva con un título legible.
   3. **Deja de escribir en el repo** y espera a que el usuario confirme.
+  4. **Al terminar el traspaso, archiva la sesión origen**: `PATCH
+     /api/session/<id>` con el cuerpo `{"archived":true}`. Es reversible con
+     `false` (decisión del usuario el 2026-12-07: se archiva sola, sin esperar
+     confirmación).
 
-  Solo una sesión escribe en el repo: **la nueva es la propietaria**. No archives
-  la sesión de origen hasta que el usuario lo diga.
+  Solo una sesión escribe en el repo: **la nueva es la propietaria**.
 - **Tarea barata y medible, a subagentes muy baratos.** Si una comprobación es
   barata, objetiva y repetible (contar, verificar un hash, contrastar un
   manifiesto, revisar que un índice de documentación esté al día, sondear el estado
