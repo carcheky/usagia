@@ -13,6 +13,7 @@
 | [4](#4-la-clave-de-firma-de-las-actualizaciones) | La clave de firma: custodia y rotación |
 | [5](#5-cómo-se-trabajó) | Método y comprobaciones finales |
 | [6](#6-decisiones-del-usuario-watchdog-e-integridad-asar) | Watchdog de la app instalada e integridad ASAR: diseño, límites y qué comprobar a mano |
+| [7](#7-cambio-de-canal-a-una-versión-sin-firmar-fallo-real-commit-9e9c7b1) | Cambio de canal a una versión sin firmar: el fallo, la corrección y el aviso para el guion de pruebas |
 
 ## 1. Qué hay que hacer antes de subir `beta`
 
@@ -137,3 +138,28 @@ bandeja ni ventanas. Si no responde en 120 s o sale con otro código, **la relea
 3. Matar `Usagia.exe` en el Administrador de tareas: a los ~2 s vuelve sola, y `crash.log` dice «relanzada tras
    una caida (intento 1/3)». Repetirlo 3 veces seguidas: a la 4.ª ya no vuelve y `crash.log` dice «tope».
 4. No sale ninguna ventana de consola al arrancar (el guardián va oculto).
+
+## 7. Cambio de canal a una versión sin firmar (fallo real, commit `9e9c7b1`)
+
+**Lo encontró otra sesión** al escribir el guion de pruebas: al pasar al canal «Estable», la app ofrecía la
+v1.0.0 y después la rechazaba («no está firmada con la clave de Usagia»).
+
+- **Causa (confirmada):** `checkChannelSwitch` solo miraba que hubiera binario. El manifiesto no se comprobaba
+  hasta `startDownload`, después de ofrecer la versión. La v1.0.0 publicada no trae `checksums.txt`, porque es
+  anterior a la firma. Con este código no llegaba a bajarse nada (el manifiesto se valida antes de pedir el
+  instalador), pero se ofrecía una versión imposible de instalar y el aviso acababa en un error poco claro. Con la
+  beta 0034, que no comprueba manifiestos, se habría bajado e instalado sin verificar.
+- **Corrección:** antes de ofrecer, `verifyOffer` baja solo `checksums.txt` y su `.sig` y los valida con la clave
+  fijada. Si no validan, **no se ofrece ni se baja nada** (ni `.part`) y la ventana dice, por ejemplo: «No se
+  cambia de versión: la estable publicada (1.0.0) no lleva manifiesto firmado: no se puede instalar de forma
+  segura; hace falta una estable firmada». Una firma de otra clave o un manifiesto sin firma dicen «no se puede
+  verificar (…)».
+- **Antes / después:** 3 pruebas en rojo (`test-main`: «no se ofrece»; `test-renderer`: la ventana no tenía
+  mensaje) → en verde. Con datos reales y la clave fijada: `v1.0.0` → «NO verificable (sin manifiesto)»;
+  `v1.1.0-beta.0035` → «VERIFICABLE». Eso confirma, de paso, que el secreto `UPDATE_SIGNING_KEY` firma bien en CI.
+- **Cuando haya una estable firmada** (la 1.1.0, publicada con este pipeline), el cambio de canal funciona como
+  siempre: se ofrece, se baja y queda lista (prueba «con una estable FIRMADA se ofrece y se baja»).
+- **Aviso para el guion de pruebas manuales** (lo lleva otra sesión; no lo he tocado). Comportamiento esperado
+  nuevo: con una beta instalada, cambiar a «Estable» mientras la última estable sea la 1.0.0 **no ofrece nada**,
+  la ventana muestra el motivo en rojo, no aparece «Bajar a v1.0.0» y no se descarga ningún fichero. La bajada
+  de la beta 0035 a la 1.0.0 queda rechazada así, limpia.
