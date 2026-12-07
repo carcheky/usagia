@@ -530,6 +530,33 @@ function animateBar(fill, fromPct, toPct) {
   }, planFor(true).startMs);
 }
 
+/** Texto de la cabecera de una cuenta (a la derecha del nombre). */
+function headText(provider) {
+  if (provider.status === 'unconfigured') return 'sin credencial';
+  if (provider.status === 'error') return 'error';
+  if (provider.status === 'pending') return '…';
+  return provider.primary ?? '';
+}
+
+/**
+ * Pone `newText` cuando arranca el movimiento (pasado el destello), con
+ * `oldText` mientras tanto. Sin texto viejo distinto o sin animacion, ya.
+ */
+function deferText(node, oldText, newText) {
+  const plan = planFor(true);
+  if (
+    oldText === null || oldText === undefined || String(oldText) === String(newText) ||
+    typeof requestAnimationFrame !== 'function' || !plan.animate
+  ) {
+    node.textContent = newText;
+    return;
+  }
+  node.textContent = oldText;
+  later(() => {
+    node.textContent = newText;
+  }, plan.startMs);
+}
+
 function animateMetricValue(node, previous, metric) {
   if (!previous || typeof previous.pct !== 'number' || typeof metric.pct !== 'number') {
     node.textContent = metric.value;
@@ -666,17 +693,11 @@ function render(payload, previous) {
     const source = el('span', 'source', provider.source || '');
     head.appendChild(source);
 
-    const value = el(
-      'span',
-      'value',
-      provider.status === 'unconfigured'
-        ? 'sin credencial'
-        : provider.status === 'error'
-          ? 'error'
-          : provider.status === 'pending'
-            ? '…'
-            : provider.primary
-    );
+    const value = el('span', 'value');
+    // La cabecera cambia A LA VEZ que las filas: mientras estas destellan en
+    // su valor viejo, la cabecera tambien ensena el viejo.
+    const oldProvider = isNewData ? (previous.providers || []).find((p) => p.id === provider.id) : null;
+    deferText(value, oldProvider ? headText(oldProvider) : null, headText(provider));
     // El resumen completo, para cuando la columna se recorta.
     value.title = provider.summary || provider.primary || '';
     head.appendChild(value);

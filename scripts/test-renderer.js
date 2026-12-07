@@ -1116,6 +1116,31 @@ t.check('un valor que no cambia no destella', () => {
   assert.strictEqual(world.pendingTimers(), 0);
 });
 
+t.check('la cabecera de la cuenta cambia a la vez que las filas, no durante el destello', () => {
+  const world = loadCard();
+  const t0 = 1700000000000;
+  const conCabecera = (pct, primary) => destacarDatos(1000000, pct, '1.0 M').map((p) => ({ ...p, primary, summary: primary }));
+  world.render(basePayload(conCabecera(0.2, '20% usado'), { updatedAt: t0 }));
+  world.render(basePayload(conCabecera(0.25, '25% usado'), { updatedAt: t0 + 120000 }));
+  const head = () => findAll(world.byId.rows, '.row')[0].querySelector('.value');
+  world.advance(699);
+  assert.strictEqual(valuesOf(world)[1].textContent, '20% usado', 'la fila sigue en el viejo');
+  assert.strictEqual(head().textContent, '20% usado', 'la cabecera tambien sigue en el viejo');
+  world.advance(1);
+  assert.strictEqual(head().textContent, '25% usado', 'a los 700 ms cambia con las filas');
+  world.advance(10000);
+  assert.strictEqual(head().textContent, '25% usado');
+});
+
+t.check('sin animacion (sin requestAnimationFrame) la cabecera sale ya con el valor nuevo', () => {
+  const world = loadCard({ noRaf: true });
+  const t0 = 1700000000000;
+  const conCabecera = (pct, primary) => destacarDatos(1000000, pct, '1.0 M').map((p) => ({ ...p, primary }));
+  world.render(basePayload(conCabecera(0.2, '20% usado'), { updatedAt: t0 }));
+  world.render(basePayload(conCabecera(0.25, '25% usado'), { updatedAt: t0 + 120000 }));
+  assert.strictEqual(findAll(world.byId.rows, '.row')[0].querySelector('.value').textContent, '25% usado');
+});
+
 /* ------------------------- barras que no se estrechan ni se quedan en un pelo */
 
 t.section('barra durante la actualizacion (startPct y barra a ancho completo):');
