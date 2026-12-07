@@ -15,6 +15,14 @@
   llegue a mitad no reinicia la animación. Junto a los tokens aparece el ritmo
   del último intervalo (`+N/min`), que es la diferencia real de consumo desde la
   última medida.
+- **Cabecera: cuenta atrás.** Arriba a la derecha, lo que falta para el
+  siguiente tic del refresco periódico (`nextRefreshAt`, que manda `main.js`;
+  ↻ y el refresco al abrir no lo mueven; el doble clic y guardar ajustes, sí),
+  o «actualizando…». La antigüedad va en el `title`; sale también en el texto,
+  en color de aviso, si `collect()` falló o el dato tiene más de dos intervalos
+  (mínimo 5 min). El fallo de un proveedor se sigue viendo en su fila. El
+  temporizador solo vive entre `card:shown` y `card:hidden`. Probado en Node;
+  *sin mirar en la app*.
 - Sin chincheta se oculta a los 10 s con el ratón fuera del icono y del panel
   (también si no llegó a entrar); si vuelve, la cuenta se cancela, y no cuenta
   mientras se arrastra. Pulsar la chincheta con el panel abierto cancela la
