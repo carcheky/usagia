@@ -140,9 +140,10 @@ function makeElectron(userData) {
       on() {},
     },
     nativeImage: { createFromPath: () => ({ setTemplateImage() {} }) },
+    // Las llamadas van como si vinieran de una pagina de la app (AUD-14).
     ipcMain: {
-      on: (channel, fn) => { fake.ipc[channel] = fn; },
-      handle: (channel, fn) => { fake.handles[channel] = fn; },
+      on: (channel, fn) => { fake.ipc[channel] = (event, ...args) => fn(deLaApp(event), ...args); },
+      handle: (channel, fn) => { fake.handles[channel] = (event, ...args) => fn(deLaApp(event), ...args); },
     },
     shell: { openExternal() {}, openPath() {}, showItemInFolder() {} },
     protocol: { registerSchemesAsPrivileged() {}, handle() {} },
@@ -151,6 +152,11 @@ function makeElectron(userData) {
     safeStorage: { isEncryptionAvailable: () => false },
   };
   return fake;
+}
+
+/** Un evento IPC que viene de una pagina de la app (app://bundle/...). */
+function deLaApp(event) {
+  return event && event.senderFrame ? event : { ...(event || {}), senderFrame: { url: 'app://bundle/card.html' } };
 }
 
 const resolveFilename = Module._resolveFilename;

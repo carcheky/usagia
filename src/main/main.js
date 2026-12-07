@@ -6,6 +6,8 @@ const { app, Tray, Menu, screen, nativeImage, ipcMain, shell, protocol } = requi
 
 const config = require('./config');
 const logFile = require('./log-file');
+// IPC solo de paginas de la app (AUD-14).
+const guard = require('./ipc-guard');
 const card = require('./card');
 const cardState = require('./card-state');
 const hover = require('./hover');
@@ -1281,7 +1283,7 @@ app.whenReady().then(async () => {
 
   registerAppProtocol();
 
-  ipcMain.on('card:size', (_event, size) => {
+  guard.on(ipcMain, 'card:size', (_event, size) => {
     card.resize(size, cardMaxHeight());
     if (process.argv.includes('--verbose') && size?.gear) {
       const bounds = card.bounds();
@@ -1301,21 +1303,21 @@ app.whenReady().then(async () => {
       );
     }
   });
-  ipcMain.on('card:refresh', () => refresh());
+  guard.on(ipcMain, 'card:refresh', () => refresh());
   // Doble clic en ↻: refresco rapido si/no.
-  ipcMain.on('card:fast-refresh', () => toggleFastRefresh());
-  ipcMain.on('card:open', (_event, url) => {
+  guard.on(ipcMain, 'card:fast-refresh', () => toggleFastRefresh());
+  guard.on(ipcMain, 'card:open', (_event, url) => {
     if (url && /^https?:\/\//.test(url)) shell.openExternal(url);
   });
-  ipcMain.on('card:settings', () => settings.open());
+  guard.on(ipcMain, 'card:settings', () => settings.open());
   // «Releases»: el renderer NO manda la URL (solo avisa del clic); el main
   // abre la fija y la valida por si alguien cambia la constante.
-  ipcMain.on('card:releases', () => {
+  guard.on(ipcMain, 'card:releases', () => {
     if (panelLogic.isReleasesUrl(panelLogic.RELEASES_URL)) shell.openExternal(panelLogic.RELEASES_URL);
   });
   // «Fijar»: alterna, guarda en la configuracion y lo aplica a la ventana. El
   // valor lo decide el main (el renderer solo pide el cambio).
-  ipcMain.on('card:pin', () => {
+  guard.on(ipcMain, 'card:pin', () => {
     const next = !panelLogic.normalizePinned(config.load().pinned);
     try {
       config.save({ pinned: next });
@@ -1328,18 +1330,18 @@ app.whenReady().then(async () => {
     broadcast();
   });
   // Arrastre del panel desde cualquier punto (posiciones de pantalla en DIP).
-  ipcMain.on('card:drag-start', (_event, point) => {
+  guard.on(ipcMain, 'card:drag-start', (_event, point) => {
     card.startDrag(point);
     panelTrace('arrastre-inicio', { arrastrando: card.isDragging() });
   });
-  ipcMain.on('card:drag-move', (_event, point) => card.moveDrag(point));
-  ipcMain.on('card:drag-end', () => {
+  guard.on(ipcMain, 'card:drag-move', (_event, point) => card.moveDrag(point));
+  guard.on(ipcMain, 'card:drag-end', () => {
     card.endDrag();
     panelTrace('arrastre-fin');
   });
-  ipcMain.on('card:ready', () => broadcast(true));
+  guard.on(ipcMain, 'card:ready', () => broadcast(true));
   // Boton del aviso de la tarjeta: si ya esta bajada, instala; si no, baja.
-  ipcMain.on('card:update', () => {
+  guard.on(ipcMain, 'card:update', () => {
     if (updateState.phase === 'ready') {
       installUpdate({ relaunch: true });
       return;

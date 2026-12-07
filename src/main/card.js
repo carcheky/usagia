@@ -9,6 +9,7 @@
 const { BrowserWindow, screen } = require('electron');
 const logic = require('./panel-logic');
 const crashLog = require('./crash-log');
+const guard = require('./ipc-guard');
 
 const CARD_WIDTH = 380;
 
@@ -69,6 +70,8 @@ function create(preloadPath) {
   win.loadURL('app://bundle/card.html');
   // Renderer caido: se anota en crash.log, sin recargar ni relanzar (AUD-07).
   crashLog.watch(win, 'panel');
+  // Ni navegacion ni ventanas nuevas: los enlaces van por IPC (AUD-14).
+  guard.lockDown(win);
   win.webContents.on('did-finish-load', () => {
     if (process.argv.includes('--preview')) console.log('[usagia] card cargada');
   });

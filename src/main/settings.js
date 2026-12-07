@@ -10,6 +10,8 @@ const { BrowserWindow, ipcMain, shell } = require('electron');
 const config = require('./config');
 const crypto = require('./crypto');
 const crashLog = require('./crash-log');
+// IPC solo de paginas de la app; la ventana no navega ni abre otras (AUD-14).
+const guard = require('./ipc-guard');
 const instances = require('./instances');
 const updates = require('./updates');
 const { byId } = require('./providers');
@@ -90,6 +92,7 @@ function open() {
   if (typeof win.removeMenu === 'function') win.removeMenu();
   // Renderer caido: se anota en crash.log, sin recargar ni relanzar (AUD-07).
   crashLog.watch(win, 'configuracion');
+  guard.lockDown(win);
   win.loadURL('app://bundle/settings.html');
   win.once('ready-to-show', () => {
     win.show();
@@ -280,9 +283,9 @@ function register(hooks = {}) {
   // Cambiar de canal: descarga la ultima version de ese canal (proceso principal).
   const switchChannel = typeof hooks.switchChannel === 'function' ? hooks.switchChannel : null;
 
-  ipcMain.handle('settings:get', () => snapshot());
+  guard.handle(ipcMain, 'settings:get', () => snapshot());
 
-  ipcMain.handle('settings:save', async (_event, payload) => {
+  guard.handle(ipcMain, 'settings:save', async (_event, payload) => {
     const accounts = keepUnreadable(sanitizeAccounts(payload?.accounts));
     const patch = { accounts, ...generalPatch(payload?.general) };
     const previousChannel = config.load().updateChannel;
@@ -312,9 +315,9 @@ function register(hooks = {}) {
     return result;
   });
 
-  ipcMain.handle('settings:test', (_event, payload) => test(payload));
+  guard.handle(ipcMain, 'settings:test', (_event, payload) => test(payload));
 
-  ipcMain.handle('settings:reveal', () => {
+  guard.handle(ipcMain, 'settings:reveal', () => {
     const file = config.configPath();
     shell.showItemInFolder(file);
     return { ok: true, path: file };
@@ -322,7 +325,7 @@ function register(hooks = {}) {
 
   // Abrir la web del proveedor: el "Obtener token" y el "Página del
   // proveedor" de cada cuenta. Solo http(s): el renderer no elige otra cosa.
-  ipcMain.handle('settings:open', (_event, url) => {
+  guard.handle(ipcMain, 'settings:open', (_event, url) => {
     if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) {
       return { ok: false, error: 'url no válida' };
     }
@@ -330,7 +333,7 @@ function register(hooks = {}) {
     return { ok: true };
   });
 
-  ipcMain.on('settings:close', () => {
+  guard.on(ipcMain, 'settings:close', () => {
     if (win && !win.isDestroyed()) win.close();
   });
 
@@ -338,7 +341,7 @@ function register(hooks = {}) {
   // el aviso del panel, la fase y la zona de esta ventana) con el canal que
   // haya en el desplegable, aunque aun no se haya guardado. Es manual:
   // funciona con la busqueda automatica apagada.
-  ipcMain.handle('settings:checkUpdates', async (_event, channel) => {
+  guard.handle(ipcMain, 'settings:checkUpdates', async (_event, channel) => {
     const wanted = ['auto', 'stable', 'beta'].includes(channel) ? channel : undefined;
     if (checkUpdates) return (await checkUpdates(wanted)) || { available: false };
     const cfg = config.load();
@@ -348,7 +351,7 @@ function register(hooks = {}) {
   });
 
   // Instalar la actualización ya, desde la ventana de configuración.
-  ipcMain.handle('settings:applyUpdate', () => ({ ok: Boolean(applyUpdate()) }));
+  guard.handle(ipcMain, 'settings:applyUpdate', () => ({ ok: Boolean(applyUpdate()) }));
 }
 
 module.exports = {

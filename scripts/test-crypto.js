@@ -139,7 +139,13 @@ const userData = path.join(process.env.APPDATA, 'Usagia');
 const handles = {};
 const fakeElectron = {
   app: { getPath: () => userData, getVersion: () => '1.0.0', isPackaged: false },
-  ipcMain: { handle: (channel, fn) => { handles[channel] = fn; }, on() {} },
+  // Las llamadas van como si vinieran de una pagina de la app (AUD-14).
+  ipcMain: {
+    handle: (channel, fn) => {
+      handles[channel] = (event, ...args) => fn({ ...(event || {}), senderFrame: { url: 'app://bundle/settings.html' } }, ...args);
+    },
+    on() {},
+  },
   BrowserWindow: class {},
   shell: {},
   safeStorage: null,

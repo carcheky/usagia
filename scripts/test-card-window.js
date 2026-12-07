@@ -43,6 +43,9 @@ function createCard({ platform, argv = [] }) {
         on: (event, fn) => {
           (this.handlers[event] = this.handlers[event] || []).push(fn);
         },
+        setWindowOpenHandler: (fn) => {
+          this.openHandler = fn;
+        },
         send() {},
       };
       created.push(this);
@@ -158,6 +161,49 @@ t.check('la ventana de configuracion: contextIsolation, sandbox y sin nodeIntegr
   assert.deepStrictEqual(aislamiento(win.options.webPreferences), AISLADA);
   assert.match(win.options.webPreferences.preload, /settings-preload\.js$/);
   assert.strictEqual(win.url, 'app://bundle/settings.html', 'se sirve por app://, no por file://');
+});
+
+t.section('navegacion y ventanas nuevas bloqueadas (AUD-14)');
+
+/** Comprueba que una ventana no navega a ningun sitio ni abre ventanas. */
+function assertLockedDown(navHandlers, openHandler, name) {
+  assert.ok(navHandlers.length >= 1, `${name}: sin will-navigate`);
+  for (const url of ['https://evil.example/', 'file:///C:/x.html', 'app://bundle/settings.html']) {
+    let prevented = false;
+    for (const fn of navHandlers) fn({ preventDefault: () => { prevented = true; } }, url);
+    assert.ok(prevented, `${name}: navega a ${url}`);
+  }
+  assert.strictEqual(typeof openHandler, 'function', `${name}: sin setWindowOpenHandler`);
+  assert.deepStrictEqual(openHandler({ url: 'https://evil.example/' }), { action: 'deny' });
+}
+
+t.check('el panel no navega ni abre ventanas (los enlaces van por IPC a openExternal)', () => {
+  const { win } = createCard({ platform: 'win32' });
+  assertLockedDown(win.handlers['will-navigate'] || [], win.openHandler, 'panel');
+});
+
+t.check('la ventana de configuracion tampoco', () => {
+  const SETTINGS = path.join(__dirname, '..', 'src', 'main', 'settings.js');
+  const nav = [];
+  let openHandler = null;
+  class BrowserWindow {
+    constructor(options) {
+      this.options = options;
+      this.webContents = {
+        on: (event, fn) => { if (event === 'will-navigate') nav.push(fn); },
+        setWindowOpenHandler: (fn) => { openHandler = fn; },
+      };
+    }
+    isDestroyed() { return false; }
+    removeMenu() {}
+    loadURL() {}
+    once() {}
+    on() {}
+  }
+  require.cache.electron.exports = { BrowserWindow, ipcMain: { handle() {}, on() {} }, shell: {} };
+  delete require.cache[SETTINGS];
+  require(SETTINGS).open();
+  assertLockedDown(nav, openHandler, 'configuracion');
 });
 
 t.section('renderer caido: deja rastro y NO relanza nada (AUD-07)');

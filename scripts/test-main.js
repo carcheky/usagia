@@ -92,7 +92,7 @@ const inArea = (box, area) =>
   box.y + box.height <= area.y + area.height;
 
 function makeElectron(userData, displays) {
-  const fake = { ipc: {}, handles: {}, protocols: {}, opened: [], windows: [], trays: [], screenHandlers: {}, displays, cursor: { x: 300, y: 300 } };
+  const fake = { ipc: {}, handles: {}, rawIpc: {}, rawHandles: {}, protocols: {}, opened: [], windows: [], trays: [], screenHandlers: {}, displays, cursor: { x: 300, y: 300 } };
   const nearest = (point) =>
     fake.displays.find((d) => point.x >= d.bounds.x && point.x < d.bounds.x + d.bounds.width &&
       point.y >= d.bounds.y && point.y < d.bounds.y + d.bounds.height) || fake.displays[0];
@@ -179,9 +179,18 @@ function makeElectron(userData, displays) {
       on: (event, fn) => { fake.screenHandlers[event] = fn; },
     },
     nativeImage: { createFromPath: () => ({ setTemplateImage() {} }) },
+    // Desde AUD-14 cada canal mira quien lo llama (`event.senderFrame.url`).
+    // Las llamadas de las pruebas van como si vinieran de la propia app; el
+    // manejador crudo queda en raw* para probar la guarda con emisores ajenos.
     ipcMain: {
-      on: (channel, fn) => { fake.ipc[channel] = fn; },
-      handle: (channel, fn) => { fake.handles[channel] = fn; },
+      on: (channel, fn) => {
+        fake.rawIpc[channel] = fn;
+        fake.ipc[channel] = (event, ...args) => fn(deLaApp(event), ...args);
+      },
+      handle: (channel, fn) => {
+        fake.rawHandles[channel] = fn;
+        fake.handles[channel] = (event, ...args) => fn(deLaApp(event), ...args);
+      },
     },
     shell: { openExternal: (url) => fake.opened.push(url), openPath() {}, showItemInFolder() {} },
     // El manejador de `app://` se guarda para probar su guarda de rutas.
@@ -203,6 +212,11 @@ function makeElectron(userData, displays) {
     },
   };
   return fake;
+}
+
+/** Un evento IPC que viene de una pagina de la app (app://bundle/...). */
+function deLaApp(event) {
+  return event && event.senderFrame ? event : { ...(event || {}), senderFrame: { url: 'app://bundle/card.html' } };
 }
 
 const resolveFilename = Module._resolveFilename;
@@ -1595,6 +1609,40 @@ t.check('la ventana de configuracion solo abre http(s) fuera', async () => {
   assert.deepStrictEqual(h.opened, []);
   assert.strictEqual((await h.handles['settings:open']({}, 'https://platform.deepseek.com/api_keys')).ok, true);
   assert.deepStrictEqual(h.opened, ['https://platform.deepseek.com/api_keys']);
+});
+
+t.section('IPC: solo atiende a las paginas de la app (AUD-14):');
+
+const AJENOS = [
+  {},
+  { senderFrame: null },
+  { senderFrame: { url: 'https://evil.example/' } },
+  { senderFrame: { url: 'app://bundle.evil/card.html' } },
+  { senderFrame: { url: 'file:///C:/x.html' } },
+];
+
+t.check('un emisor que no es app://bundle no recibe las claves ni guarda nada', async () => {
+  const h = await boot({ config: ORDEN });
+  for (const event of AJENOS) {
+    const snap = await h.rawHandles['settings:get'](event);
+    assert.ok(!snap || !snap.accounts, `settings:get respondio a ${JSON.stringify(event)}`);
+    const saved = await h.rawHandles['settings:save'](event, { accounts: [], general: {} });
+    assert.strictEqual(saved && saved.ok, false);
+  }
+  assert.strictEqual(h.disk().accounts.length, 4, 'las cuentas siguen ahi');
+});
+
+t.check('un emisor ajeno no abre enlaces ni cambia la chincheta', async () => {
+  const h = await boot();
+  for (const event of AJENOS) {
+    h.rawIpc['card:open'](event, 'https://claude.ai/settings/usage');
+    h.rawIpc['card:pin'](event);
+  }
+  assert.deepStrictEqual(h.opened, []);
+  assert.strictEqual(h.disk().pinned, undefined);
+  // La propia app si.
+  h.rawIpc['card:open']({ senderFrame: { url: 'app://bundle/card.html' } }, 'https://claude.ai/settings/usage');
+  assert.deepStrictEqual(h.opened, ['https://claude.ai/settings/usage']);
 });
 
 t.finish('OK: el proceso principal hace lo que promete el panel', () => t.removeDir(home));
