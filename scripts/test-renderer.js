@@ -720,6 +720,26 @@ t.check('«Fijar»: el boton refleja el estado que manda el proceso principal', 
   assert.ok(!world.byId.pin.classList.contains('active'), 'vuelve a inactivo');
 });
 
+// Medido una vez en Windows real: UN clic alterno dos veces con 100 ms de
+// diferencia. La causa no esta demostrada; esto solo fija la proteccion.
+t.check('«Fijar»: un segundo clic a menos de 200 ms no vuelve a alternar; uno posterior si', () => {
+  const world = loadCard({ clock: true });
+  const ev = { stopPropagation() {} };
+  world.byId.pin.listeners.click(ev);
+  world.advance(100);
+  world.byId.pin.listeners.click(ev);
+  assert.strictEqual(world.bridge.pins, 1, 'el clic repetido a los 100 ms se ignora');
+  world.advance(150);
+  world.byId.pin.listeners.click(ev);
+  assert.strictEqual(world.bridge.pins, 2, 'la ventana cuenta desde el clic aceptado: a los 250 ms alterna');
+  world.advance(50);
+  world.byId.pin.listeners.click(ev);
+  assert.strictEqual(world.bridge.pins, 2, 'y otra vez 200 ms de proteccion');
+  world.advance(200);
+  world.byId.pin.listeners.click(ev);
+  assert.strictEqual(world.bridge.pins, 3);
+});
+
 t.check('arrastre: desde cualquier punto menos los controles; manda posicion de pantalla y termina al soltar', () => {
   const world = loadCard();
   const down = world.docListeners.mousedown;

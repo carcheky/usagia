@@ -154,8 +154,21 @@ releasesEl?.addEventListener('click', (event) => {
 
 // «Fijar»: pide alternar. El estado (y el aspecto del boton) llega del
 // proceso principal en cada `state`, que es quien lo guarda.
+// Un clic que llega a menos de PIN_REPEAT_MS del ultimo aceptado se ignora:
+// medido UNA vez en Windows real, un solo clic alterno dos veces con 100 ms
+// de diferencia (causa NO demostrada: el codigo tiene un unico listener y un
+// unico IPC). Un doble clic a proposito en la chincheta (fijar y soltar) no
+// tiene sentido; volver a pulsarla tras ver el cambio tarda mas que esto.
+const PIN_REPEAT_MS = 200;
+let lastPinAt = -Infinity;
 pinEl?.addEventListener('click', (event) => {
   event.stopPropagation();
+  const now = Date.now();
+  if (now - lastPinAt < PIN_REPEAT_MS) {
+    console.log(`clic repetido en la chincheta a ${now - lastPinAt} ms: ignorado`);
+    return;
+  }
+  lastPinAt = now;
   window.usagia?.pin();
 });
 
