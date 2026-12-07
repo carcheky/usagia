@@ -1,8 +1,8 @@
 name: Commitlint (PRs)
 
-# Solo en PRs. En este repo los agentes comitean directamente a `main`, y pasar
-# el historial entero por commitlint haria fallar por commits de antes de que
-# la regla existiera. El equivalente para el push directo vive en
+# Solo en PRs. En este repo se trabaja en `beta` (y `main` solo la fusiona el
+# usuario, ver AGENTS.md), sin PRs, y pasar el historial entero por commitlint
+# haria fallar por commits de antes de que la regla existiera. El equivalente para el push directo vive en
 # `release.yml`, job `commits`, que solo mira el rango del push actual.
 on:
   pull_request:

@@ -17,8 +17,8 @@ consume tokens de IA).
 | 3. Valores verificados (2026-11-15 ~14:35) | 131 |
 | 4. Puntos abiertos (para el otro agente) | 359 |
 | 5. Comportamiento de la app | 410 |
-| 6. El paquete (asar): el fallo que no se veía en desarrollo | 762 |
-| 7. Guiones sueltos que ya funcionan | 804 |
+| 6. El paquete (asar): el fallo que no se veía en desarrollo | 763 |
+| 7. Guiones sueltos que ya funcionan | 805 |
 <!-- fin-índice -->
 
 ## 1. Convención de semántica (lo que más confunde)
@@ -409,20 +409,21 @@ Salida de `npm run probe`, los cuatro proveedores en `ok`:
 
 ## 5. Comportamiento de la app
 
-- **Hover** sobre el icono → aparece la tarjeta; se oculta al apartar el ratón.
-- **Clic** → fija la tarjeta (toggle). Hay antirrebote de 400 ms porque un
-  doble clic generaba dos eventos y alternaba fijar/soltar de golpe.
+- **Hover** sobre el icono → solo el tooltip nativo del sistema (con los datos
+  al día): el hover **no** abre el panel (`src/main/main.js`, `handlePointer`).
+- **Clic** en el icono → abre o cierra el panel; si está abierto pero otra
+  ventana lo tapa, lo sube al frente (`panelLogic.accionAlClicar`). Hay
+  antirrebote de 400 ms porque un doble clic genera dos eventos. Fijarlo es la
+  chincheta 📌 del panel; sin ella, se oculta solo a los 10 s sin el ratón encima.
 - La tarjeta se dimensiona sola al contenido y se sirve por un protocolo
   propio `app://` (con `file://` la CSP no admite `'self'` y el CSS no carga).
-- **Watchdog**: `scripts/run.js` relanza Electron si muere con código distinto
-  de 0 (por ejemplo si otra sesión lo mata). Un cierre normal desde el menú de
-  la bandeja (código 0) no se relanza. Máximo 10 reintentos.
-- La tarjeta no intercepta el ratón: no impide usar lo que hay debajo. **Salvo
-  cuando el puntero está encima de la tarjeta**, que entonces pasa a ser
-  interactiva (`setIgnoreMouseEvents(false)`) para que se pueda pulsar su
-  botón ⚙. La carta que el sistema envía al proceso principal va en DIP, y el
-  ratón de Windows usa coordenadas lógicas: con escalado 200 % hay que
-  dividir por 2 para colocar el puntero.
+- **Watchdog**: solo en `npm start` (`scripts/run.js`, que no se empaqueta).
+  La app instalada no lo tiene; si se cae el renderer de una ventana, lo anota
+  en `crash.log` sin relanzar (AUD-07 de [docs/auditoria-2026-12-07.md](docs/auditoria-2026-12-07.md)).
+- El panel es una **ventana normal** (ya no hay click-through): recibe sus
+  clics desde el primer momento. Las posiciones que el renderer manda al
+  proceso principal van en DIP, y el ratón de Windows usa coordenadas
+  lógicas: con escalado 200 % hay que dividir por 2 para colocar el puntero.
 - En Windows el tooltip del sistema está limitado a ~127 caracteres: ahí cabe
   el resumen corto de las cuatro IAs; la tarjeta es la vista completa.
 - **El botón de instalar de la ventana de configuración solo sale si hay algo
