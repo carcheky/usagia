@@ -78,6 +78,11 @@ function mensajeCambioCanal(cambio) {
     return { texto: `El ${canal} no tiene ninguna versión con instalador para este sistema.`, error: false };
   }
   if (cambio.upToDate) return { texto: `Ya tienes la última del ${canal}.`, error: false };
+  // La última del canal no se puede verificar (sin manifiesto firmado o con
+  // una firma que no es de Usagia): no se ofrece ni se baja; se dice por qué.
+  if (cambio.unverifiable) {
+    return { texto: `No se cambia de versión: ${cambio.reason || 'la última del canal no se puede verificar'}.`, error: true };
+  }
   if (cambio.available && cambio.latest) {
     return {
       texto: cambio.downgrade

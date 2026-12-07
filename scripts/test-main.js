@@ -92,7 +92,7 @@ const inArea = (box, area) =>
   box.y + box.height <= area.y + area.height;
 
 function makeElectron(userData, displays) {
-  const fake = { ipc: {}, handles: {}, rawIpc: {}, rawHandles: {}, protocols: {}, appHandlers: {}, exits: [], relaunches: [], opened: [], windows: [], trays: [], screenHandlers: {}, displays, cursor: { x: 300, y: 300 } };
+  const fake = { ipc: {}, handles: {}, rawIpc: {}, rawHandles: {}, protocols: {}, appHandlers: {}, exits: [], relaunches: [], downloads: [], opened: [], windows: [], trays: [], screenHandlers: {}, displays, cursor: { x: 300, y: 300 } };
   const nearest = (point) =>
     fake.displays.find((d) => point.x >= d.bounds.x && point.x < d.bounds.x + d.bounds.width &&
       point.y >= d.bounds.y && point.y < d.bounds.y + d.bounds.height) || fake.displays[0];
@@ -208,7 +208,13 @@ function makeElectron(userData, displays) {
     protocol: { registerSchemesAsPrivileged() {}, handle: (scheme, fn) => { fake.protocols[scheme] = fn; } },
     // La descarga de la actualizacion: una peticion que no termina nunca (se
     // queda en "downloading", que es lo que se comprueba).
-    net: { request: () => ({ on() {}, end() {}, abort() {} }) },
+    net: {
+      request: (opts) => {
+        // Se anota cada descarga pedida (una version no verificable no debe pedir ninguna).
+        fake.downloads.push(opts && opts.url);
+        return { on() {}, end() {}, abort() {} };
+      },
+    },
     Notification: class { static isSupported() { return false; } },
     // Cifrado que funciona y es reversible, como DPAPI en Windows. Desde AUD-01
     // (docs/auditoria-2026-12-07.md) la app no guarda claves en claro: sin
@@ -1091,39 +1097,71 @@ t.check('...y si el instalador ya estaba bajado queda LISTA (la bajada no se rec
   }
 });
 
-/** Cambia a «estable» con la release 0.9.0 dada y devuelve el estado de la actualizacion. */
-async function cambiarAEstable(release, { preBajado = false } = {}) {
+/**
+ * Cambia a «estable» con la release 0.9.0 dada. Devuelve el estado de la
+ * actualizacion, lo que respondio el guardado (`channelSwitch`), el arnes y
+ * lo que quedo en la carpeta del actualizador.
+ */
+async function cambiarAEstableTodo(release, { preBajado = false } = {}) {
   process.env.APPIMAGE = '/tmp/Usagia.AppImage';
   try {
     const h = await boot({ config: { ...BASE, updateChannel: 'auto' }, packaged: true, fetch: releasesDe('v1.0.0-beta.0100', release) });
+    const dir = path.join(userData, 'updater');
     if (preBajado) {
-      const dir = path.join(userData, 'updater');
       fs.mkdirSync(dir, { recursive: true });
       fs.writeFileSync(path.join(dir, 'Usagia-0.9.0-linux-x86_64.AppImage'), Buffer.alloc(10));
     }
-    await h.handles['settings:save']({}, { accounts: BASE.accounts, general: { updateChannel: 'stable' } });
+    const saved = await h.handles['settings:save']({}, { accounts: BASE.accounts, general: { updateChannel: 'stable' } });
     for (let i = 0; i < 20 && (await h.handles['settings:get']({})).update.phase === 'available'; i += 1) await flush();
-    return (await h.handles['settings:get']({})).update;
+    const update = (await h.handles['settings:get']({})).update;
+    const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f !== 'update.log') : [];
+    return { update, result: saved.channelSwitch, h, files };
   } finally {
     delete process.env.APPIMAGE;
   }
 }
 
-t.check('AUD-02: una release SIN manifiesto firmado NO se baja ni se instala (falla en cerrado)', async () => {
+/** Lo mismo, solo el estado de la actualizacion. */
+async function cambiarAEstable(release, opts) {
+  return (await cambiarAEstableTodo(release, opts)).update;
+}
+
+// Cambiar de canal solo OFRECE una version verificable (fallo real del
+// 2026-12-07: la estable 1.0.0 no lleva manifiesto firmado; se ofrecia y
+// luego se rechazaba). Una no verificable no se ofrece, no se baja nada y la
+// ventana dice por que.
+t.check('cambio de canal: una estable SIN manifiesto firmado NO se ofrece, no baja nada y dice por que', async () => {
   const sinManifiesto = rel2('v0.9.0');
   sinManifiesto.assets = sinManifiesto.assets.filter((a) => !a.name.startsWith('checksums'));
-  const update = await cambiarAEstable(sinManifiesto);
-  assert.strictEqual(update.phase, 'error', `fase ${update.phase}`);
-  assert.match(update.error, /manifiesto/);
+  const { update, result, h, files } = await cambiarAEstableTodo(sinManifiesto);
+  assert.strictEqual(result.available, false, 'no se ofrece');
+  assert.strictEqual(result.unverifiable, true);
+  assert.match(result.reason, /la estable publicada \(0\.9\.0\) no lleva manifiesto firmado/);
+  assert.match(result.reason, /no se puede instalar de forma segura/);
+  assert.strictEqual(update.phase, 'idle', `fase ${update.phase}`);
+  assert.deepStrictEqual(h.downloads, [], 'no se pide el binario');
+  assert.deepStrictEqual(files, [], 'ni .part ni fichero a medias');
+  assert.strictEqual(h.lastState ? (h.lastState() || {}).updateInfo || null : null, null, 'el panel no avisa de nada');
 });
 
-t.check('AUD-02: manifiesto sin firma o firmado con OTRA clave -> NO se instala y se dice por que', async () => {
-  let update = await cambiarAEstable(rel2('v0.9.0', true, { key: OTHER_KEYS }), { preBajado: true });
-  assert.strictEqual(update.phase, 'error', `fase ${update.phase}`);
-  assert.match(update.error, /firma no valida/);
-  update = await cambiarAEstable(rel2('v0.9.0', true, { sign: false }), { preBajado: true });
-  assert.strictEqual(update.phase, 'error');
-  assert.match(update.error, /sin firma/);
+t.check('cambio de canal: manifiesto sin firma o de OTRA clave -> NO se ofrece y se dice por que', async () => {
+  for (const [opts, motivo] of [[{ key: OTHER_KEYS }, /no se puede verificar.*firma no valida/], [{ sign: false }, /no se puede verificar.*sin firma/]]) {
+    const { update, result, h, files } = await cambiarAEstableTodo(rel2('v0.9.0', true, opts));
+    assert.strictEqual(result.available, false);
+    assert.strictEqual(result.unverifiable, true);
+    assert.match(result.reason, motivo);
+    assert.strictEqual(update.phase, 'idle');
+    assert.deepStrictEqual(h.downloads, []);
+    assert.deepStrictEqual(files, []);
+  }
+});
+
+t.check('cambio de canal: con una estable FIRMADA se ofrece y se baja como siempre', async () => {
+  const { update, result, h } = await cambiarAEstableTodo(rel2('v0.9.0'));
+  assert.strictEqual(result.available, true);
+  assert.strictEqual(result.downgrade, true);
+  assert.strictEqual(update.phase, 'downloading');
+  assert.strictEqual(h.downloads.length, 1);
 });
 
 t.check('AUD-02: si el hash del manifiesto no es el del instalador ya bajado, NO queda listo', async () => {

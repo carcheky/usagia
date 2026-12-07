@@ -380,12 +380,43 @@ async function switchUpdateChannel(channel) {
     broadcast();
     return result;
   }
+  // Solo se OFRECE una version que se pueda instalar de forma segura: su
+  // manifiesto firmado tiene que validar con la clave fijada (AUD-02). Si no
+  // (p. ej. la estable 1.0.0, anterior a los manifiestos), no se ofrece ni se
+  // baja nada, y la ventana dice por que (fallo real del 2026-12-07).
+  const verdict = await verifyOffer(result.latest, channel);
+  if (!verdict.ok) {
+    state.updateInfo = null;
+    updateState = { phase: 'idle', version: '', percent: 0, error: '' };
+    updateLog(`canal ${channel}: ${verdict.reason}`);
+    broadcast();
+    return { ...result, available: false, latest: null, unverifiable: true, version: result.latest.version, reason: verdict.reason };
+  }
   state.updateInfo = { ...result.latest, downgrade: result.downgrade, channel };
   updateState = { phase: 'available', version: result.latest.version, percent: 0, error: '', downgrade: result.downgrade, channel };
   updateLog(`canal ${channel}: ${result.downgrade ? 'bajada' : 'subida'} ${currentVersion()} -> ${result.latest.version}`);
   broadcast();
   if (autoUpdateSupport().ok) startDownload();
   return result;
+}
+
+/**
+ * ¿Se puede ofrecer esta version? Baja (solo) su manifiesto firmado y lo
+ * valida con la clave fijada, antes de ofrecer ni bajar el instalador.
+ * @returns {Promise<{ok: boolean, reason: string}>}
+ */
+async function verifyOffer(latest, channel) {
+  const tipo = channel === 'beta' ? 'beta' : 'estable';
+  const asset = updates.assetFor(latest, { platform: process.platform });
+  const signed = await manifest.fetchAndVerify(latest, asset ? asset.name : '');
+  if (signed.ok) return { ok: true, reason: signed.reason };
+  if (/sin manifiesto/.test(signed.reason)) {
+    return {
+      ok: false,
+      reason: `la ${tipo} publicada (${latest.version}) no lleva manifiesto firmado: no se puede instalar de forma segura; hace falta una ${tipo} firmada`,
+    };
+  }
+  return { ok: false, reason: `la ${tipo} publicada (${latest.version}) no se puede verificar (${signed.reason}): no se instala` };
 }
 
 /** Vuelve al estado de la actualizacion de antes de una busqueda fallida. */

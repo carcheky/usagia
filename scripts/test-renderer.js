@@ -1687,6 +1687,11 @@ t.check('mensajes al guardar un cambio de canal: bajada, ya tienes la ultima, si
   const sin = msg({ available: false, noBinary: true, channel: 'stable' });
   assert.ok(/ninguna versión con instalador/.test(sin.texto) && sin.error === false, sin.texto);
   assert.strictEqual(msg({ available: false, channel: 'stable', error: 'sin red' }).error, true);
+  // Una version que no se puede verificar no se ofrece: se dice por que, como error.
+  const motivo = 'la estable publicada (1.0.0) no lleva manifiesto firmado: no se puede instalar de forma segura; hace falta una estable firmada';
+  const noVerif = msg({ available: false, unverifiable: true, channel: 'stable', reason: motivo });
+  assert.strictEqual(noVerif.error, true);
+  assert.ok(noVerif.texto.includes(motivo), noVerif.texto);
 });
 t.check('si el binario no se puede actualizar solo, el boton sale pero deshabilitado', async () => {
   const world = loadSettings({

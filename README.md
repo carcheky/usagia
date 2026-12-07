@@ -132,6 +132,9 @@ quieres esperar, el aviso del panel tiene un botón para instalarla ya.
   de ese canal, la descarga y te pregunta antes de instalarla («Instalar ahora»;
   si cierras la app, se instala según *Instalarla sola al cerrar la app*). Así
   se sale de las betas (o se entra en ellas) sin esperar a que salga otra.
+  **Solo si esa versión está firmada:** si la última del canal no lleva el
+  manifiesto firmado de Usagia (por ejemplo, la estable 1.0.0, anterior a la
+  firma), no se ofrece ni se descarga nada, y la ventana dice por qué.
 - **Puede ser una bajada de versión.** Si la última del canal es más antigua que
   la que tienes (por ejemplo, de la beta 1.2.0-beta.0003 a la estable 1.1.0),
   se ofrece igual y la ventana lo dice: *«Bajar a 1.1.0 (la última del canal
