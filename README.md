@@ -53,8 +53,9 @@ Cuando llegan datos nuevos, las barras y los números se mueven desde el valor
 anterior para que veas qué ha cambiado. Al lado de cada porcentaje que sube
 aparece a qué ritmo lo estás gastando.
 
-El panel no tapa nada mientras no tengas el ratón encima: puedes seguir
-trabajando con lo que hay detrás.
+Sin la chincheta, el panel es una ventana normal: al abrirlo coge el foco, y
+en cuanto haces clic en cualquier otra ventana (también en la que estabas
+usando) esa pasa por delante y lo tapa.
 
 ## Cuentas y proveedores
 
