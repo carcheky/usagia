@@ -47,18 +47,18 @@
 | Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 747 |
 | Resumen en una línea | 769 |
 | Sesiones activas en este repo (2026-11-16 18:45) | 780 |
-| Versiones | 850 |
-| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 882 |
-| Qué funciona (verificado) | 902 |
-| Pendiente / siguiente | 921 |
-| Puntos abiertos y riesgos conocidos | 968 |
-| Límites del entorno de DSH al medir (no son fallos de la app) | 992 |
-| Reparto entre sesiones (acuerdo) | 1019 |
-| Cómo mantener este fichero | 1041 |
-| Decisiones que son del usuario | 1054 |
-| Notas para quien siga | 1061 |
-| Retomar (en 5 minutos) | 1068 |
-| Actualización automática desde la app (2026-11-16 18:45) | 1090 |
+| Versiones | 851 |
+| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 883 |
+| Qué funciona (verificado) | 903 |
+| Pendiente / siguiente | 922 |
+| Puntos abiertos y riesgos conocidos | 969 |
+| Límites del entorno de DSH al medir (no son fallos de la app) | 993 |
+| Reparto entre sesiones (acuerdo) | 1020 |
+| Cómo mantener este fichero | 1042 |
+| Decisiones que son del usuario | 1055 |
+| Notas para quien siga | 1062 |
+| Retomar (en 5 minutos) | 1069 |
+| Actualización automática desde la app (2026-11-16 18:45) | 1091 |
 <!-- fin-índice -->
 
 ## Lo último: la ronda 0033 (2026-12-07)
@@ -804,6 +804,7 @@ ficheros aquí y fusiona en lugar de pisar.
 | `session-cierre-openspec` (**esta**) | Cierre de OpenSpec de la ronda: archiva los tres cambios del 2026-12-06 y deja la documentación al día (ver *Lo último*). Solo documentación, no toca `src/` | `openspec/` · `STATUS.md` · `FINDINGS.md` · `AGENTS.md` |
 | `session-archivar-destacar` (**esta**) | Archiva el cambio de OpenSpec del destaque de los datos y deja STATUS y FINDINGS al día (ver *Lo último*). Solo documentación, no toca `src/` | `openspec/` · `STATUS.md` · `FINDINGS.md` |
 | `session-doc-barras` (**esta**) | Deja la documentación al día con la ronda del 2026-12-06: los dos fallos de las barras con sus cifras y el modo debug (ver *Lo último*). Solo documentación, no toca `src/` | `STATUS.md` · `FINDINGS.md` · `openspec/README.md` |
+| `session-auditoria` (**activa**, 2026-12-07) | Corrige los hallazgos AUD-01..14 de [docs/auditoria-2026-12-07.md](docs/auditoria-2026-12-07.md), uno por commit y con su prueba | `src/main/*` · `src/renderer/settings.*` · `scripts/test-*.js` · `package.json` · `package-lock.json` · `.github/` · `docs/auditoria-*.md` · `docs/README.md` · `AGENTS.md` · `FINDINGS.md` (§5) · `STATUS.md` |
 
 ### Buzón entre sesiones (2026-12-06)
 
