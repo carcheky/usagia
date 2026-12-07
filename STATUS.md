@@ -1,7 +1,7 @@
 # Estado de Usagia
 
 > **Última actualización:** 2026-12-07 (Europe/Madrid).
-> **Quién escribe este fichero ahora mismo:** sesión de la ronda 0033 (rama `fix/tres-detalles`).
+> **Quién escribe este fichero ahora mismo:** sesión que cierra la ronda 0033 (rama `beta`).
 > Ver [Lo último: la ronda 0033](#lo-último-la-ronda-0033-2026-12-07).
 > **Ojo: hay otra sesión activa** en este repo (la del *onboarding* de cuentas, con su
 > propuesta en `openspec/changes/2026-11-16-onboarding-cuentas/`): **no se ha tocado nada
@@ -19,46 +19,46 @@
 | Sección | Línea |
 |---|---|
 | Lo último: la ronda 0033 (2026-12-07) | 64 |
-| Lo último: la beta 0032, comprobada (2026-12-07) | 101 |
-| Lo último: la segunda tanda del 2026-12-06 se cierra (2026-12-07) | 117 |
-| Lo último: la ronda del panel se cierra (2026-12-06) | 156 |
-| Lo último: la barra de cada cuota ocupa todo el ancho de la tarjeta (2026-12-06) | 196 |
-| Lo último: en modo debug se comprueban actualizaciones al mostrar el panel (2026-12-06) | 225 |
-| Lo último: los datos que se animan se destacan (2026-12-06) | 236 |
-| Lo último: los tres cambios de la ronda, archivados (2026-12-06) | 258 |
-| Lo último: el botón de instalar solo sale si hay algo listo (2026-12-06) | 266 |
-| Lo último: el hover tiene un solo ajuste (2026-12-06) | 297 |
-| Lo último: el preview de la tarjeta ya enseña los datos (2026-12-06) | 341 |
-| Lo último: la release ya no se crea con los valores por defecto (2026-12-06) | 369 |
-| Lo último: renovar el token caducado de Claude (2026-12-06) | 397 |
-| Lo último: panel de uso: refresco a 30 s, cierre a 6 s, %/h y tooltip (2026-12-06) | 411 |
-| Lo último: refresco y animación al abrir la tarjeta (2026-12-06) | 429 |
-| Lo último: no se avisa de una versión sin binario para el sistema (2026-12-06) | 463 |
-| Lo último: la nota del reparto semanal ya no confunde consumo con cuota (2026-12-06) | 483 |
-| Lo último: botón de refrescar en el pie de la tarjeta (2026-12-06) | 505 |
-| Lo último: enlaces al uso y tokens en la tarjeta (2026-12-06) | 522 |
-| Lo último: Claude sin cuota en el equipo PCCK (2026-12-06) | 560 |
-| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 569 |
-| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 583 |
-| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 611 |
-| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 631 |
-| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 672 |
-| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 711 |
-| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 744 |
-| Resumen en una línea | 766 |
-| Sesiones activas en este repo (2026-11-16 18:45) | 777 |
-| Versiones | 847 |
-| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 879 |
-| Qué funciona (verificado) | 899 |
-| Pendiente / siguiente | 918 |
-| Puntos abiertos y riesgos conocidos | 964 |
-| Límites del entorno de DSH al medir (no son fallos de la app) | 988 |
-| Reparto entre sesiones (acuerdo) | 1015 |
-| Cómo mantener este fichero | 1037 |
-| Decisiones que son del usuario | 1050 |
-| Notas para quien siga | 1057 |
-| Retomar (en 5 minutos) | 1064 |
-| Actualización automática desde la app (2026-11-16 18:45) | 1086 |
+| Lo último: la beta 0032, comprobada (2026-12-07) | 104 |
+| Lo último: la segunda tanda del 2026-12-06 se cierra (2026-12-07) | 120 |
+| Lo último: la ronda del panel se cierra (2026-12-06) | 159 |
+| Lo último: la barra de cada cuota ocupa todo el ancho de la tarjeta (2026-12-06) | 199 |
+| Lo último: en modo debug se comprueban actualizaciones al mostrar el panel (2026-12-06) | 228 |
+| Lo último: los datos que se animan se destacan (2026-12-06) | 239 |
+| Lo último: los tres cambios de la ronda, archivados (2026-12-06) | 261 |
+| Lo último: el botón de instalar solo sale si hay algo listo (2026-12-06) | 269 |
+| Lo último: el hover tiene un solo ajuste (2026-12-06) | 300 |
+| Lo último: el preview de la tarjeta ya enseña los datos (2026-12-06) | 344 |
+| Lo último: la release ya no se crea con los valores por defecto (2026-12-06) | 372 |
+| Lo último: renovar el token caducado de Claude (2026-12-06) | 400 |
+| Lo último: panel de uso: refresco a 30 s, cierre a 6 s, %/h y tooltip (2026-12-06) | 414 |
+| Lo último: refresco y animación al abrir la tarjeta (2026-12-06) | 432 |
+| Lo último: no se avisa de una versión sin binario para el sistema (2026-12-06) | 466 |
+| Lo último: la nota del reparto semanal ya no confunde consumo con cuota (2026-12-06) | 486 |
+| Lo último: botón de refrescar en el pie de la tarjeta (2026-12-06) | 508 |
+| Lo último: enlaces al uso y tokens en la tarjeta (2026-12-06) | 525 |
+| Lo último: Claude sin cuota en el equipo PCCK (2026-12-06) | 563 |
+| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 572 |
+| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 586 |
+| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 614 |
+| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 634 |
+| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 675 |
+| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 714 |
+| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 747 |
+| Resumen en una línea | 769 |
+| Sesiones activas en este repo (2026-11-16 18:45) | 780 |
+| Versiones | 850 |
+| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 882 |
+| Qué funciona (verificado) | 902 |
+| Pendiente / siguiente | 921 |
+| Puntos abiertos y riesgos conocidos | 968 |
+| Límites del entorno de DSH al medir (no son fallos de la app) | 992 |
+| Reparto entre sesiones (acuerdo) | 1019 |
+| Cómo mantener este fichero | 1041 |
+| Decisiones que son del usuario | 1054 |
+| Notas para quien siga | 1061 |
+| Retomar (en 5 minutos) | 1068 |
+| Actualización automática desde la app (2026-11-16 18:45) | 1090 |
 <!-- fin-índice -->
 
 ## Lo último: la ronda 0033 (2026-12-07)
@@ -67,7 +67,7 @@ Ya en `beta`:
 
 - **Cuenta atrás en la cabecera** del panel hasta la siguiente actualización; la antigüedad del
   dato, en el `title` (y en el texto si el último intento falló o el dato está obsoleto). Cambio
-  de OpenSpec [cuenta-atras](openspec/changes/2026-12-07-cuenta-atras/proposal.md), **activo**.
+  de OpenSpec [cuenta-atras](openspec/changes/archive/2026-12-07-cuenta-atras/proposal.md), **archivado**.
 - **Panel fuera de Alt+Tab** en Windows: se crea con `type: 'toolbar'` (WS_EX_TOOLWINDOW;
   exstyle medido 0x00200000 → 0x00200080). `skipTaskbar` solo lo quitaba de la barra de tareas.
 - **Aviso de `console-message` corregido** (Electron 45): con `--verbose` el manejador lee
@@ -75,7 +75,7 @@ Ya en `beta`:
 - **Pruebas en el monitor secundario** (Windows real): el panel sigue activándose al abrir, se
   tapa sin chincheta y, con chincheta, sube por encima de otra ventana siempre encima. Bien.
 
-En la rama `fix/tres-detalles` (pendiente de fusionar en `beta`):
+También en `beta` (desde la rama `fix/tres-detalles`):
 
 1. **La cabecera de cada cuenta cambia a la vez que las filas.** Durante el destello (700 ms)
    ya enseñaba el valor nuevo; ahora espera en el viejo como las filas (`deferText` en
@@ -95,8 +95,11 @@ borrado; los versionados se recuperaron con `git restore`. Regla nueva en
 [AGENTS.md](AGENTS.md#reglas-de-la-app): `$ErrorActionPreference='Stop'` y nunca borrar a
 partir de una variable sin comprobarla.
 
-**Pendiente de verificación del usuario:** la cuenta atrás a la vista y que el panel no salga
-en Alt+Tab (tarea 4.1 de `cuenta-atras`); por eso el cambio no se archiva.
+**Comprobado a mano por el usuario (beta 0034):** la cuenta atrás baja sin bailar de ancho, se
+reinicia con el doble clic en ↻ y enseña la antigüedad al pasar el ratón; la cabecera de la
+cuenta cambia a la vez que las filas; el panel no sale en Alt+Tab; cada clic en la chincheta
+cambia una sola vez. El reinicio de la cuenta al guardar ajustes **solo está probado en
+`test-main.js`**.
 
 ## Lo último: la beta 0032, comprobada (2026-12-07)
 
@@ -951,15 +954,16 @@ Verificado el 2026-11-16 20:50 sobre `4cdc332`: `npm test` → **12 suites en ve
 10. **Sin comprobar a mano** (lo demás, en [Lo último](#lo-último-la-beta-0032-comprobada-2026-12-07)):
     - Bajada de versión por cambio de canal (`canal-auto-mismo-tipo` 3.6). Se recomendó no probarla:
       hoy la única estable es la 1.0.0.
-    - Alt+Tab y barra de tareas; `refreshAnchor` lento (`panel-ventana-normal` 5.2 y 5.4).
+    - Barra de tareas (Alt+Tab ya comprobado) y `refreshAnchor` lento (`panel-ventana-normal` 5.2 y 5.4).
+    - El reinicio de la cuenta atrás al guardar ajustes (`cuenta-atras` 4.1; solo `test-main.js`).
     - ⚙, enlaces y chincheta tapada por una ventana «siempre encima» (`panel-ventana-normal` 5.3,
       `clic-sube-panel-tapado` 4.4).
     - Que la posición sobreviva a un reinicio (`panel-movible-fijo` 4.4) y el scroll con muchas
       métricas (`barras-estrechas` 3.2).
     - El destaque durante la animación (`destacar-durante-la-animacion` 3.1) y que Windows quite un
       tooltip ya pintado (`panel-refresco-intensidad` 4.3).
-11. **Sin arreglar:** el aviso de `console-message` y las claves en claro heredadas de la 1.0.0 (ver
-    *Lo último*).
+11. **Sin arreglar:** las claves en claro heredadas de la 1.0.0 (ver
+    [Lo último](#lo-último-la-beta-0032-comprobada-2026-12-07)).
 
 ## Puntos abiertos y riesgos conocidos
 

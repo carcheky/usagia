@@ -9,8 +9,8 @@ que instalar para leer o escribir una propuesta). El esquema activo es `spec-dri
 
 - **Para quién:** cualquier sesión o persona que vaya a cambiar el comportamiento de la app.
 - **Responde a:** dónde se especifica un cambio antes de tocar `src/`.
-- **Verificado:** 2026-12-07 (estructura con CLI; cambios vivos: *onboarding de cuentas*, de
-  otra sesión, y *cuenta-atras*, pendiente de comprobación manual; el resto, archivado).
+- **Verificado:** 2026-12-07 (estructura con CLI; único cambio vivo: *onboarding de cuentas*,
+  de otra sesión; el resto, archivado).
 - **No cubre:** la documentación del proyecto (eso vive en [`docs/`](../docs/README.md)), el
   estado del proyecto ([`STATUS.md`](../STATUS.md)) ni los hechos medidos
   ([`FINDINGS.md`](../FINDINGS.md)).
@@ -55,8 +55,8 @@ openspec archive <id>             # fusiona el delta en specs/ y mueve el cambio
 | Cambio | Qué | Estado |
 |---|---|---|
 | [2026-11-16-onboarding-cuentas](changes/2026-11-16-onboarding-cuentas/proposal.md) | Conectar las cuentas sin adivinar | Propuesta (otra sesión) |
-| [2026-12-07-cuenta-atras](changes/2026-12-07-cuenta-atras/proposal.md) | La cabecera del panel cuenta atrás hasta la siguiente actualización | **Activo**: implementado en `beta`; **no se archiva** hasta la comprobación manual del usuario (4.1: cuenta atrás a la vista y panel fuera de Alt+Tab) |
-| [2026-12-07-panel-ventana-normal](changes/archive/2026-12-07-panel-ventana-normal/proposal.md) | Sin chincheta el panel es una ventana normal, activable, que cualquier otra puede tapar | **Archivado** (2026-12-07); spec `panel-uso`; comprobado a mano en la beta 0032; Alt+Tab/barra de tareas (5.2), parte de la 5.3 y la 5.4, **sin verificar** |
+| [2026-12-07-cuenta-atras](changes/archive/2026-12-07-cuenta-atras/proposal.md) | La cabecera del panel cuenta atrás hasta la siguiente actualización | **Archivado** (2026-12-07); spec `panel-uso`; comprobado a mano en la beta 0034; el reinicio al guardar ajustes, **solo en `test-main.js`** |
+| [2026-12-07-panel-ventana-normal](changes/archive/2026-12-07-panel-ventana-normal/proposal.md) | Sin chincheta el panel es una ventana normal, activable, que cualquier otra puede tapar | **Archivado** (2026-12-07); spec `panel-uso`; comprobado a mano en la beta 0032; Alt+Tab comprobado después (beta 0034); barra de tareas (5.2), parte de la 5.3 y la 5.4, **sin verificar** |
 | [2026-12-06-panel-movible-fijo](changes/archive/2026-12-06-panel-movible-fijo/proposal.md) | El panel se abre y se cierra con clic, se arrastra con posición guardada, chincheta y autocierre a los 10 s | **Archivado** (2026-12-06); specs `panel-uso` y `ajustes-actualizaciones`; arrastre y autocierre comprobados a mano; el reinicio (4.4) queda **sin verificar** |
 | [2026-12-06-refresco-rapido](changes/archive/2026-12-06-refresco-rapido/proposal.md) | Doble clic en ↻ alterna un refresco rápido cada 30 s, con el botón marcado y persistente | **Archivado** (2026-12-06); spec `panel-uso`; doble clic real comprobado a mano (2.4) |
 | [2026-12-06-destello-previo-animacion](changes/archive/2026-12-06-destello-previo-animacion/proposal.md) | Los datos que van a animarse destellan 700 ms antes de moverse y la animación dura 3,6 s | **Archivado** (2026-12-06); spec `panel-uso`; destello comprobado a mano (3.2) |
