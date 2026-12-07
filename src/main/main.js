@@ -1231,16 +1231,17 @@ app.whenReady().then(async () => {
       const bounds = card.bounds();
       if (!bounds) return;
       const display = screen.getDisplayMatching(bounds);
-      const scale = display.scaleFactor || 1;
       const dip = {
         x: Math.round(bounds.x + size.gear.x),
         y: Math.round(bounds.y + size.gear.y),
       };
+      // En Windows, Electron sabe convertir; si no, la cuenta de panel-logic.
+      const physical =
+        typeof screen.dipToScreenPoint === 'function' && process.platform === 'win32'
+          ? screen.dipToScreenPoint(dip)
+          : panelLogic.dipToPhysical(dip, display);
       console.log(
-        `[usagia] boton de configuracion en DIP ${JSON.stringify(dip)} fisico ${JSON.stringify({
-          x: Math.round(display.bounds.x + dip.x * scale),
-          y: Math.round(display.bounds.y + dip.y * scale),
-        })}`
+        `[usagia] boton de configuracion en DIP ${JSON.stringify(dip)} fisico ${JSON.stringify(physical)}`
       );
     }
   });

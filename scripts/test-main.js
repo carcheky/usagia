@@ -1410,4 +1410,29 @@ t.check('guardar la ventana por cuenta cambia el tooltip en caliente; el panel N
   assert.strictEqual(h.tray().tip, 'Usagia · Mmm: 10% 5 h\nNnn: 10% 5 h · 70% sem', 'tras reiniciar sigue igual');
 });
 
+t.section('--verbose: coordenadas del boton de configuracion:');
+
+t.check('en un monitor que no empieza en x=0, el «fisico» no suma dos veces el origen del monitor', async () => {
+  const h = await boot({ displays: [SECOND] });
+  await click(h);
+  const box = h.card.bounds();
+  assert.ok(box.x >= SECOND.bounds.x, `el panel esta en el segundo monitor: ${JSON.stringify(box)}`);
+  const logs = [];
+  const log = console.log;
+  process.argv.push('--verbose');
+  console.log = (...args) => logs.push(args.join(' '));
+  try {
+    h.ipc['card:size']({}, { width: 380, height: box.height, gear: { x: 10, y: 20 } });
+  } finally {
+    console.log = log;
+    process.argv.splice(process.argv.indexOf('--verbose'), 1);
+  }
+  const line = logs.find((l) => l.includes('boton de configuracion'));
+  assert.ok(line, `sin traza: ${JSON.stringify(logs)}`);
+  const after = h.card.bounds();
+  const want = { x: after.x + 10, y: after.y + 20 };
+  // Escala 1: el punto fisico es el mismo que el DIP.
+  assert.ok(line.includes(`fisico ${JSON.stringify(want)}`), line);
+});
+
 t.finish('OK: el proceso principal hace lo que promete el panel', () => t.removeDir(home));

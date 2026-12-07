@@ -189,7 +189,25 @@ function posicionEnPantalla({ pos, size, displays }) {
   return insideArea(pos, size, best.workArea);
 }
 
+/**
+ * Punto de pantalla en DIP -> pixeles fisicos (solo para la traza de
+ * `--verbose`). El DIP ya es absoluto: lo que se escala es la distancia al
+ * origen del monitor, y se suma su origen fisico (`nativeOrigin` si Electron
+ * lo da; si no, el de `bounds`). Sumar `bounds.x` a un DIP absoluto contaba
+ * dos veces el origen.
+ */
+function dipToPhysical(dip, display) {
+  const bounds = (display && display.bounds) || { x: 0, y: 0 };
+  const origin = (display && display.nativeOrigin) || bounds;
+  const scale = (display && display.scaleFactor) || 1;
+  return {
+    x: Math.round(origin.x + (dip.x - bounds.x) * scale),
+    y: Math.round(origin.y + (dip.y - bounds.y) * scale),
+  };
+}
+
 module.exports = {
+  dipToPhysical,
   RELEASES_URL,
   isReleasesUrl,
   normalizePinned,

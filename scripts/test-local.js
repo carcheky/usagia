@@ -735,6 +735,16 @@ t.check('arrastre: la posicion sigue al puntero y no se pierde fuera de la panta
   assert.deepStrictEqual(panelLogic.clampToArea({ x: -5000, y: -50 }, size, area), { x: -340, y: 0 });
 });
 
+t.check('dipToPhysical: escala la distancia al origen del monitor, sin sumar el origen dos veces', () => {
+  const primary = { scaleFactor: 1.5, bounds: { x: 0, y: 0 } };
+  assert.deepStrictEqual(panelLogic.dipToPhysical({ x: 100, y: 40 }, primary), { x: 150, y: 60 });
+  const second = { scaleFactor: 1, bounds: { x: 2560, y: 0 } };
+  assert.deepStrictEqual(panelLogic.dipToPhysical({ x: 2600, y: 10 }, second), { x: 2600, y: 10 });
+  const scaled = { scaleFactor: 2, bounds: { x: 1280, y: 0 }, nativeOrigin: { x: 1920, y: 0 } };
+  assert.deepStrictEqual(panelLogic.dipToPhysical({ x: 1300, y: 5 }, scaled), { x: 1960, y: 10 });
+  assert.deepStrictEqual(panelLogic.dipToPhysical({ x: 7, y: 8 }, null), { x: 7, y: 8 });
+});
+
 t.check('posicionEnPantalla: la guardada se ajusta al workArea del monitor que mas la contiene', () => {
   const size = { width: 380, height: 300 };
   const primary = { workArea: { x: 0, y: 0, width: 1920, height: 1040 } };
