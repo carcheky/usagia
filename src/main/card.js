@@ -34,6 +34,12 @@ function create(preloadPath) {
     minimizable: false,
     fullscreenable: false,
     skipTaskbar: true,
+    // En Windows, ventana de herramientas (WS_EX_TOOLWINDOW): ni Alt+Tab ni
+    // barra de tareas. `skipTaskbar` solo la quita de la barra: sin esto, el
+    // panel (activable, sin dueño) salia en Alt+Tab (medido en Windows real).
+    // Sigue activandose y pudiendo taparse como una ventana normal. En Linux
+    // no se toca: el tipo cambia como la trata el gestor de ventanas.
+    ...(process.platform === 'win32' ? { type: 'toolbar' } : {}),
     // Siempre encima SOLO con la chincheta (setPinned, justo despues de crearla).
     alwaysOnTop: false,
     hasShadow: false,

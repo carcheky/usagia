@@ -4,6 +4,10 @@
 // las opciones con las que se crea y los manejadores que engancha. Lo que se
 // comprueba aqui se midio en Windows real (monitor secundario, 2026-12-07):
 //
+//   - Sin WS_EX_TOOLWINDOW y sin dueño, el panel salia en Alt+Tab (exstyle
+//     0x00200000, owner 0). En Windows se crea como `type: 'toolbar'`, que
+//     Electron traduce a WS_EX_TOOLWINDOW: ni Alt+Tab ni barra de tareas. En
+//     Linux no se toca (un tipo de ventana cambia como la trata el gestor).
 //   - `console-message` con argumentos posicionales hace que Electron avise
 //     de que estan obsoletos ("'console-message' arguments are deprecated"):
 //     el manejador recibe solo el evento y lee `event.message`.
@@ -76,6 +80,23 @@ function createCard({ platform, argv = [] }) {
     },
   };
 }
+
+t.section('card.create: ventana del panel');
+
+t.check('en Windows es una ventana de herramientas (toolbar): ni Alt+Tab ni barra de tareas', () => {
+  const { win } = createCard({ platform: 'win32' });
+  assert.strictEqual(win.options.type, 'toolbar');
+  assert.strictEqual(win.options.skipTaskbar, true);
+  // Sigue siendo una ventana normal que se activa al abrirla (decidido).
+  assert.strictEqual(win.options.focusable, true);
+  assert.strictEqual(win.options.alwaysOnTop, false);
+});
+
+t.check('en Linux no se le pone tipo de ventana', () => {
+  const { win } = createCard({ platform: 'linux' });
+  assert.strictEqual(win.options.type, undefined);
+  assert.strictEqual(win.options.skipTaskbar, true);
+});
 
 t.section('card.create: console-message (--verbose)');
 
