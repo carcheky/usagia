@@ -5,6 +5,7 @@ const path = require('path');
 const { app, Tray, Menu, screen, nativeImage, ipcMain, shell, protocol } = require('electron');
 
 const config = require('./config');
+const logFile = require('./log-file');
 const card = require('./card');
 const cardState = require('./card-state');
 const hover = require('./hover');
@@ -114,7 +115,8 @@ const panelTrace = createPanelTrace({
   isDebug: () => config.load().debug,
   isVerbose: () => process.argv.includes('--verbose'),
   logPath: () => path.join(config.userDataDir(), 'debug.log'),
-  append: (file, text) => fs.appendFileSync(file, text, 'utf8'),
+  // Con tope y rotacion (AUD-06): la app vive meses en la bandeja.
+  append: (file, text) => logFile.appendCapped(file, text),
 });
 
 /**
@@ -130,8 +132,8 @@ function writeDebugLog(results) {
       timestamp: new Date().toISOString(),
       results,
     };
-    // Append: cada refresco anade una linea JSON.
-    fs.appendFileSync(logPath, JSON.stringify(entry) + '\n', 'utf8');
+    // Append: cada refresco anade una linea JSON (con tope y rotacion, AUD-06).
+    logFile.appendCapped(logPath, JSON.stringify(entry) + '\n');
   } catch (err) {
     console.error('[usagia] no se pudo escribir debug.log:', err?.message || err);
   }

@@ -1329,6 +1329,18 @@ async function pinnedPanel(extra = {}) {
   return h;
 }
 
+t.check('AUD-06: con el modo debug, debug.log rota al pasar de 1 MiB (no crece sin limite)', async () => {
+  const h = await boot({ config: { ...BASE, debug: true } });
+  const log = path.join(userData, 'debug.log');
+  fs.writeFileSync(log, 'x'.repeat(1024 * 1024 + 10));
+  h.ipc['card:refresh']();
+  await flush();
+  await advance(10);
+  assert.ok(fs.statSync(log).size < 1024 * 1024, `debug.log mide ${fs.statSync(log).size}`);
+  assert.ok(fs.existsSync(`${log}.1`), 'lo anterior queda en debug.log.1');
+  assert.ok(fs.statSync(`${log}.1`).size > 1024 * 1024);
+});
+
 t.check('AUD-05: un intervalo enorme en config.json no desborda el temporizador (tope de 1 dia)', async () => {
   const h = await pinnedPanel({ refreshSeconds: 3000000 });
   assert.strictEqual(h.lastState().refreshEverySeconds, 86400);

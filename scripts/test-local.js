@@ -1076,6 +1076,20 @@ t.check('un config.json escrito a mano con un intervalo enorme se recorta al lee
   config.invalidate();
 });
 
+t.section('log-file.appendCapped (AUD-06):');
+
+t.check('anade lineas y, al pasar del tope, rota a <fichero>.1 (una sola copia)', () => {
+  const logFile = require(path.join(root, 'log-file'));
+  const file = path.join(home, 'rota', 'debug.log');
+  for (let i = 0; i < 5; i += 1) logFile.appendCapped(file, `${'a'.repeat(30)}\n`, { maxBytes: 100 });
+  assert.ok(fs.statSync(file).size <= 100, `mide ${fs.statSync(file).size}`);
+  assert.ok(fs.existsSync(`${file}.1`));
+  for (let i = 0; i < 10; i += 1) logFile.appendCapped(file, `${'b'.repeat(30)}\n`, { maxBytes: 100 });
+  const files = fs.readdirSync(path.dirname(file)).sort();
+  assert.deepStrictEqual(files, ['debug.log', 'debug.log.1'], 'nunca mas de dos ficheros');
+  assert.strictEqual(logFile.DEFAULT_MAX_BYTES, 1024 * 1024);
+});
+
 t.finish('OK: los modulos locales pasan', () => {
   t.restoreFetch();
   t.removeDir(home);

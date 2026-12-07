@@ -110,7 +110,7 @@ En la ventana de configuración (⚙):
 | Tooltip (por cuenta) | Qué ventana enseña el tooltip del icono para esa cuenta: Automático (la más gastada, como siempre), 5 h, Semanal o Ambos. Solo sale en las IAs con ventanas de 5 h y semanal (Claude, Minimax y Antigravity). Si la ventana elegida no llega en la respuesta, sale como «— 5 h» junto a lo que haya. Solo cambia el tooltip: el panel enseña todo |
 | Actualizar cada (segundos) | Cada cuánto se piden los datos en segundo plano (2 minutos de serie) |
 | Refresco rápido cada (segundos) | El intervalo del refresco rápido que activas con doble clic en ↻ (30 s de serie, mínimo 15) |
-| Modo debug | Guarda un registro detallado para diagnosticar problemas y comprueba actualizaciones al abrir el panel |
+| Modo debug | Guarda un registro detallado para diagnosticar problemas (`debug.log`, hasta 1 MiB más la copia anterior en `debug.log.1`) y comprueba actualizaciones al abrir el panel |
 | Buscar actualizaciones automáticamente | Mira si hay versión nueva al arrancar y cada 6 horas |
 | Bajarla en cuanto haya una | Descarga la versión nueva sin preguntar |
 | Instalarla sola al cerrar la app | Instala lo descargado cuando cierras Usagia |
