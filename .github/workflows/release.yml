@@ -225,6 +225,16 @@ jobs:
       # si el tag es de beta y apuntando al commit etiquetado. Si algo no
       # cuadra, el job falla en vez de dejar publicada una release con los
       # valores equivocados.
+      # Manifiesto firmado (AUD-02 de docs/auditoria-2026-12-07.md): la app
+      # instalada solo se actualiza si `checksums.txt` lleva una firma Ed25519
+      # de la clave fijada en src/main/update-key.js. La privada es el secreto
+      # UPDATE_SIGNING_KEY; sin el, este paso FALLA y no se publica nada.
+      - name: Firmar el manifiesto de la release
+        shell: bash
+        run: node scripts/sign-manifest.js dist "${{ needs.release.outputs.version }}" "*.exe *.blockmap"
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+
       - name: Adjuntar los artefactos a la release
         run: node scripts/upload-assets.js
         env:
@@ -232,7 +242,7 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
           RELEASE_TAG: ${{ needs.release.outputs.tag }}
           RELEASE_SHA: ${{ needs.release.outputs.sha }}
-          RELEASE_ASSETS: 'dist/*.exe dist/*.blockmap'
+          RELEASE_ASSETS: 'dist/*.exe dist/*.blockmap dist/checksums.txt dist/checksums.txt.sig'
 
   build-linux:
     # Solo se generan binarios de Windows por decision del usuario (2026-12-06).
@@ -277,6 +287,11 @@ jobs:
       # accion softprops/action-gh-release CREA la release si no la encuentra,
       # con sus valores por defecto; el script solo adjunta assets a la que
       # ya existe y falla si no esta).
+      - name: Firmar el manifiesto de la release
+        run: node scripts/sign-manifest.js dist "${{ needs.release.outputs.version }}" "*.AppImage *.deb *.blockmap"
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+
       - name: Adjuntar los artefactos a la release
         run: node scripts/upload-assets.js
         env:
@@ -284,5 +299,5 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
           RELEASE_TAG: ${{ needs.release.outputs.tag }}
           RELEASE_SHA: ${{ needs.release.outputs.sha }}
-          RELEASE_ASSETS: 'dist/*.AppImage dist/*.deb dist/*.blockmap'
+          RELEASE_ASSETS: 'dist/*.AppImage dist/*.deb dist/*.blockmap dist/checksums.txt dist/checksums.txt.sig'
 

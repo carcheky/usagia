@@ -2,7 +2,7 @@
 
 > **Para quién:** quien toca el pipeline, publica versiones o depura una actualización que no se instala.
 > **Responde a:** cómo se numeran y publican las versiones, qué binario se actualiza solo y cómo, y qué hace la app cuando la instalación falla.
-> **Verificado:** 2026-12-06 · contenido movido del README principal y ampliado con la regla «una beta no salta a su estable».
+> **Verificado:** 2026-12-07 · integridad de la actualización (manifiesto firmado y clave fijada, AUD-02) probada en `test-updates.js`, `test-main.js` y `test-release.js`.
 > **No cubre:** las reglas de ramas y commits (están en [AGENTS.md](../AGENTS.md)) ni el uso de la app (en el [README](../README.md)).
 
 ## Cómo se publica una versión
@@ -81,14 +81,30 @@ actualizada.
 > **La primera vez** hay que instalar a mano: el binario antiguo no trae el
 > actualizador. A partir de ahí, las siguientes se instalan solas.
 
-**Integridad (desde el 2026-12-07, AUD-02):** antes de dar por listo un
-instalador, la app compara su SHA-256 con el `digest` que publica GitHub para
-ese asset y, en Windows, mira su firma Authenticode. Si falta el hash, no
-cuadra o la firma está rota, **no se instala** y la tarjeta dice el motivo.
-Hoy los binarios no se firman, así que se aceptan sin firma; el día que haya
-certificado, basta con poner el editor en `EXPECTED_PUBLISHER`
-(`src/main/update-install.js`). Lo que esto no cubre está en
-[la auditoría](auditoria-2026-12-07.md#aud-02--la-auto-actualización-ejecuta-un-instalador-sin-firma-que-solo-se-comprueba-por-tamaño).
+**Integridad (desde el 2026-12-07, AUD-02), coste cero:**
+
+1. **Manifiesto firmado.** El job de compilación genera `checksums.txt` (SHA-256
+   de cada binario y la versión) y `checksums.txt.sig` (firma Ed25519) con
+   `scripts/sign-manifest.js`, y los sube con la release. La clave privada es el
+   secreto **`UPDATE_SIGNING_KEY`** de GitHub Actions: sin él, el job falla y no
+   se publica nada.
+2. **Clave fijada en la app.** La pública va en `src/main/update-key.js`. La app
+   instalada solo baja e instala si el manifiesto está firmado con esa clave, es
+   de la versión que se instala y lista el instalador con el SHA-256 que de
+   verdad tiene. Si falla algo, **no se instala** y la tarjeta dice por qué. Quien
+   solo controle el repo o el token de GitHub no puede producir un manifiesto
+   válido.
+3. **Comprobaciones extra:** el `digest` de GitHub tiene que coincidir con el
+   manifiesto y, en Windows, una firma Authenticode rota bloquea la instalación.
+   Hoy no hay certificado de una CA (`EXPECTED_PUBLISHER = null` en
+   `src/main/update-install.js`): SmartScreen avisa en la instalación **manual**.
+   Es un riesgo aceptado.
+
+**La clave privada es un secreto que custodia el usuario.** Si se pierde, las
+apps instaladas no aceptarán nada firmado con otra: habrá que reinstalar a mano.
+Si se filtra, hay que rotarla. **Rotación:** se añade la pública nueva a
+`PUBLIC_KEYS`, se publica una versión firmada todavía con la vieja, se cambia el
+secreto y, cuando esa versión esté instalada, se quita la vieja de la lista.
 
 ## Cuando la instalación falla
 

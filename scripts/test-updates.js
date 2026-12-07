@@ -993,6 +993,89 @@ t.check('readSignature: la ruta va por el entorno, sin PSModulePath, y un estado
   }
 });
 
+/* ------------------- manifiesto firmado con clave fijada (AUD-02, capa 2) */
+
+t.section('manifiesto firmado con la clave Ed25519 fijada en la app (AUD-02):');
+
+// Clave de PRUEBA, generada en cada ejecucion: la privada de verdad no esta en el repo.
+const prueba = nodeCrypto.generateKeyPairSync('ed25519');
+const otra = nodeCrypto.generateKeyPairSync('ed25519');
+const pemPub = (k) => k.publicKey.export({ type: 'spki', format: 'pem' });
+const pemPriv = (k) => k.privateKey.export({ type: 'pkcs8', format: 'pem' });
+const INSTALADOR = 'Usagia-Setup-1.2.0-win-x64.exe';
+const HASH = sha('instalador de verdad');
+
+function manifiesto(version = '1.2.0', files = [{ name: INSTALADOR, sha256: HASH }]) {
+  const m = require(path.join(__dirname, '..', 'src', 'main', 'update-manifest'));
+  return m.buildManifest(version, files);
+}
+
+t.check('firma valida, version y hash que cuadran -> se acepta y da el SHA-256 del instalador', () => {
+  const m = require(path.join(__dirname, '..', 'src', 'main', 'update-manifest'));
+  const text = manifiesto();
+  const signature = m.signManifest(text, pemPriv(prueba));
+  const r = m.verifyManifest({ text, signature, version: '1.2.0', assetName: INSTALADOR }, { publicKeys: [pemPub(prueba)] });
+  assert.deepStrictEqual(r, { ok: true, sha256: HASH, reason: 'manifiesto firmado y valido' });
+});
+
+t.check('sin firma, firma basura, firma de otra clave, texto tocado, otra version u otro fichero -> NO', () => {
+  const m = require(path.join(__dirname, '..', 'src', 'main', 'update-manifest'));
+  const text = manifiesto();
+  const keys = { publicKeys: [pemPub(prueba)] };
+  const base = { text, version: '1.2.0', assetName: INSTALADOR };
+  const casos = [
+    [{ ...base, signature: '' }, /sin firma/],
+    [{ ...base, signature: 'no-es-una-firma' }, /firma no valida/],
+    [{ ...base, signature: m.signManifest(text, pemPriv(otra)) }, /firma no valida/],
+    [{ ...base, text: text.replace(HASH, sha('manipulado')), signature: m.signManifest(text, pemPriv(prueba)) }, /firma no valida/],
+    [{ ...base, version: '1.3.0', signature: m.signManifest(text, pemPriv(prueba)) }, /version/],
+    [{ ...base, assetName: 'Otro.exe', signature: m.signManifest(text, pemPriv(prueba)) }, /no lista/],
+    [{ ...base, text: '', signature: m.signManifest(text, pemPriv(prueba)) }, /sin manifiesto/],
+  ];
+  for (const [input, motivo] of casos) {
+    const r = m.verifyManifest(input, keys);
+    assert.strictEqual(r.ok, false, JSON.stringify(input).slice(0, 80));
+    assert.match(r.reason, motivo);
+  }
+});
+
+t.check('la clave por defecto es la FIJADA en src/main/update-key.js y no se cambia en caliente', () => {
+  const key = require(path.join(__dirname, '..', 'src', 'main', 'update-key'));
+  const m = require(path.join(__dirname, '..', 'src', 'main', 'update-manifest'));
+  // La huella de la clave publica commiteada (la privada la custodia el usuario).
+  const huellas = key.PUBLIC_KEYS.map((k) =>
+    nodeCrypto.createHash('sha256').update(nodeCrypto.createPublicKey(k.pem).export({ type: 'spki', format: 'der' })).digest('hex')
+  );
+  assert.ok(huellas.includes('7761566bd3cd386153b2395655d03f8397b7ea3171586a64ed45ca02aa80a10b'), huellas.join(','));
+  assert.deepStrictEqual(huellas, key.PUBLIC_KEYS.map((k) => k.fingerprint), 'la huella anotada es la de la clave');
+  assert.ok(Object.isFrozen(key.PUBLIC_KEYS) && key.PUBLIC_KEYS.every(Object.isFrozen));
+  // Intentos de cambiarla desde fuera: variable de entorno, mutar el modulo.
+  process.env.USAGIA_UPDATE_PUBLIC_KEY = pemPub(prueba);
+  try {
+    key.PUBLIC_KEYS.push({ pem: pemPub(prueba) });
+  } catch {
+    /* congelada */
+  }
+  const text = manifiesto();
+  const r = m.verifyManifest({ text, signature: m.signManifest(text, pemPriv(prueba)), version: '1.2.0', assetName: INSTALADOR });
+  delete process.env.USAGIA_UPDATE_PUBLIC_KEY;
+  assert.strictEqual(r.ok, false, 'un manifiesto firmado con otra clave no vale con la clave por defecto');
+});
+
+t.check('scripts/sign-manifest.js: genera checksums.txt y su .sig, y la app los verifica (ida y vuelta)', () => {
+  const sign = require(path.join(__dirname, 'sign-manifest'));
+  const m = require(path.join(__dirname, '..', 'src', 'main', 'update-manifest'));
+  const dir = fs.mkdtempSync(path.join(home, 'dist-'));
+  fs.writeFileSync(path.join(dir, INSTALADOR), 'instalador de verdad');
+  const out = sign.run({ dir, version: '1.2.0', patterns: ['*.exe'], privateKeyPem: pemPriv(prueba) });
+  const text = fs.readFileSync(out.manifest, 'utf8');
+  const signature = fs.readFileSync(out.signature, 'utf8');
+  const r = m.verifyManifest({ text, signature, version: '1.2.0', assetName: INSTALADOR }, { publicKeys: [pemPub(prueba)] });
+  assert.strictEqual(r.ok, true, r.reason);
+  assert.strictEqual(r.sha256, HASH);
+  assert.throws(() => sign.run({ dir, version: '1.2.0', patterns: ['*.exe'], privateKeyPem: '' }), /UPDATE_SIGNING_KEY/);
+});
+
 t.finish('OK: las actualizaciones pasan', () => {
   t.restoreFetch();
   t.removeDir(home);

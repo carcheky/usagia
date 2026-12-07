@@ -21,6 +21,8 @@ const updateCheckPolicy = require('./update-check-policy');
 // Instalacion de la actualizacion (descarga, instalador y relanzado): la
 // parte con efectos, aparte de la decision de `updates.js`.
 const install = require('./update-install');
+// Manifiesto firmado con la clave Ed25519 fijada en la app (AUD-02).
+const manifest = require('./update-manifest');
 // La cabecera de la fila y la linea del menu: funciones puras, probadas en
 // scripts/test-local.js.
 const { shortSummary, primarySummary } = require('./summary');
@@ -415,27 +417,17 @@ function startDownload() {
     return Promise.resolve(null);
   }
 
-  // Integridad (AUD-02): sin el SHA-256 que publica GitHub para el asset no
-  // hay con que comparar, asi que no se baja ni se instala nada (falla en
-  // cerrado). Queda el enlace a la release para bajarla a mano.
-  if (!asset.sha256) {
-    updateState = {
-      phase: 'error',
-      version: state.updateInfo.version,
-      percent: 0,
-      error: 'la release no publica el SHA-256 del instalador: no se instala sola',
-    };
-    updateLog(`sin SHA-256 publicado para ${asset.name}: no se baja`);
-    broadcast();
-    return Promise.resolve(null);
-  }
-
   const dest = install.downloadPath(app.getPath('userData'), asset.name);
   const version = state.updateInfo.version;
+  const info = state.updateInfo;
+  // El SHA-256 que manda es el del manifiesto FIRMADO con la clave fijada en
+  // la app (AUD-02): sin manifiesto, con una firma que no es de Usagia, de
+  // otra version o sin el instalador en la lista, no se baja ni se instala.
+  let expected = '';
 
   /** Lo bajado solo queda «listo» si su SHA-256 cuadra y su firma no lo impide. */
   const verify = async (file, sha256) => {
-    if (sha256 !== asset.sha256) throw new Error('el SHA-256 del instalador no cuadra con el de la release: no se instala');
+    if (!expected || sha256 !== expected) throw new Error('el SHA-256 del instalador no cuadra con el del manifiesto firmado: no se instala');
     if (process.platform === 'win32') {
       const verdict = install.signatureVerdict(await install.readSignature(file));
       updateLog(`firma de ${asset.name}: ${verdict.reason}`);
@@ -444,12 +436,21 @@ function startDownload() {
   };
 
   downloadInFlight = (async () => {
+    const signed = await manifest.fetchAndVerify(info, asset.name);
+    updateLog(`manifiesto de ${version}: ${signed.reason}`);
+    if (!signed.ok) throw new Error(`no se instala: ${signed.reason}`);
+    expected = signed.sha256;
+    // El `digest` de GitHub, si lo hay, tiene que decir lo mismo.
+    if (asset.sha256 && asset.sha256 !== expected) {
+      throw new Error('el SHA-256 de GitHub no coincide con el del manifiesto firmado: no se instala');
+    }
+
     // Ya bajado en un intento anterior: se vuelve a comprobar antes de usarlo.
     let reused = null;
     try {
-      const info = fs.statSync(dest);
-      if (asset.size > 0 && info.size === asset.size && (await install.hashFile(dest)) === asset.sha256) {
-        reused = { file: dest, bytes: info.size, sha256: asset.sha256 };
+      const stat = fs.statSync(dest);
+      if (asset.size > 0 && stat.size === asset.size && (await install.hashFile(dest)) === expected) {
+        reused = { file: dest, bytes: stat.size, sha256: expected };
       }
     } catch {
       /* no estaba: se baja */
@@ -462,7 +463,7 @@ function startDownload() {
     updateLog(`bajando ${asset.name} (${asset.size} bytes) desde ${asset.url}`);
     return install.download(asset.url, dest, {
       expectedSize: asset.size,
-      expectedSha256: asset.sha256,
+      expectedSha256: expected,
       onProgress: ({ percent }) => {
         updateState.percent = percent;
         // Sin esto son cientos de mensajes IPC por segundo.

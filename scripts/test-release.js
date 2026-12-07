@@ -156,4 +156,30 @@ t.check('cmpVersion ordena numericamente', () => {
   assert.strictEqual(rel.cmpVersion('2.0.0', '2.0.0'), 0);
 });
 
+/* ------------------------------------------ pipeline (release.yml) */
+
+t.section('pipeline (.github/workflows/release.yml):');
+
+const fs = require('fs');
+const workflow = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'release.yml'), 'utf8');
+
+/** El bloque de un job (desde `  <job>:` hasta el siguiente job). */
+function job(name) {
+  const start = workflow.indexOf(`\n  ${name}:`);
+  assert.ok(start >= 0, `falta el job ${name}`);
+  const rest = workflow.slice(start + 1);
+  const next = rest.slice(1).search(/\n {2}[a-z][\w-]*:\s*\n/);
+  return next < 0 ? rest : rest.slice(0, next + 1);
+}
+
+t.check('AUD-02: build-windows firma el manifiesto con el secreto y lo sube con la release', () => {
+  const win = job('build-windows');
+  const firma = win.indexOf('run: node scripts/sign-manifest.js');
+  const subida = win.indexOf('run: node scripts/upload-assets.js');
+  assert.ok(firma > 0, 'falta el paso que firma checksums.txt');
+  assert.ok(firma < subida, 'se firma ANTES de subir');
+  assert.match(win, /UPDATE_SIGNING_KEY: \$\{\{ secrets\.UPDATE_SIGNING_KEY \}\}/);
+  assert.match(win, /RELEASE_ASSETS: '[^']*dist\/checksums\.txt dist\/checksums\.txt\.sig/);
+});
+
 t.finish('OK: la logica de releases pasa');

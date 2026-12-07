@@ -218,12 +218,35 @@ const AWAY = { x: 300, y: 300 };
 // SHA-256 de los binarios de prueba (10 bytes a cero): desde AUD-02
 // (docs/auditoria-2026-12-07.md) sin el `digest` de GitHub no se baja nada.
 const SHA_10_CEROS = 'sha256:01d448afd928065458cf670b60f5a594d735af0172c8d67f22a81680132681ca';
+
+// Manifiesto firmado de cada release de prueba (AUD-02, capa 2). La clave de
+// PRUEBA se genera aqui; boot() hace que main.js la acepte (la clave fijada
+// de verdad se prueba en test-updates.js). `MANIFESTS` sirve los ficheros
+// por su URL, como GitHub.
+const nodeCrypto = require('crypto');
+const TEST_KEYS = nodeCrypto.generateKeyPairSync('ed25519');
+const OTHER_KEYS = nodeCrypto.generateKeyPairSync('ed25519');
+const MANIFESTS = new Map();
+function manifestAssets(tag, name, { key = TEST_KEYS, sha256 = SHA_10_CEROS.slice(7), sign = true } = {}) {
+  const um = require(path.join(root, 'update-manifest'));
+  const text = um.buildManifest(tag.replace(/^v/, ''), [{ name, sha256 }]);
+  const url = `https://x/${tag}/checksums.txt`;
+  MANIFESTS.set(url, text);
+  MANIFESTS.set(`${url}.sig`, sign ? um.signManifest(text, key.privateKey.export({ type: 'pkcs8', format: 'pem' })) : '');
+  return [
+    { name: 'checksums.txt', size: text.length, browser_download_url: url },
+    { name: 'checksums.txt.sig', size: 88, browser_download_url: `${url}.sig` },
+  ];
+}
 const BASE = { accounts: [{ id: 'mm', provider: 'minimax', label: 'MM', enabled: false }], updateCheck: false };
 const RELEASE = {
   tag_name: 'v1.0.0-beta.0200',
   prerelease: true,
   html_url: 'https://github.com/carcheky/usagia/releases/tag/v1.0.0-beta.0200',
-  assets: [{ name: 'Usagia-1.0.0-beta.0200-linux-x86_64.AppImage', size: 10, browser_download_url: 'https://x/a', digest: SHA_10_CEROS }],
+  assets: [
+    { name: 'Usagia-1.0.0-beta.0200-linux-x86_64.AppImage', size: 10, browser_download_url: 'https://x/a', digest: SHA_10_CEROS },
+    ...manifestAssets('v1.0.0-beta.0200', 'Usagia-1.0.0-beta.0200-linux-x86_64.AppImage'),
+  ],
 };
 
 let userData = null;
@@ -245,6 +268,10 @@ async function boot({ config: initial = BASE, restart = false, displays = [PRIMA
   fake.fetchCalls = [];
   global.fetch = async (url, options) => {
     fake.fetchCalls.push(String(url));
+    if (MANIFESTS.has(String(url))) {
+      const body = MANIFESTS.get(String(url));
+      return { ok: true, status: 200, text: async () => body };
+    }
     if (fetch) return fetch(url, options);
     throw new Error('sin red en las pruebas');
   };
@@ -269,6 +296,10 @@ async function boot({ config: initial = BASE, restart = false, displays = [PRIMA
       }, fake.cover.delayMs);
     });
   };
+  // main.js acepta la clave de PRUEBA (la fijada de verdad se prueba en test-updates.js).
+  const um = require(path.join(root, 'update-manifest'));
+  const verifyReal = um.verifyManifest;
+  um.verifyManifest = (input, opts) => verifyReal(input, { publicKeys: [TEST_KEYS.publicKey], ...(opts || {}) });
   require(path.join(root, 'main.js'));
   await flush();
   await advance(10);
@@ -979,11 +1010,16 @@ t.check('modo debug: el hover no comprueba; abrir con clic si, y reabrir antes d
 
 t.section('cambiar el canal al guardar: descarga la ultima de ese canal (incluida una BAJADA):');
 
-const rel2 = (tag, assets = true) => ({
+const rel2 = (tag, assets = true, manifestOpts = {}) => ({
   tag_name: tag,
   prerelease: /-beta\./.test(tag),
   html_url: `https://github.com/carcheky/usagia/releases/tag/${tag}`,
-  assets: assets ? [{ name: `Usagia-${tag.slice(1)}-linux-x86_64.AppImage`, size: 10, browser_download_url: `https://x/${tag}`, digest: SHA_10_CEROS }] : [],
+  assets: assets
+    ? [
+        { name: `Usagia-${tag.slice(1)}-linux-x86_64.AppImage`, size: 10, browser_download_url: `https://x/${tag}`, digest: SHA_10_CEROS },
+        ...manifestAssets(tag, `Usagia-${tag.slice(1)}-linux-x86_64.AppImage`, manifestOpts),
+      ]
+    : [],
 });
 // Instalada: 1.0.0-beta.0100. La estable 0.9.0 es MAS ANTIGUA (bajada).
 const releasesDe = (...tags) => async () => ({ ok: true, status: 200, text: async () => JSON.stringify(tags.map((tag) => (typeof tag === 'string' ? rel2(tag) : tag))) });
@@ -997,6 +1033,8 @@ t.check('auto -> stable con una beta instalada: baja la estable MAS ANTIGUA y qu
     assert.strictEqual(result.ok, true);
     assert.strictEqual(result.channelSwitch.available, true);
     assert.strictEqual(result.channelSwitch.downgrade, true);
+    // Antes de bajar nada se baja y se verifica el manifiesto firmado (AUD-02).
+    for (let i = 0; i < 20 && (await h.handles['settings:get']({})).update.phase === 'available'; i += 1) await flush();
     const snap = await h.handles['settings:get']({});
     assert.strictEqual(snap.update.phase, 'downloading', 'no instala sola: baja y deja lista');
     assert.strictEqual(snap.update.version, '0.9.0');
@@ -1027,20 +1065,49 @@ t.check('...y si el instalador ya estaba bajado queda LISTA (la bajada no se rec
   }
 });
 
-t.check('AUD-02: una release sin SHA-256 publicado NO se baja ni se instala (falla en cerrado)', async () => {
+/** Cambia a «estable» con la release 0.9.0 dada y devuelve el estado de la actualizacion. */
+async function cambiarAEstable(release, { preBajado = false } = {}) {
   process.env.APPIMAGE = '/tmp/Usagia.AppImage';
   try {
-    const sinHash = { ...rel2('v0.9.0') };
-    sinHash.assets = sinHash.assets.map(({ digest: _d, ...rest }) => rest);
-    const h = await boot({ config: { ...BASE, updateChannel: 'auto' }, packaged: true, fetch: releasesDe('v1.0.0-beta.0100', sinHash) });
+    const h = await boot({ config: { ...BASE, updateChannel: 'auto' }, packaged: true, fetch: releasesDe('v1.0.0-beta.0100', release) });
+    if (preBajado) {
+      const dir = path.join(userData, 'updater');
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, 'Usagia-0.9.0-linux-x86_64.AppImage'), Buffer.alloc(10));
+    }
     await h.handles['settings:save']({}, { accounts: BASE.accounts, general: { updateChannel: 'stable' } });
-    await flush();
-    const snap = await h.handles['settings:get']({});
-    assert.strictEqual(snap.update.phase, 'error', `fase ${snap.update.phase}`);
-    assert.match(snap.update.error, /SHA-256/);
+    for (let i = 0; i < 20 && (await h.handles['settings:get']({})).update.phase === 'available'; i += 1) await flush();
+    return (await h.handles['settings:get']({})).update;
   } finally {
     delete process.env.APPIMAGE;
   }
+}
+
+t.check('AUD-02: una release SIN manifiesto firmado NO se baja ni se instala (falla en cerrado)', async () => {
+  const sinManifiesto = rel2('v0.9.0');
+  sinManifiesto.assets = sinManifiesto.assets.filter((a) => !a.name.startsWith('checksums'));
+  const update = await cambiarAEstable(sinManifiesto);
+  assert.strictEqual(update.phase, 'error', `fase ${update.phase}`);
+  assert.match(update.error, /manifiesto/);
+});
+
+t.check('AUD-02: manifiesto sin firma o firmado con OTRA clave -> NO se instala y se dice por que', async () => {
+  let update = await cambiarAEstable(rel2('v0.9.0', true, { key: OTHER_KEYS }), { preBajado: true });
+  assert.strictEqual(update.phase, 'error', `fase ${update.phase}`);
+  assert.match(update.error, /firma no valida/);
+  update = await cambiarAEstable(rel2('v0.9.0', true, { sign: false }), { preBajado: true });
+  assert.strictEqual(update.phase, 'error');
+  assert.match(update.error, /sin firma/);
+});
+
+t.check('AUD-02: si el hash del manifiesto no es el del instalador ya bajado, NO queda listo', async () => {
+  const update = await cambiarAEstable(rel2('v0.9.0', true, { sha256: 'f'.repeat(64) }), { preBajado: true });
+  assert.notStrictEqual(update.phase, 'ready', 'no se da por bueno un binario que no casa con el manifiesto');
+});
+
+t.check('AUD-02: manifiesto valido y hash que cuadra -> el instalador ya bajado queda LISTO', async () => {
+  const update = await cambiarAEstable(rel2('v0.9.0'), { preBajado: true });
+  assert.strictEqual(update.phase, 'ready', `fase ${update.phase}: ${update.error}`);
 });
 
 t.check('stable -> beta con la ultima beta ya instalada: "ya tienes la ultima", sin descarga ni aviso', async () => {
