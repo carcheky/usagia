@@ -910,6 +910,89 @@ t.check('un HTTP que no es 200 se rechaza sin escribir nada', async () => {
   );
 });
 
+/* ------------------------------------- integridad del binario (AUD-02) */
+
+t.section('integridad del instalador (AUD-02 de docs/auditoria-2026-12-07.md):');
+
+const nodeCrypto = require('crypto');
+const sha = (text) => nodeCrypto.createHash('sha256').update(text).digest('hex');
+
+t.check('assetFor y describeRelease conservan el SHA-256 que publica GitHub (`digest`)', () => {
+  const release = {
+    tag_name: 'v1.1.0-beta.0003',
+    assets: [{ name: 'Usagia-Setup-1.1.0-beta.0003-win-x64.exe', size: 10, browser_download_url: 'https://x/s', digest: `sha256:${'a'.repeat(64)}` }],
+  };
+  assert.strictEqual(updates.assetFor(release, { platform: 'win32' }).sha256, 'a'.repeat(64));
+  const described = updates.describeRelease(release);
+  assert.strictEqual(updates.assetFor(described, { platform: 'win32' }).sha256, 'a'.repeat(64), 'la info que guarda main.js tambien');
+  assert.strictEqual(updates.assetFor({ assets: [{ ...release.assets[0], digest: undefined }] }, { platform: 'win32' }).sha256, '');
+});
+
+t.check('una descarga cuyo SHA-256 no cuadra se rechaza y no deja el fichero', async () => {
+  const fsImpl = fakeFs();
+  await assert.rejects(
+    () =>
+      updateInstall.download('https://ejemplo/x.exe', path.join(home, 'u', 'h.exe'), {
+        net: fakeNet(['hola', ' mundo']),
+        fsImpl,
+        expectedSha256: sha('otra cosa'),
+      }),
+    /SHA-256/
+  );
+  assert.ok(!fsImpl.writes.some((w) => w.startsWith('RENAME')), 'no se renombra el .part');
+  assert.ok(fsImpl.writes.includes('UNLINK'), 'se borra el .part');
+});
+
+t.check('una descarga con el SHA-256 correcto se acepta', async () => {
+  const fsImpl = fakeFs();
+  const result = await updateInstall.download('https://ejemplo/x.exe', path.join(home, 'u', 'k.exe'), {
+    net: fakeNet(['hola', ' mundo']),
+    fsImpl,
+    expectedSha256: sha('hola mundo').toUpperCase(),
+  });
+  assert.strictEqual(result.sha256, sha('hola mundo'));
+});
+
+t.check('hashFile calcula el SHA-256 de un binario ya bajado (se re-verifica antes de darlo por listo)', async () => {
+  const file = path.join(home, 'ya-bajado.exe');
+  fs.writeFileSync(file, 'hola mundo');
+  assert.strictEqual(await updateInstall.hashFile(file), sha('hola mundo'));
+});
+
+t.check('firma: sin editor esperado se acepta un binario sin firmar; una firma rota nunca', () => {
+  const v = updateInstall.signatureVerdict;
+  assert.strictEqual(v({ status: 'NotSigned' }, null).ok, true, 'hoy no hay certificado (pendiente)');
+  assert.strictEqual(v({ status: 'Valid', subject: 'CN=Quien sea' }, null).ok, true);
+  assert.strictEqual(v({ status: 'HashMismatch' }, null).ok, false, 'firma presente pero rota');
+  assert.strictEqual(v({ status: 'NotTrusted' }, null).ok, false);
+  assert.strictEqual(v({ status: 'NotSigned' }, 'Usagia').ok, false, 'con editor esperado, sin firma no');
+  assert.strictEqual(v({ status: 'Valid', subject: 'CN=Otro' }, 'Usagia').ok, false, 'editor distinto');
+  assert.strictEqual(v({ status: 'Valid', subject: 'CN=Usagia, O=Usagia' }, 'Usagia').ok, true);
+  assert.strictEqual(v(null, null).ok, false, 'si no se pudo comprobar, no se instala');
+});
+
+t.check('readSignature: la ruta va por el entorno, sin PSModulePath, y un estado vacio es «no se pudo comprobar»', async () => {
+  const calls = [];
+  const fake = (out) => (file, args, options, cb) => {
+    calls.push({ file, args, options });
+    setImmediate(() => cb(null, out));
+  };
+  const process_ = process.env.PSModulePath;
+  process.env.PSModulePath = 'C:\\ps7\\Modules';
+  try {
+    const ok = await updateInstall.readSignature('C:\\ruta con espacios\\x.exe', fake('{"status":"NotSigned","subject":""}'));
+    assert.deepStrictEqual(ok, { status: 'NotSigned', subject: '' });
+    assert.strictEqual(calls[0].options.env.USAGIA_SIG_FILE, 'C:\\ruta con espacios\\x.exe');
+    assert.ok(!calls[0].args.join(' ').includes('ruta con espacios'), 'la ruta no va en el texto del comando');
+    assert.ok(!('PSModulePath' in calls[0].options.env), 'PowerShell 5.1 no hereda los modulos de la 7');
+    assert.strictEqual(await updateInstall.readSignature('x.exe', fake('{"status":"","subject":""}')), null);
+    assert.strictEqual(await updateInstall.readSignature('x.exe', fake('basura')), null);
+  } finally {
+    if (process_ === undefined) delete process.env.PSModulePath;
+    else process.env.PSModulePath = process_;
+  }
+});
+
 t.finish('OK: las actualizaciones pasan', () => {
   t.restoreFetch();
   t.removeDir(home);

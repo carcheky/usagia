@@ -26,7 +26,17 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { spawn } = require('child_process');
+const { spawn, execFile } = require('child_process');
+const nodeCrypto = require('crypto');
+
+/**
+ * Editor (firmante Authenticode) que tiene que firmar el instalador. Hoy es
+ * `null`: los binarios NO se firman (decision de coste, ver
+ * docs/migracion-estable.md y AUD-02 en docs/auditoria-2026-12-07.md). El dia
+ * que haya certificado, se pone aqui su nombre y un instalador sin firmar o
+ * de otro editor deja de instalarse.
+ */
+const EXPECTED_PUBLISHER = null;
 
 /** Carpeta de descargas del actualizador (dentro de los datos de la app). */
 function updaterDir(userDataDir) {
@@ -185,6 +195,10 @@ function runDetached(file, _args = [], spawnImpl = spawn) {
  */
 function download(url, dest, opts = {}) {
   const { onProgress, expectedSize = 0, fsImpl = fs } = opts;
+  // SHA-256 que publica GitHub para el asset (AUD-02). Si se da y no cuadra,
+  // la descarga se rechaza y el .part se borra: no se instala nada.
+  const expectedSha256 = String(opts.expectedSha256 || '').toLowerCase();
+  const hash = nodeCrypto.createHash('sha256');
   // Se pide a Electron en el momento: este modulo tambien se carga en las
   // pruebas de Node puro (donde `electron` es solo una ruta).
   const electronNet = opts.net || require('electron').net;
@@ -230,6 +244,7 @@ function download(url, dest, opts = {}) {
 
       response.on('data', (chunk) => {
         received += chunk.length;
+        hash.update(chunk);
         // Contrapresión: si el disco no da abasto, se para de leer hasta que
         // el stream drene. Con 100 MB en memoria también funcionaría, pero no
         // hay razón para gastarlos.
@@ -250,6 +265,11 @@ function download(url, dest, opts = {}) {
             fail(new Error(`la descarga quedo incompleta (${received} de ${total} bytes)`));
             return;
           }
+          const sha256 = hash.digest('hex');
+          if (expectedSha256 && sha256 !== expectedSha256) {
+            fail(new Error('el SHA-256 de la descarga no cuadra con el que publica la release: no se instala'));
+            return;
+          }
           let existe = true;
           try {
             existe = typeof fsImpl.existsSync !== 'function' ? true : fsImpl.existsSync(partial);
@@ -267,11 +287,85 @@ function download(url, dest, opts = {}) {
             return;
           }
           settled = true;
-          resolve({ file: dest, bytes: received });
+          resolve({ file: dest, bytes: received, sha256 });
         });
       });
     });
     request.end();
+  });
+}
+
+/** SHA-256 (hex) de un fichero ya en disco, leyendo por trozos. */
+function hashFile(file, fsImpl = fs) {
+  return new Promise((resolve, reject) => {
+    const hash = nodeCrypto.createHash('sha256');
+    const stream = fsImpl.createReadStream(file);
+    stream.on('error', reject);
+    stream.on('data', (chunk) => hash.update(chunk));
+    stream.on('end', () => resolve(hash.digest('hex')));
+  });
+}
+
+/**
+ * ¿Se puede instalar un binario con esta firma Authenticode?
+ *
+ *  - Firma presente pero no valida (`HashMismatch`, `NotTrusted`...): nunca.
+ *  - Con editor esperado: solo `Valid` y con ese editor en el sujeto.
+ *  - Sin editor esperado (hoy): `Valid` o `NotSigned`.
+ *  - No se pudo comprobar (`null`): no.
+ *
+ * @param {{status: string, subject?: string}|null} sig
+ * @param {string|null} expectedPublisher
+ * @returns {{ok: boolean, reason: string}}
+ */
+function signatureVerdict(sig, expectedPublisher = EXPECTED_PUBLISHER) {
+  if (!sig || typeof sig.status !== 'string') return { ok: false, reason: 'no se pudo comprobar la firma' };
+  if (sig.status === 'Valid') {
+    if (expectedPublisher && !String(sig.subject || '').includes(expectedPublisher)) {
+      return { ok: false, reason: `firmado por otro editor (${sig.subject || 'desconocido'})` };
+    }
+    return { ok: true, reason: 'firma valida' };
+  }
+  if (sig.status === 'NotSigned') {
+    return expectedPublisher
+      ? { ok: false, reason: 'el instalador no esta firmado' }
+      : { ok: true, reason: 'sin firmar (aun no hay certificado)' };
+  }
+  return { ok: false, reason: `firma no valida (${sig.status})` };
+}
+
+/**
+ * Lee la firma Authenticode de un fichero con `Get-AuthenticodeSignature`.
+ * La ruta va en una variable de entorno, nunca dentro del texto del comando
+ * (con `-Command`, PowerShell pega los argumentos sueltos al script).
+ * @returns {Promise<{status: string, subject: string}|null>} null si no se pudo leer
+ */
+function readSignature(file, execFileImpl = execFile) {
+  const script =
+    '$s = Get-AuthenticodeSignature -LiteralPath $env:USAGIA_SIG_FILE; ' +
+    '[pscustomobject]@{ status = [string]$s.Status; subject = [string]$s.SignerCertificate.Subject } | ConvertTo-Json -Compress';
+  // Sin `PSModulePath`: si la app se lanzo desde PowerShell 7, Windows
+  // PowerShell 5.1 heredaria sus rutas de modulos y no cargaria
+  // `Microsoft.PowerShell.Security` (medido el 2026-12-07).
+  const env = { ...process.env, USAGIA_SIG_FILE: file };
+  delete env.PSModulePath;
+  return new Promise((resolve) => {
+    execFileImpl(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-Command', script],
+      { timeout: 20000, windowsHide: true, encoding: 'utf8', env },
+      (err, stdout) => {
+        if (err) return resolve(null);
+        try {
+          const parsed = JSON.parse(String(stdout).trim());
+          // Sin estado no se sabe nada: «no se pudo comprobar».
+          if (!parsed.status) return resolve(null);
+          resolve({ status: String(parsed.status), subject: String(parsed.subject || '') });
+        } catch {
+          resolve(null);
+        }
+      }
+    );
   });
 }
 
@@ -317,6 +411,10 @@ module.exports = {
   writeInstallScript,
   runDetached,
   download,
+  hashFile,
+  signatureVerdict,
+  readSignature,
+  EXPECTED_PUBLISHER,
   installWindows,
   installAppImage,
   relaunch,

@@ -215,12 +215,15 @@ require.cache.electron = { id: 'electron', filename: 'electron', loaded: true, e
 const ICON = { x: 2026, y: 1032, width: 32, height: 48 };
 const OVER_ICON = { x: ICON.x + 10, y: ICON.y + 10 };
 const AWAY = { x: 300, y: 300 };
+// SHA-256 de los binarios de prueba (10 bytes a cero): desde AUD-02
+// (docs/auditoria-2026-12-07.md) sin el `digest` de GitHub no se baja nada.
+const SHA_10_CEROS = 'sha256:01d448afd928065458cf670b60f5a594d735af0172c8d67f22a81680132681ca';
 const BASE = { accounts: [{ id: 'mm', provider: 'minimax', label: 'MM', enabled: false }], updateCheck: false };
 const RELEASE = {
   tag_name: 'v1.0.0-beta.0200',
   prerelease: true,
   html_url: 'https://github.com/carcheky/usagia/releases/tag/v1.0.0-beta.0200',
-  assets: [{ name: 'Usagia-1.0.0-beta.0200-linux-x86_64.AppImage', size: 10, browser_download_url: 'https://x/a' }],
+  assets: [{ name: 'Usagia-1.0.0-beta.0200-linux-x86_64.AppImage', size: 10, browser_download_url: 'https://x/a', digest: SHA_10_CEROS }],
 };
 
 let userData = null;
@@ -980,7 +983,7 @@ const rel2 = (tag, assets = true) => ({
   tag_name: tag,
   prerelease: /-beta\./.test(tag),
   html_url: `https://github.com/carcheky/usagia/releases/tag/${tag}`,
-  assets: assets ? [{ name: `Usagia-${tag.slice(1)}-linux-x86_64.AppImage`, size: 10, browser_download_url: `https://x/${tag}` }] : [],
+  assets: assets ? [{ name: `Usagia-${tag.slice(1)}-linux-x86_64.AppImage`, size: 10, browser_download_url: `https://x/${tag}`, digest: SHA_10_CEROS }] : [],
 });
 // Instalada: 1.0.0-beta.0100. La estable 0.9.0 es MAS ANTIGUA (bajada).
 const releasesDe = (...tags) => async () => ({ ok: true, status: 200, text: async () => JSON.stringify(tags.map((tag) => (typeof tag === 'string' ? rel2(tag) : tag))) });
@@ -1013,9 +1016,28 @@ t.check('...y si el instalador ya estaba bajado queda LISTA (la bajada no se rec
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, 'Usagia-0.9.0-linux-x86_64.AppImage'), Buffer.alloc(10));
     await h.handles['settings:save']({}, { accounts: BASE.accounts, general: { updateChannel: 'stable' } });
+    // Lo ya bajado se vuelve a comprobar (SHA-256, AUD-02) antes de darlo por
+    // listo: es lectura de disco de verdad, asi que se le dan unas vueltas.
+    for (let i = 0; i < 20 && (await h.handles['settings:get']({})).update.phase !== 'ready'; i += 1) await flush();
     const snap = await h.handles['settings:get']({});
     assert.strictEqual(snap.update.phase, 'ready');
     assert.strictEqual(snap.update.downgrade, true);
+  } finally {
+    delete process.env.APPIMAGE;
+  }
+});
+
+t.check('AUD-02: una release sin SHA-256 publicado NO se baja ni se instala (falla en cerrado)', async () => {
+  process.env.APPIMAGE = '/tmp/Usagia.AppImage';
+  try {
+    const sinHash = { ...rel2('v0.9.0') };
+    sinHash.assets = sinHash.assets.map(({ digest: _d, ...rest }) => rest);
+    const h = await boot({ config: { ...BASE, updateChannel: 'auto' }, packaged: true, fetch: releasesDe('v1.0.0-beta.0100', sinHash) });
+    await h.handles['settings:save']({}, { accounts: BASE.accounts, general: { updateChannel: 'stable' } });
+    await flush();
+    const snap = await h.handles['settings:get']({});
+    assert.strictEqual(snap.update.phase, 'error', `fase ${snap.update.phase}`);
+    assert.match(snap.update.error, /SHA-256/);
   } finally {
     delete process.env.APPIMAGE;
   }

@@ -415,28 +415,54 @@ function startDownload() {
     return Promise.resolve(null);
   }
 
-  const dest = install.downloadPath(app.getPath('userData'), asset.name);
-
-  // Ya bajado en un intento anterior: nada que hacer.
-  try {
-    const info = fs.statSync(dest);
-    if (asset.size > 0 && info.size === asset.size) {
-      updateState = { phase: 'ready', version: state.updateInfo.version, percent: 100, error: '', ...updateFlags() };
-      broadcast();
-      return Promise.resolve({ file: dest, bytes: info.size });
-    }
-  } catch {
-    /* no estaba: se baja */
+  // Integridad (AUD-02): sin el SHA-256 que publica GitHub para el asset no
+  // hay con que comparar, asi que no se baja ni se instala nada (falla en
+  // cerrado). Queda el enlace a la release para bajarla a mano.
+  if (!asset.sha256) {
+    updateState = {
+      phase: 'error',
+      version: state.updateInfo.version,
+      percent: 0,
+      error: 'la release no publica el SHA-256 del instalador: no se instala sola',
+    };
+    updateLog(`sin SHA-256 publicado para ${asset.name}: no se baja`);
+    broadcast();
+    return Promise.resolve(null);
   }
 
-  updateState = { phase: 'downloading', version: state.updateInfo.version, percent: 0, error: '', ...updateFlags() };
-  broadcast();
-  console.log(`[usagia] bajando ${asset.name} (${Math.round(asset.size / 1048576)} MB)`);
-  updateLog(`bajando ${asset.name} (${asset.size} bytes) desde ${asset.url}`);
+  const dest = install.downloadPath(app.getPath('userData'), asset.name);
+  const version = state.updateInfo.version;
 
-  downloadInFlight = install
-    .download(asset.url, dest, {
+  /** Lo bajado solo queda «listo» si su SHA-256 cuadra y su firma no lo impide. */
+  const verify = async (file, sha256) => {
+    if (sha256 !== asset.sha256) throw new Error('el SHA-256 del instalador no cuadra con el de la release: no se instala');
+    if (process.platform === 'win32') {
+      const verdict = install.signatureVerdict(await install.readSignature(file));
+      updateLog(`firma de ${asset.name}: ${verdict.reason}`);
+      if (!verdict.ok) throw new Error(`no se instala: ${verdict.reason}`);
+    }
+  };
+
+  downloadInFlight = (async () => {
+    // Ya bajado en un intento anterior: se vuelve a comprobar antes de usarlo.
+    let reused = null;
+    try {
+      const info = fs.statSync(dest);
+      if (asset.size > 0 && info.size === asset.size && (await install.hashFile(dest)) === asset.sha256) {
+        reused = { file: dest, bytes: info.size, sha256: asset.sha256 };
+      }
+    } catch {
+      /* no estaba: se baja */
+    }
+    if (reused) return reused;
+
+    updateState = { phase: 'downloading', version, percent: 0, error: '', ...updateFlags() };
+    broadcast();
+    console.log(`[usagia] bajando ${asset.name} (${Math.round(asset.size / 1048576)} MB)`);
+    updateLog(`bajando ${asset.name} (${asset.size} bytes) desde ${asset.url}`);
+    return install.download(asset.url, dest, {
       expectedSize: asset.size,
+      expectedSha256: asset.sha256,
       onProgress: ({ percent }) => {
         updateState.percent = percent;
         // Sin esto son cientos de mensajes IPC por segundo.
@@ -446,9 +472,23 @@ function startDownload() {
           broadcast();
         }
       },
+    });
+  })()
+    .then(async (result) => {
+      try {
+        await verify(result.file, result.sha256);
+      } catch (err) {
+        try {
+          fs.unlinkSync(result.file);
+        } catch {
+          /* puede no existir */
+        }
+        throw err;
+      }
+      return result;
     })
     .then((result) => {
-      updateState = { phase: 'ready', version: state.updateInfo.version, percent: 100, error: '', ...updateFlags() };
+      updateState = { phase: 'ready', version, percent: 100, error: '', ...updateFlags() };
       console.log(`[usagia] actualización descargada: ${result.file}`);
       updateLog(`descargada: ${result.file} (${result.bytes} bytes)`);
       broadcast();

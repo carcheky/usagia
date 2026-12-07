@@ -219,7 +219,14 @@ function assetFor(release, ctx = {}) {
   const pick = (test) => {
     const found = assets.find((asset) => test(String(asset.name || '')));
     return found
-      ? { name: found.name, url: found.browser_download_url || found.url || '', size: Number(found.size) || 0 }
+      ? {
+          name: found.name,
+          url: found.browser_download_url || found.url || '',
+          size: Number(found.size) || 0,
+          // SHA-256 que publica GitHub para el asset (`digest: "sha256:<hex>"`).
+          // Sin el no se instala nada (AUD-02): ver main.js, startDownload.
+          sha256: sha256Of(found),
+        }
       : null;
   };
   if (platform === 'win32') {
@@ -229,6 +236,13 @@ function assetFor(release, ctx = {}) {
     return pick((name) => /\.AppImage$/i.test(name));
   }
   return null;
+}
+
+/** El SHA-256 (hex, minusculas) de un asset de GitHub, o '' si no lo trae. */
+function sha256Of(asset) {
+  const raw = String(asset?.digest || asset?.sha256 || '').trim();
+  const m = /^(?:sha256:)?([a-f0-9]{64})$/i.exec(raw);
+  return m ? m[1].toLowerCase() : '';
 }
 
 /**
@@ -336,6 +350,7 @@ function describeRelease(release) {
       name: asset.name,
       size: asset.size,
       url: asset.browser_download_url,
+      digest: asset.digest || '',
     })),
   };
 }
@@ -406,6 +421,8 @@ module.exports = {
   fetchReleases,
   checkForUpdates,
   checkChannelSwitch,
+  describeRelease,
+  sha256Of,
   formatVersion,
   REPO,
 };

@@ -81,6 +81,15 @@ actualizada.
 > **La primera vez** hay que instalar a mano: el binario antiguo no trae el
 > actualizador. A partir de ahí, las siguientes se instalan solas.
 
+**Integridad (desde el 2026-12-07, AUD-02):** antes de dar por listo un
+instalador, la app compara su SHA-256 con el `digest` que publica GitHub para
+ese asset y, en Windows, mira su firma Authenticode. Si falta el hash, no
+cuadra o la firma está rota, **no se instala** y la tarjeta dice el motivo.
+Hoy los binarios no se firman, así que se aceptan sin firma; el día que haya
+certificado, basta con poner el editor en `EXPECTED_PUBLISHER`
+(`src/main/update-install.js`). Lo que esto no cubre está en
+[la auditoría](auditoria-2026-12-07.md#aud-02--la-auto-actualización-ejecuta-un-instalador-sin-firma-que-solo-se-comprueba-por-tamaño).
+
 ## Cuando la instalación falla
 
 El instalador tarda a propósito 3 s en arrancar: la app tiene que haber muerto
