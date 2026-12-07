@@ -218,3 +218,15 @@ del mismo árbol de subagentes. El canal real es el repo.
 - **Actualiza `STATUS.md` al terminar**, con la fecha y lo que cambió.
 - Lo que se descubre de un endpoint o de una cuota va a `FINDINGS.md`; lo que
   es estado del proyecto, a `STATUS.md`. No se mezclan.
+- **Contexto: traspasa cuando compensa.** Cada turno de una sesión vuelve a leer
+  todo su historial, así que una conversación larga encarece cada paso (una llegó
+  a leer 234 millones de tokens de caché). Cuando lo que queda sea corto (integrar,
+  publicar, cerrar) y la sesión ya lleve mucho contexto, **traspasa a una sesión
+  nueva** con la skill `session-handoff`:
+  1. Escribe un prompt autosuficiente: el estado verificado, los hashes de los
+     commits, los ids de las sesiones y las trampas conocidas.
+  2. Lanza la nueva con un título legible.
+  3. **Deja de escribir en el repo** y espera a que el usuario confirme.
+
+  Solo una sesión escribe en el repo: **la nueva es la propietaria**. No archives
+  la sesión de origen hasta que el usuario lo diga.
