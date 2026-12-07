@@ -93,6 +93,11 @@ git switch main && git merge --ff-only beta && git push origin main   # -> Relea
 - La app corre en segundo plano y **no debe morir en silencio**: el lanzador
   (`scripts/run.js`) tiene un watchdog que la relanza si Electron muere de
   forma anormal.
+- **Scripts de PowerShell (también los de pruebas): `$ErrorActionPreference='Stop'`**, y
+  nunca se borra a partir de una variable sin comprobar antes que no está vacía y que
+  apunta dentro de la carpeta temporal propia. (El 2026-12-07 un
+  `Get-ChildItem $VAR -File | Remove-Item` con `$VAR` vacía borró 12 ficheros de la
+  raíz del repo, y Nextcloud propagó el borrado.)
 - Lo que se toca en la UI se comprueba **ejecutando la app**, no narrando:
   `npm run preview` (tarjeta), `npm run preview:settings` (configuración) y
   `npm test` (todas las suites, Node puro).
@@ -134,6 +139,7 @@ ver `scripts/test-lib.js`). Tarda un segundo. Es lo que ejecuta el job
 | `test-crypto.js` | Cifrado de credenciales con `safeStorage`: disponibilidad en Node puro, formato `enc:v1:`, descifrado de claves cifradas, compatibilidad con claves en claro | Al tocar `crypto.js` o `config.js` (cifrado) |
 | `test-local.js` | `summary.js` (cabecera de la fila y menú), `jsonl-tokens` (respaldo de Claude), `script-path` (el `app.asar.unpacked` de `beta.3`), `hover.inside`, `hover.pickTrayIcon`, normalización de `config`, `settings.sanitizeAccounts/snapshot/test` | Al tocar cualquiera de esos módulos |
 | `test-main.js` | El proceso principal **entero**: carga `main.js` con Electron y relojes falsos y reproduce secuencias de eventos — clic para abrir/cerrar, chincheta, arrastre, ocultado a los 10 s, «Colocar junto al icono», reinicio simulado y varios monitores, detector de panel tapado (clic que sube o cierra), orden de las cuentas, tooltip por cuenta y cambio de canal | Al tocar `src/main/main.js`, `panel-logic.js` o el ciclo de vida del panel |
+| `test-card-window.js` | La ventana del panel (`src/main/card.js`, `create`) con un Electron falso: en Windows nace como `type: 'toolbar'` (WS_EX_TOOLWINDOW: fuera de Alt+Tab y de la barra de tareas) y en Linux sin tipo; con `--verbose` el manejador de `console-message` lee `event.message` (sin el aviso de argumentos obsoletos de Electron 45) | Al tocar las opciones de la ventana del panel o sus manejadores |
 | `test-migracion.js` + `test-migracion-main.js` | La migración desde la estable v1.0.0: leen y convierten `config.json` **reales** de la v1.0.0 (`scripts/fixtures/v1.0.0/`), incluido un `config.json` ilegible que se respalda en `config.ilegible-*.json` antes de escribir | Al tocar `config.js` (migración), el esquema de `config.json` o al publicar una estable |
 | `test-renderer.js` | `src/renderer/card.js` con un DOM mínimo: sin barra sin porcentaje, barra llena con lo consumido (saldo al revés), reinicio junto a su barra, punto con el tono de la cuota, `+N más`, `max-height`, pie | Al tocar la tarjeta |
 | `test-release.js` | `scripts/release.js`: clasificación de commits, qué publica, versión base, numeración `beta.NNNN`, changelog | Al tocar el pipeline de releases |
