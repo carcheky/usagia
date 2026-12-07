@@ -4,8 +4,10 @@
 > **Responde a:** qué debilidades tiene la app en la rama `beta` (commit `acfe076`), con qué gravedad y con qué pruebas.
 > **Verificado:** 2026-12-07 · `npm test` y el lint en una copia temporal; reproducciones en Node con un HOME falso y valores ficticios.
 > **No cubre:** la app en marcha (no se abrió), Linux/macOS, ni los ajustes del repositorio en GitHub (no se consultaron).
+> **Cierre:** las correcciones, con su evidencia de antes y después y lo que queda pendiente, están en
+> [auditoria-2026-12-07-cierre.md](auditoria-2026-12-07-cierre.md). Este documento es el informe tal como se entregó.
 >
-> Aviso: este documento describe debilidades sin corregir. El repo es público y está sincronizado (Nextcloud): compártelo con cuidado.
+> Aviso: el repo es público y está sincronizado (Nextcloud). Lo que queda pendiente está en el documento de cierre.
 
 | Sección | Qué hay |
 |---|---|
@@ -31,8 +33,8 @@
      releases del repo controla todos los equipos.
   3. Las protecciones de Electron (sandbox, aislamiento, la guarda del protocolo `app://` y la validación de URL)
      pueden desaparecer en un refactor sin que ninguna prueba se ponga roja.
-- **Qué hacer primero:** AUD-01 (pasar a la API asíncrona y no guardar nunca en claro), AUD-03 (pruebas de las
-  protecciones) y decidir sobre AUD-02.
+- **Estado (2026-12-07, tarde):** los 14 corregidos en `beta`. Quedan pendientes el watchdog de la app instalada
+  (decisión de producto), la integridad ASAR y la comprobación en ejecución (ver el cierre).
 
 ## 2. Alcance y método
 
@@ -44,7 +46,7 @@
 - **Dentro:** `src/` entero (lo crítico, leído completo; el renderer, por muestreo), los preloads, el IPC, el
   actualizador, el cifrado y las credenciales, el pipeline (`.github/workflows`), las pruebas y el artefacto local.
 - **Fuera:** Android (`PLAN-ANDROID.md`), los `.ps1` por dentro (solo cómo se invocan) y los ajustes de GitHub.
-- **Límites de confianza:** renderer ↔ main (IPC de 2 preloads, 22 canales), main ↔ red (4 APIs de proveedores +
+- **Límites de confianza:** renderer ↔ main (IPC de 2 preloads, 20 canales), main ↔ red (4 APIs de proveedores +
   la API de GitHub, todo por HTTPS), main ↔ otras apps (cachés de Claude Desktop y Claude Code, el Administrador
   de credenciales, `~/.dsh`), main ↔ procesos (`pwsh`, `powershell`, `claude`, `wscript`, instalador NSIS).
 - **Activos:** tokens OAuth y claves API de 4 proveedores; integridad del binario instalado.
@@ -77,20 +79,20 @@ condiciones raras o un compromiso previo.
 
 | ID | Título | Área | Severidad | Esfuerzo | Estado |
 |---|---|---|---|---|---|
-| AUD-01 | El cifrado cae a texto plano en silencio y depende de la API síncrona que Electron 46 elimina | Seguridad | Media | M | Abierto |
-| AUD-02 | La auto-actualización ejecuta un instalador sin firma que solo se comprueba por tamaño | Seguridad / release | Media | L | Abierto |
-| AUD-03 | Las protecciones de Electron no tienen prueba: 7 de 17 mutaciones sobreviven | Pruebas | Media | S | Abierto |
-| AUD-04 | Una credencial que no se puede descifrar se borra al pulsar «Guardar», sin aviso | Fiabilidad | Baja | S | Abierto |
-| AUD-05 | Un intervalo de refresco enorme desborda `setInterval` y refresca sin parar | Fiabilidad | Baja | S | Abierto |
-| AUD-06 | `debug.log` crece sin límite | Fiabilidad | Baja | S | Abierto |
-| AUD-07 | La app instalada no tiene watchdog (`run.js` no se empaqueta) | Fiabilidad / docs | Baja | S | Abierto |
-| AUD-08 | `FINDINGS.md §5` y `commitlint.yml` describen un comportamiento que ya no existe | Docs | Baja | S | Abierto |
-| AUD-09 | Electron 45.3.3 se queda fuera de la línea parcheada (45.6.1) | Dependencias | Baja | S | Abierto |
-| AUD-10 | Fusibles de Electron por defecto (RunAsNode, NODE_OPTIONS, inspect; sin integridad ASAR) | Endurecimiento | Baja | S | Abierto |
-| AUD-11 | CI: acciones por etiqueta y `@commitlint/cli@latest` sin fijar | Cadena de suministro | Baja | S | Abierto |
-| AUD-12 | Se empaquetan 4 `.ps1` que nadie usa (uno lee credenciales) | Artefacto | Informativa | S | Abierto |
-| AUD-13 | `ps.js` nunca recurre a `powershell.exe` (el patrón no casa con `ENOENT`) | Código | Informativa | S | Abierto |
-| AUD-14 | Sin `will-navigate`, sin `setWindowOpenHandler` y sin validar el emisor del IPC | Endurecimiento | Informativa | S | Abierto |
+| AUD-01 | El cifrado cae a texto plano en silencio y depende de la API síncrona que Electron 46 elimina | Seguridad | Media | M | Cerrado |
+| AUD-02 | La auto-actualización ejecuta un instalador sin firma que solo se comprueba por tamaño | Seguridad / release | Media | L | Cerrado (riesgo aceptado: SmartScreen) |
+| AUD-03 | Las protecciones de Electron no tienen prueba: 7 de 17 mutaciones sobreviven | Pruebas | Media | S | Cerrado |
+| AUD-04 | Una credencial que no se puede descifrar se borra al pulsar «Guardar», sin aviso | Fiabilidad | Baja | S | Cerrado |
+| AUD-05 | Un intervalo de refresco enorme desborda `setInterval` y refresca sin parar | Fiabilidad | Baja | S | Cerrado |
+| AUD-06 | `debug.log` crece sin límite | Fiabilidad | Baja | S | Cerrado |
+| AUD-07 | La app instalada no tiene watchdog (`run.js` no se empaqueta) | Fiabilidad / docs | Baja | S | Cerrado (vía mínima); watchdog: pendiente |
+| AUD-08 | `FINDINGS.md §5` y `commitlint.yml` describen un comportamiento que ya no existe | Docs | Baja | S | Cerrado |
+| AUD-09 | Electron 45.3.3 se queda fuera de la línea parcheada (45.6.1) | Dependencias | Baja | S | Cerrado |
+| AUD-10 | Fusibles de Electron por defecto (RunAsNode, NODE_OPTIONS, inspect; sin integridad ASAR) | Endurecimiento | Baja | S | Cerrado salvo integridad ASAR (pendiente) |
+| AUD-11 | CI: acciones por etiqueta y `@commitlint/cli@latest` sin fijar | Cadena de suministro | Baja | S | Cerrado |
+| AUD-12 | Se empaquetan 4 `.ps1` que nadie usa (uno lee credenciales) | Artefacto | Informativa | S | Cerrado |
+| AUD-13 | `ps.js` nunca recurre a `powershell.exe` (el patrón no casa con `ENOENT`) | Código | Informativa | S | Cerrado |
+| AUD-14 | Sin `will-navigate`, sin `setWindowOpenHandler` y sin validar el emisor del IPC | Endurecimiento | Informativa | S | Cerrado (falta verlo en ejecución) |
 
 ## 6. Detalle de los hallazgos
 
@@ -195,7 +197,7 @@ condiciones raras o un compromiso previo.
 - **AUD-13:** `src/main/local/ps.js:39`. El `ENOENT` de Node dice `spawn pwsh.exe ENOENT` (comprobado), que no
   casa con `/no se encuentra|not recognized|not found/`. Sin PowerShell 7, la nota de Claude muestra ese texto
   crudo en vez de «hace falta PowerShell 7» (`README.md:167`).
-- **AUD-14:** ninguna ventana limita la navegación ni las ventanas nuevas, y los 22 canales IPC no miran
+- **AUD-14:** ninguna ventana limita la navegación ni las ventanas nuevas, y los 20 canales IPC no miran
   `event.senderFrame`. Lo mitigan el contenido local, la CSP `default-src 'none'`, `sandbox` y que no se use
   `innerHTML`.
 
@@ -293,6 +295,4 @@ solo en lo que se cita.
 
 ## 15. Reverificación
 
-| ID | Fecha | Antes | Después | Estado |
-|---|---|---|---|---|
-| — | — | — | — | Sin correcciones todavía |
+Por ID, con el commit, la prueba que falló antes y la evidencia de después: [cierre](auditoria-2026-12-07-cierre.md).
