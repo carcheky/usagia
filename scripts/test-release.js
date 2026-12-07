@@ -182,4 +182,19 @@ t.check('AUD-02: build-windows firma el manifiesto con el secreto y lo sube con 
   assert.match(win, /RELEASE_ASSETS: '[^']*dist\/checksums\.txt dist\/checksums\.txt\.sig/);
 });
 
+t.check('AUD-11: cada accion va fijada por SHA completo, ninguna herramienta a @latest y sin credenciales persistidas', () => {
+  const dir = path.join(__dirname, '..', '.github', 'workflows');
+  for (const name of fs.readdirSync(dir).filter((n) => n.endsWith('.yml'))) {
+    const text = fs.readFileSync(path.join(dir, name), 'utf8');
+    for (const m of text.matchAll(/^\s*-?\s*uses:\s*(\S+)/gm)) {
+      assert.match(m[1], /^[\w.-]+\/[\w.-]+@[0-9a-f]{40}$/, `${name}: ${m[1]} no va fijada por SHA`);
+    }
+    assert.ok(!/@latest\b/.test(text), `${name}: hay algo a @latest`);
+    const checkouts = text.split(/\n\s*- uses: /).filter((s) => s.startsWith('actions/checkout@'));
+    for (const step of checkouts) {
+      assert.match(step.split(/\n\s*- /)[0], /persist-credentials: false/, `${name}: un checkout guarda el token en .git/config`);
+    }
+  }
+});
+
 t.finish('OK: la logica de releases pasa');
