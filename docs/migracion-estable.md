@@ -230,9 +230,7 @@ $h = @{ Authorization = "Bearer $token"; Accept = 'application/vnd.github+json';
 $api = 'https://api.github.com/repos/carcheky/usagia'
 
 # 1. Qué publicará (solo lectura)
-#    OJO: sin GITHUB_TOKEN la llamada a la API sale SIN autenticar y puede
-#    fallar con 403 "API rate limit exceeded" (IP compartida). Con el token
-#    del gestor de credenciales, va bien.
+#    OJO: sin GITHUB_TOKEN la llamada a la API sale SIN autenticar y falla con 403 (cuo agotado, IP compartida).
 $env:GITHUB_TOKEN = $token
 $env:GITHUB_REF_NAME='main'; node scripts\release.js --dry-run; Remove-Item Env:GITHUB_REF_NAME
 Remove-Item Env:GITHUB_TOKEN
