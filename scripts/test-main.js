@@ -1329,6 +1329,12 @@ async function pinnedPanel(extra = {}) {
   return h;
 }
 
+t.check('AUD-05: un intervalo enorme en config.json no desborda el temporizador (tope de 1 dia)', async () => {
+  const h = await pinnedPanel({ refreshSeconds: 3000000 });
+  assert.strictEqual(h.lastState().refreshEverySeconds, 86400);
+  assert.ok(h.lastState().nextRefreshAt - Date.now() <= 2 ** 31 - 1);
+});
+
 t.check('intervalo normal: la hora prevista es la del tic real, y la del siguiente tras cada tic', async () => {
   const h = await pinnedPanel();
   assert.strictEqual(h.lastState().refreshEverySeconds, 120);

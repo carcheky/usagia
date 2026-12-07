@@ -1052,6 +1052,30 @@ t.check('debeComprobarActualizaciones: solo con debug, updateCheck y enfriamient
     updateCheckPolicy.debeComprobarActualizaciones({ ...base, ultimoChequeoMs: ahora - 5000, intervaloMinimoMs: 1000 }),
     true, 'el intervalo se puede cambiar');
 });
+t.section('tope de los intervalos de refresco (AUD-05 de docs/auditoria-2026-12-07.md):');
+
+// setInterval de Node no admite mas de 2^31-1 ms (~24,8 dias): por encima,
+// avisa y usa 1 ms, y la app refrescaba sin parar.
+const TOPE_NODE_MS = 2 ** 31 - 1;
+
+t.check('la ventana no acepta un intervalo enorme: se recorta al tope (1 dia)', () => {
+  assert.strictEqual(config.MAX_REFRESH_SECONDS, 86400);
+  assert.deepStrictEqual(settings.generalPatch({ refreshSeconds: 3000000 }), { refreshSeconds: 86400 });
+  assert.deepStrictEqual(settings.generalPatch({ fastRefreshSeconds: 3000000 }), { fastRefreshSeconds: 86400 });
+  assert.deepStrictEqual(settings.generalPatch({ refreshSeconds: 86400 }), { refreshSeconds: 86400 });
+});
+
+t.check('un config.json escrito a mano con un intervalo enorme se recorta al leerlo', () => {
+  t.writeFile(config.configPath(), { refreshSeconds: 1e12, fastRefreshSeconds: 9e9 });
+  config.invalidate();
+  const cfg = config.load();
+  assert.ok(cfg.refreshSeconds * 1000 <= TOPE_NODE_MS, `refreshSeconds=${cfg.refreshSeconds}`);
+  assert.strictEqual(cfg.refreshSeconds, 86400);
+  assert.strictEqual(cfg.fastRefreshSeconds, 86400);
+  t.writeFile(config.configPath(), {});
+  config.invalidate();
+});
+
 t.finish('OK: los modulos locales pasan', () => {
   t.restoreFetch();
   t.removeDir(home);

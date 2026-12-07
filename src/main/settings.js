@@ -198,11 +198,14 @@ function generalPatch(raw) {
   // Un campo vacio NO cambia nada: ni 0 ni un valor por defecto silencioso.
   // (`Number('')` es 0, que es como llegaba un campo vacio antes.)
   const refresh = positiveNumber(general.refreshSeconds);
-  if (refresh !== null) patch.refreshSeconds = Math.max(30, Math.round(refresh));
+  // Techo de 1 dia (config.MAX_REFRESH_SECONDS): mas alla, setInterval se
+  // desborda y refresca cada milisegundo (AUD-05).
+  const max = config.MAX_REFRESH_SECONDS;
+  if (refresh !== null) patch.refreshSeconds = Math.min(max, Math.max(30, Math.round(refresh)));
   // Refresco rapido (doble clic en ↻): mismo criterio, con su propio suelo.
   // El estado (activo o no) no pasa por aqui: lo alterna el doble clic.
   const fast = positiveNumber(general.fastRefreshSeconds);
-  if (fast !== null) patch.fastRefreshSeconds = Math.max(config.MIN_FAST_REFRESH_SECONDS, Math.round(fast));
+  if (fast !== null) patch.fastRefreshSeconds = Math.min(max, Math.max(config.MIN_FAST_REFRESH_SECONDS, Math.round(fast)));
   // OJO: `showOnHover`, `hoverMode` y `hoverCloseDelayMs` ya no existen (el
   // raton no tiene ajustes y el ocultado automatico sin chincheta tiene un
   // retraso fijo, panelLogic.AUTO_HIDE_MS). Si alguien los manda, se

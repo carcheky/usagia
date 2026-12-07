@@ -66,6 +66,20 @@ const OBSOLETE_KEYS = ['hoverMode', 'showOnHover', 'hoverCloseDelayMs'];
  */
 const MIN_FAST_REFRESH_SECONDS = 15;
 
+/**
+ * Tope de los intervalos de refresco: 1 dia. `setInterval` no admite mas de
+ * 2^31-1 ms (~24,8 dias): por encima avisa y usa 1 ms, y la app refrescaba
+ * sin parar (AUD-05 de docs/auditoria-2026-12-07.md).
+ */
+const MAX_REFRESH_SECONDS = 24 * 60 * 60;
+
+/** Un intervalo valido (o el de serie) recortado a [min, MAX_REFRESH_SECONDS]. */
+function clampSeconds(value, min, fallback) {
+  const n = Number(value);
+  if (value === null || value === '' || !Number.isFinite(n) || n <= 0) return fallback;
+  return Math.min(MAX_REFRESH_SECONDS, Math.max(min, Math.round(n)));
+}
+
 let cache = null;
 
 /**
@@ -223,9 +237,7 @@ function migrate(file) {
 
 /** `fastRefreshSeconds`: entero >= MIN_FAST_REFRESH_SECONDS; lo que no es un numero positivo, 30. */
 function normalizeFastSeconds(value) {
-  const n = Number(value);
-  if (value === null || value === '' || !Number.isFinite(n) || n <= 0) return DEFAULTS.fastRefreshSeconds;
-  return Math.max(MIN_FAST_REFRESH_SECONDS, Math.round(n));
+  return clampSeconds(value, MIN_FAST_REFRESH_SECONDS, DEFAULTS.fastRefreshSeconds);
 }
 
 /** `panelPosition` valido: {x, y} finitos (redondeados), o null. */
@@ -266,6 +278,9 @@ function normalize(file, decrypt = true) {
   base.panelPosition = normalizePosition(base.panelPosition);
   base.fastRefresh = base.fastRefresh === true;
   base.fastRefreshSeconds = normalizeFastSeconds(base.fastRefreshSeconds);
+  // Solo el techo: lo que no es un numero lo resuelve main.js con el de serie.
+  const refresh = Number(base.refreshSeconds);
+  if (Number.isFinite(refresh) && refresh > MAX_REFRESH_SECONDS) base.refreshSeconds = MAX_REFRESH_SECONDS;
   // Ajustes del raton eliminados: se borran de la configuracion en memoria
   // (y del archivo en el siguiente guardado) para que nadie los lea.
   for (const key of OBSOLETE_KEYS) delete base[key];
@@ -393,4 +408,5 @@ module.exports = {
   DEFAULTS,
   OBSOLETE_KEYS,
   MIN_FAST_REFRESH_SECONDS,
+  MAX_REFRESH_SECONDS,
 };

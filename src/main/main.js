@@ -1101,9 +1101,13 @@ function createCard() {
 function scheduleRefresh() {
   if (refreshTimer) clearInterval(refreshTimer);
   const cfg = config.load();
-  const seconds = cfg.fastRefresh
-    ? Math.max(config.MIN_FAST_REFRESH_SECONDS, Number(cfg.fastRefreshSeconds) || config.DEFAULTS.fastRefreshSeconds)
-    : Math.max(30, Number(cfg.refreshSeconds) || config.DEFAULTS.refreshSeconds);
+  // Con techo (AUD-05): por encima de 2^31-1 ms, setInterval usaria 1 ms.
+  const seconds = Math.min(
+    config.MAX_REFRESH_SECONDS,
+    cfg.fastRefresh
+      ? Math.max(config.MIN_FAST_REFRESH_SECONDS, Number(cfg.fastRefreshSeconds) || config.DEFAULTS.fastRefreshSeconds)
+      : Math.max(30, Number(cfg.refreshSeconds) || config.DEFAULTS.refreshSeconds)
+  );
   refreshEverySeconds = seconds;
   nextRefreshAt = Date.now() + seconds * 1000;
   refreshTimer = setInterval(() => {
