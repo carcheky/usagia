@@ -19,7 +19,7 @@ consume tokens de IA).
 | 5. Comportamiento de la app | 411 |
 | 6. El paquete (asar): el fallo que no se veía en desarrollo | 773 |
 | 7. Conducir la app instalada desde un guion (2026-12-07) | 830 |
-| 8. Guiones sueltos que ya funcionan | 861 |
+| 8. Guiones sueltos que ya funcionan | 868 |
 <!-- fin-índice -->
 
 ## 1. Convención de semántica (lo que más confunde)
@@ -857,6 +857,13 @@ verdad. Lo que funcionó, con la app en `%LOCALAPPDATA%\Programs\Usagia`:
 tras una muerte brusca (es lo que le dice al guardián que no hubo cierre ordenado).
 Al arrancar a mano, la cuenta se reinicia y queda la línea «la sesion anterior termino
 sin cerrarse (y no se relanzo)».
+
+**`scripts/release.js` llama a la API de GitHub y solo se autentica si tiene
+`GITHUB_TOKEN`** (`release.js`: `const TOKEN = process.env.GITHUB_TOKEN || ...`). Sin la
+variable, la llamada sale **sin autenticar** y desde una IP compartida se come el cupo:
+falla con `403 API rate limit exceeded` y el `--dry-run` no enseña el changelog. Con el
+token del gestor de credenciales en `$env:GITHUB_TOKEN` va bien. El pipeline no lo
+sufriría (ya trae `GITHUB_TOKEN`), pero el checklist de la fusión, sí.
 
 ## 8. Guiones sueltos que ya funcionan
 
