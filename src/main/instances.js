@@ -138,6 +138,10 @@ function normalizeAccount(raw, used) {
     // Falta o no vale -> 'auto'. Se guarda con la cuenta, asi que reordenar o
     // guardar desde Configuracion no la pierde.
     tooltipWindow: normalizeMode(raw.tooltipWindow),
+    // Hay una clave guardada que este equipo no puede descifrar (otro equipo,
+    // otro usuario, contrasena restablecida): la ventana lo dice y «Guardar»
+    // la conserva si no se pega otra (AUD-04). Solo lo marca config.js.
+    ...(raw._encrypted === true ? { credentialUnreadable: true } : {}),
   };
 }
 

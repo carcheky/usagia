@@ -286,6 +286,12 @@ function buildAccount(account) {
 
   const note = el('p', 'acc-note');
   row.appendChild(note);
+  // Clave guardada que este equipo no puede descifrar (AUD-04): el aviso lo
+  // redacta el proceso principal; «Guardar» con el campo vacio la conserva.
+  if (account.notice) {
+    note.className = 'acc-note warning';
+    note.textContent = account.notice;
+  }
 
   const data = {
     id: account.id || `new-${Math.random().toString(36).slice(2, 9)}`,

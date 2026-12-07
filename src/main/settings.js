@@ -8,6 +8,7 @@ const path = require('path');
 const { BrowserWindow, ipcMain, shell } = require('electron');
 
 const config = require('./config');
+const crypto = require('./crypto');
 const instances = require('./instances');
 const updates = require('./updates');
 const { byId } = require('./providers');
@@ -122,7 +123,11 @@ function snapshot() {
   const currentVersion = (appRef && appRef.getVersion()) || '0.0.0';
   return {
     catalog: instances.catalog(),
-    accounts: instances.list(),
+    accounts: instances.list().map((acc) =>
+      acc.credentialUnreadable
+        ? { ...acc, notice: UNREADABLE_NOTICE }
+        : acc
+    ),
     general: {
       refreshSeconds: cfg.refreshSeconds,
       fastRefreshSeconds: cfg.fastRefreshSeconds,
@@ -144,6 +149,26 @@ function snapshot() {
     update: updatePayload(updateStateHook ? updateStateHook() : null),
     configPath: config.configPath(),
   };
+}
+
+/** Aviso de la cuenta cuya clave guardada no se puede descifrar aqui (AUD-04). */
+const UNREADABLE_NOTICE =
+  'Hay una clave guardada que este equipo no puede descifrar (se cifró en otro equipo o con otro usuario). ' +
+  'Pega una nueva; si dejas el campo vacío, se conserva la guardada.';
+
+/**
+ * Las cuentas que llegan sin clave conservan la clave cifrada de disco que no
+ * se pudo descifrar: la ventana nunca la tuvo, asi que un campo vacio no
+ * significa «borrarla» (AUD-04). Una clave nueva la sustituye.
+ */
+function keepUnreadable(accounts) {
+  const stored = new Map(config.rawAccounts().map((acc) => [acc.id, acc]));
+  return accounts.map((acc) => {
+    if (acc.credentials && acc.credentials.apiKey) return acc;
+    const cipher = stored.get(acc.id)?.credentials?.apiKey;
+    if (!crypto.isEncrypted(cipher) || crypto.decrypt(cipher) !== null) return acc;
+    return { ...acc, credentials: { ...acc.credentials, apiKey: cipher } };
+  });
 }
 
 /** Normaliza lo que llega del renderer antes de tocar el archivo. */
@@ -252,7 +277,7 @@ function register(hooks = {}) {
   ipcMain.handle('settings:get', () => snapshot());
 
   ipcMain.handle('settings:save', async (_event, payload) => {
-    const accounts = sanitizeAccounts(payload?.accounts);
+    const accounts = keepUnreadable(sanitizeAccounts(payload?.accounts));
     const patch = { accounts, ...generalPatch(payload?.general) };
     const previousChannel = config.load().updateChannel;
     try {

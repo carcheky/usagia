@@ -216,4 +216,64 @@ check('Electron 46: al arrancar, config.unlock() descifra lo guardado sin la API
   }
 });
 
+// === AUD-04: una clave que este equipo no puede descifrar ===
+
+// Cifra y descifra lo suyo, pero un valor cifrado en OTRO equipo (o con otro
+// usuario, o tras restablecer la contrasena) no lo puede leer.
+const AJENO = `enc:v1:${Buffer.from('cifrado-en-otro-equipo', 'utf8').toString('base64')}`;
+const ESTE_EQUIPO = {
+  isEncryptionAvailable: () => true,
+  encryptString: (text) => Buffer.from(`cifrado:${text}`, 'utf8'),
+  decryptString: (buffer) => {
+    const text = buffer.toString('utf8');
+    if (!text.startsWith('cifrado:')) throw new Error('DPAPI: clave de otro usuario');
+    return text.slice('cifrado:'.length);
+  },
+};
+
+async function ventanaConClaveAjena() {
+  enElectron(ESTE_EQUIPO);
+  fs.writeFileSync(config.configPath(), JSON.stringify({ accounts: [cuenta(AJENO)] }), 'utf8');
+  crypto.forget();
+  config.invalidate();
+  delete require.cache[require.resolve(path.join(__dirname, '..', 'src', 'main', 'settings'))];
+  const settings = require(path.join(__dirname, '..', 'src', 'main', 'settings'));
+  settings.register({});
+  return (await handles['settings:get']()).accounts[0];
+}
+
+check('AUD-04: la ventana sabe que hay una clave guardada que no se puede leer, y lo dice', async () => {
+  try {
+    const acc = await ventanaConClaveAjena();
+    t.assert.strictEqual(acc.credentials.apiKey, undefined, 'la clave ilegible no llega a la ventana');
+    t.assert.strictEqual(acc.credentialUnreadable, true);
+    t.assert.match(acc.notice, /no puede descifrar/);
+  } finally {
+    fueraDeElectron();
+  }
+});
+
+check('AUD-04: «Guardar» con el campo vacio CONSERVA la clave cifrada que no se pudo leer', async () => {
+  try {
+    const acc = await ventanaConClaveAjena();
+    const result = await handles['settings:save']({}, { accounts: [{ ...acc, credentials: { apiKey: '' } }], general: {} });
+    t.assert.strictEqual(result.ok, true, result.error);
+    t.assert.strictEqual(JSON.parse(enDisco()).accounts[0].credentials.apiKey, AJENO, 'sigue en disco tal cual');
+  } finally {
+    fueraDeElectron();
+  }
+});
+
+check('AUD-04: si se pega una clave nueva, sustituye a la ilegible (ya cifrada)', async () => {
+  try {
+    const acc = await ventanaConClaveAjena();
+    await handles['settings:save']({}, { accounts: [{ ...acc, credentials: { apiKey: CANARIO } }], general: {} });
+    const guardada = JSON.parse(enDisco()).accounts[0].credentials.apiKey;
+    t.assert.notStrictEqual(guardada, AJENO);
+    t.assert.ok(guardada.startsWith('enc:v1:') && !enDisco().includes(CANARIO));
+  } finally {
+    fueraDeElectron();
+  }
+});
+
 finish('el cifrado funciona en Node puro y dentro de Electron');

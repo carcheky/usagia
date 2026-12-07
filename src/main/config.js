@@ -188,6 +188,12 @@ async function encryptAccountsAsync(accounts) {
   return out;
 }
 
+/** Las cuentas tal como estan en disco (sin descifrar). */
+function rawAccounts() {
+  const file = readFile();
+  return Array.isArray(file.accounts) ? file.accounts.filter((a) => a && typeof a === 'object') : [];
+}
+
 /**
  * Descifra de antemano (API asincrona) las credenciales guardadas, para que
  * `load()`, que es sincrono, las lea. Se llama al arrancar la app.
@@ -379,6 +385,7 @@ module.exports = {
   invalidate,
   unlock,
   encryptAccountsAsync,
+  rawAccounts,
   isProviderEnabled,
   configPath,
   userDataDir,
