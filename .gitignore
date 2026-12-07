@@ -12,3 +12,6 @@ config.json
 # Capturas de las vistas previas (--preview / --settings)
 preview-card.png
 preview-settings.png
+
+# Clave privada de firma de las actualizaciones (nunca se sube a git)
+.secrets/
