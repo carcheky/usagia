@@ -64,8 +64,11 @@ function create(preloadPath) {
     if (process.argv.includes('--preview')) console.log('[usagia] card cargada');
   });
   if (process.argv.includes('--verbose')) {
-    win.webContents.on('console-message', (_event, level, message) => {
-      console.log(`[tarjeta] ${message}`);
+    // Electron 45: el manejador recibe SOLO el evento (con `message`, `level`...).
+    // Con los argumentos posicionales de antes Electron avisa de que estan
+    // obsoletos en cuanto se engancha el manejador.
+    win.webContents.on('console-message', (event) => {
+      console.log(`[tarjeta] ${event?.message}`);
     });
   }
   win.on('closed', () => {
