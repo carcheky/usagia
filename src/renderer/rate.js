@@ -1,6 +1,6 @@
 'use strict';
 
-// Ritmo de cuota en %/h. Funciones PURAS (sin DOM) para poder probarlas con
+// Ritmo de cuota en %/h (y el formato de la cuenta atras). Funciones PURAS (sin DOM) para poder probarlas con
 // Node: en el renderer se carga como script normal y se expone en
 // `window.UsagiaRate`; en Node se importa con require().
 //
@@ -86,7 +86,21 @@
     };
   }
 
+  /**
+   * Cuenta atras de la cabecera: "en 25 s", "en 1 min 05 s" (segundos con dos
+   * cifras tras los minutos, para que el ancho no baile). Redondea hacia
+   * arriba y nunca baja de 0. '' si no hay un numero.
+   * @param {number} ms lo que falta
+   */
+  function formatCountdown(ms) {
+    if (!Number.isFinite(ms)) return '';
+    const seconds = Math.max(0, Math.ceil(ms / 1000));
+    if (seconds < 60) return `en ${seconds} s`;
+    return `en ${Math.floor(seconds / 60)} min ${String(seconds % 60).padStart(2, '0')} s`;
+  }
+
   const api = {
+    formatCountdown,
     MIN_RATE_MS,
     MIN_START_PCT,
     FLASH_MS,

@@ -221,6 +221,62 @@ function relativeTime(ts) {
   return `hace ${hours} h`;
 }
 
+/* ------------------------------------------- cabecera: cuenta atras */
+
+// Datos mas viejos que dos intervalos (y nunca menos de 5 min, para no avisar
+// al pasar del refresco rapido al normal) estan obsoletos.
+const MIN_STALE_MS = 5 * 60 * 1000;
+// Solo corre con el panel a la vista (card:shown -> card:hidden).
+let ticking = false;
+let tickTimer = null;
+
+/**
+ * La cabecera: cuenta atras hasta el siguiente refresco (la hora la manda el
+ * proceso principal) y la antiguedad del dato en el title. Si el ultimo
+ * intento fallo, los datos estan obsoletos o no hay, la antiguedad se ve
+ * tambien en el texto. Sale de `lastState`, no de lo pintado en las filas
+ * (que al abrir son las de la ultima visualizacion).
+ */
+function renderHeader() {
+  const state = lastState;
+  if (!state) return;
+  const updatedAt = Number(state.updatedAt) || 0;
+  const age = relativeTime(updatedAt);
+  const next = Number(state.nextRefreshAt) || 0;
+  const staleMs = Math.max(MIN_STALE_MS, 2000 * (Number(state.refreshEverySeconds) || 0));
+  const stale = Boolean(state.refreshFailed) || (updatedAt > 0 && Date.now() - updatedAt > staleMs);
+  let text = age;
+  if (state.refreshing) {
+    text = 'actualizando…';
+  } else if (next && rateLib) {
+    const countdown = rateLib.formatCountdown(next - Date.now());
+    text = stale || !updatedAt ? `${age} · ${countdown}` : countdown;
+  }
+  updatedEl.textContent = text;
+  updatedEl.classList.toggle('stale', stale);
+  updatedEl.title = `${updatedAt ? `Actualizado ${age}` : 'Sin datos'}${state.refreshFailed ? ' · el último intento falló' : ''}`;
+}
+
+function stopTicker() {
+  ticking = false;
+  if (tickTimer !== null) clearTimeout(tickTimer);
+  tickTimer = null;
+}
+
+/** Repinta la cabecera cada segundo, alineado con el cambio de la cuenta. */
+function startTicker() {
+  stopTicker();
+  ticking = true;
+  const schedule = () => {
+    const left = (Number(lastState?.nextRefreshAt) || 0) - Date.now();
+    tickTimer = setTimeout(() => {
+      renderHeader();
+      schedule();
+    }, left > 0 ? left % 1000 || 1000 : 1000);
+  };
+  schedule();
+}
+
 function statusTone(status) {
   if (status === 'ok') return 'ok';
   if (status === 'warning') return 'warning';
@@ -761,7 +817,7 @@ function renderChrome(payload) {
   // Banner de actualizacion: cambia con el punto en que esta la instalacion.
   renderUpdateBanner(payload);
 
-  updatedEl.textContent = payload.refreshing ? 'actualizando…' : relativeTime(payload.updatedAt);
+  renderHeader();
   if (refreshEl) {
     const busy = Boolean(payload.refreshing);
     refreshBusy = busy;
@@ -828,6 +884,8 @@ window.usagia?.onState((payload) => {
   updateTokenRates(payload);
   seedBaseline(payload);
   if (hiddenNow) return;
+  // Otra hora prevista: la cuenta se realinea con ella.
+  if (ticking) startTicker();
   if (phase === 'old' && baseline) paintOld();
   else paint(payload);
 });
@@ -835,6 +893,7 @@ window.usagia?.onState((payload) => {
 // y, pasado 1 s, se anima hasta lo actual. La primera vez no hay nada que animar.
 window.usagia?.onShown?.(() => {
   hiddenNow = false;
+  startTicker();
   if (phaseTimer) clearTimeout(phaseTimer);
   phaseTimer = null;
   if (baseline && baseline.closed && lastState) {
@@ -849,6 +908,7 @@ window.usagia?.onShown?.(() => {
 });
 // El panel se cierra: lo que se veia pasa a ser la base de la proxima apertura.
 window.usagia?.onHidden?.(() => {
+  stopTicker();
   cancelAnimations();
   if (phaseTimer) clearTimeout(phaseTimer);
   phaseTimer = null;
@@ -860,8 +920,3 @@ window.usagia?.onHidden?.(() => {
 // enviado el estado: al avisar, el proceso se lo vuelve a mandar.
 window.usagia?.ready();
 window.addEventListener('resize', reportSize);
-setInterval(() => {
-  if (lastState && !lastState.refreshing) {
-    updatedEl.textContent = relativeTime(lastState.updatedAt);
-  }
-}, 5000);

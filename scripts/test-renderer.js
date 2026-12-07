@@ -130,7 +130,7 @@ function findAll(node, selector, out = []) {
 }
 
 /** Carga card.js en un contexto con el DOM falso; devuelve el "mundo". */
-function loadCard({ noRaf = false } = {}) {
+function loadCard({ noRaf = false, clock = false } = {}) {
   const body = new FakeElement('body');
   const card = new FakeElement('div');
   card.className = 'card';
@@ -177,6 +177,8 @@ function loadCard({ noRaf = false } = {}) {
     }
     now = target;
   };
+  // Con `clock`, Date.now() sigue al tiempo virtual (la cuenta atras).
+  const epoch = Date.UTC(2026, 11, 7, 12, 0, 0);
   const bridge = {
     stateHandler: null,
     shownHandler: null,
@@ -254,7 +256,7 @@ function loadCard({ noRaf = false } = {}) {
       const i = timers.findIndex((x) => x.id === id);
       if (i >= 0) timers.splice(i, 1);
     },
-    Date,
+    Date: clock ? { now: () => epoch + now } : Date,
     Math,
     Number,
     String,
@@ -292,6 +294,7 @@ function loadCard({ noRaf = false } = {}) {
     flushFrames,
     pendingTimers: () => timers.length,
     advance,
+    now: () => (clock ? epoch + now : Date.now()),
     render: (payload) => bridge.stateHandler(payload),
     // El proceso principal avisa de que el panel se abre / se cierra.
     shown: () => bridge.shownHandler && bridge.shownHandler(),
@@ -1836,6 +1839,98 @@ t.check('cambiar de proveedor muestra u oculta el selector', async () => {
   sel.value = 'minimax';
   sel.listeners.change({});
   assert.strictEqual(tipRow(world, 0).hidden, false);
+});
+
+/* ------------------------------------- cuenta atras de la cabecera */
+
+t.section('cabecera: cuenta atras hasta la siguiente actualizacion:');
+
+t.check('formatCountdown: "en 25 s" / "en 1 min 05 s", redondeo hacia arriba y nunca negativos', () => {
+  const { formatCountdown } = require('../src/renderer/rate.js');
+  assert.strictEqual(formatCountdown(25000), 'en 25 s');
+  assert.strictEqual(formatCountdown(24001), 'en 25 s');
+  assert.strictEqual(formatCountdown(59000), 'en 59 s');
+  assert.strictEqual(formatCountdown(60000), 'en 1 min 00 s');
+  assert.strictEqual(formatCountdown(105000), 'en 1 min 45 s');
+  assert.strictEqual(formatCountdown(65000), 'en 1 min 05 s');
+  assert.strictEqual(formatCountdown(0), 'en 0 s');
+  assert.strictEqual(formatCountdown(-5000), 'en 0 s');
+  assert.strictEqual(formatCountdown(NaN), '');
+});
+
+/** Panel abierto con reloj virtual y un estado cuyo siguiente refresco es en `inMs`. */
+function openPanel({ inMs = 105000, age = 15000, ...extra } = {}) {
+  const world = loadCard({ clock: true });
+  const state = (more = {}) =>
+    basePayload([], { updatedAt: world.now() - age, nextRefreshAt: world.now() + inMs, refreshEverySeconds: 120, ...more });
+  world.shown();
+  world.render(state(extra));
+  return { world, state, header: world.byId.updated };
+}
+
+t.check('cuenta atras cada segundo, con la antiguedad en el title', () => {
+  const { world, header } = openPanel();
+  assert.strictEqual(header.textContent, 'en 1 min 45 s');
+  assert.strictEqual(header.title, 'Actualizado hace 15 s');
+  world.advance(1000);
+  assert.strictEqual(header.textContent, 'en 1 min 44 s');
+  world.advance(79000);
+  assert.strictEqual(header.textContent, 'en 25 s');
+  assert.strictEqual(header.title, 'Actualizado hace 2 min');
+  world.advance(60000);
+  assert.strictEqual(header.textContent, 'en 0 s', 'sin respuesta: ni negativos ni otra cosa');
+});
+
+t.check('mientras refresca: "actualizando…"; despues, la cuenta del nuevo siguiente refresco', () => {
+  const { world, state, header } = openPanel();
+  world.render(state({ refreshing: true }));
+  assert.strictEqual(header.textContent, 'actualizando…');
+  world.advance(3000);
+  assert.strictEqual(header.textContent, 'actualizando…');
+  assert.strictEqual(header.title, 'Actualizado hace 18 s');
+  world.render(state({ updatedAt: world.now(), nextRefreshAt: world.now() + 30000 }));
+  assert.strictEqual(header.textContent, 'en 30 s');
+  world.advance(1000);
+  assert.strictEqual(header.textContent, 'en 29 s');
+});
+
+t.check('con el panel oculto no queda ningun temporizador; al reabrir vuelve la cuenta', () => {
+  const { world, state, header } = openPanel();
+  assert.strictEqual(world.pendingTimers(), 1);
+  world.render(state());
+  world.render(state());
+  assert.strictEqual(world.pendingTimers(), 1, 'un solo temporizador, no uno por estado');
+  world.hidden();
+  assert.strictEqual(world.pendingTimers(), 0);
+  world.render(state());
+  assert.strictEqual(world.pendingTimers(), 0, 'un estado con el panel oculto no arranca nada');
+  world.advance(5000);
+  world.shown();
+  world.render(state({ nextRefreshAt: world.now() + 40000 }));
+  world.advance(2000);
+  assert.strictEqual(header.textContent, 'en 38 s');
+});
+
+t.check('la carga inicial (panel aun sin abrir) no deja temporizadores', () => {
+  const world = loadCard({ clock: true });
+  world.render(basePayload([], { updatedAt: world.now(), nextRefreshAt: world.now() + 30000 }));
+  assert.strictEqual(world.pendingTimers(), 0);
+});
+
+t.check('refresco fallido o datos obsoletos: la antiguedad se sigue viendo, marcada', () => {
+  const failed = openPanel({ refreshFailed: true, age: 120000, inMs: 25000 });
+  assert.strictEqual(failed.header.textContent, 'hace 2 min · en 25 s');
+  assert.ok(failed.header.classList.contains('stale'));
+  assert.strictEqual(failed.header.title, 'Actualizado hace 2 min · el último intento falló');
+  const old = openPanel({ age: 7 * 60000, inMs: 25000 });
+  assert.strictEqual(old.header.textContent, 'hace 7 min · en 25 s');
+  assert.ok(old.header.classList.contains('stale'));
+  const none = openPanel({ updatedAt: 0, inMs: 25000 });
+  assert.strictEqual(none.header.textContent, 'sin datos · en 25 s');
+  assert.strictEqual(none.header.title, 'Sin datos');
+  none.world.render(none.state({ updatedAt: none.world.now() }));
+  assert.strictEqual(none.header.textContent, 'en 25 s');
+  assert.ok(!none.header.classList.contains('stale'));
 });
 
 t.finish('OK: el renderer pasa');

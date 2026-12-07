@@ -1207,6 +1207,74 @@ t.check('cambiar fastRefreshSeconds en los ajustes reprograma en caliente; vacio
   assert.strictEqual((await h.handles['settings:get']({})).general.fastRefreshSeconds, 15, 'la ventana lo pinta');
 });
 
+/* -------------------------------------- hora del siguiente refresco */
+
+t.section('el panel sabe cuando toca el siguiente refresco (nextRefreshAt):');
+
+/** Avanza hasta justo antes de la hora anunciada (sin refresco) y 1 ms mas (con el). */
+async function tickAt(h, expectedInMs) {
+  const state = h.lastState();
+  assert.strictEqual(state.nextRefreshAt - Date.now(), expectedInMs);
+  const start = refreshes();
+  await advance(expectedInMs - 1);
+  assert.strictEqual(refreshes(), start, 'antes de la hora anunciada, nada');
+  await advance(1);
+  assert.strictEqual(refreshes(), start + 1, 'a la hora anunciada');
+}
+
+/** Panel abierto y fijado (no se oculta solo mientras avanza el reloj). */
+async function pinnedPanel(extra = {}) {
+  const h = await boot({ config: { ...FAST, pinned: true, ...extra } });
+  await click(h);
+  return h;
+}
+
+t.check('intervalo normal: la hora prevista es la del tic real, y la del siguiente tras cada tic', async () => {
+  const h = await pinnedPanel();
+  assert.strictEqual(h.lastState().refreshEverySeconds, 120);
+  assert.strictEqual(h.lastState().refreshFailed, false);
+  await advance(h.lastState().nextRefreshAt - Date.now());
+  await tickAt(h, 120000);
+});
+
+t.check('refresco manual y al abrir NO reprograman: sigue anunciando el mismo tic', async () => {
+  const h = await pinnedPanel();
+  const due = h.lastState().nextRefreshAt;
+  await advance(40000);
+  const start = refreshes();
+  h.ipc['card:refresh']({});
+  await flush();
+  assert.strictEqual(refreshes(), start + 1);
+  assert.strictEqual(h.lastState().nextRefreshAt, due);
+  await click(h);
+  await advance(35000);
+  await click(h);
+  assert.strictEqual(refreshes(), start + 2, 'al abrir refresca (datos de mas de 30 s)');
+  assert.strictEqual(h.lastState().nextRefreshAt, due);
+  await tickAt(h, due - Date.now());
+});
+
+t.check('refresco rapido y vuelta al normal: la hora prevista se reprograma', async () => {
+  const h = await pinnedPanel();
+  await advance(7000);
+  h.ipc['card:fast-refresh']({});
+  await flush();
+  assert.strictEqual(h.lastState().refreshEverySeconds, 30);
+  await tickAt(h, 30000);
+  h.ipc['card:fast-refresh']({});
+  await flush();
+  await tickAt(h, 120000);
+});
+
+t.check('guardar ajustes reprograma y lo anuncia', async () => {
+  const h = await pinnedPanel();
+  await advance(7000);
+  await h.handles['settings:save']({}, { accounts: BASE.accounts, general: { refreshSeconds: 90 } });
+  await flush();
+  assert.strictEqual(h.lastState().refreshEverySeconds, 90);
+  await tickAt(h, 90000);
+});
+
 /* ------------------------------------------------ orden de las cuentas */
 
 t.section('orden de las cuentas: el de Configuracion manda en tarjeta, tooltip y menu:');

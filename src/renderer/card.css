@@ -106,6 +106,14 @@ body {
 .updated {
   font-size: 11px;
   color: var(--fg-dim);
+  /* La cuenta atras cambia cada segundo: cifras de ancho fijo. */
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Ultimo intento fallido o datos obsoletos. */
+.updated.stale {
+  color: var(--warning);
 }
 
 .rows {

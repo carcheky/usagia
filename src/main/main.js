@@ -58,6 +58,10 @@ let state = { results: {}, updatedAt: 0, refreshing: false, updateInfo: null };
 // queda pendiente hasta que la tarjeta se muestre (src/main/card-state.js).
 const canal = cardState.createCardState((payload) => card.send('state', payload));
 let refreshTimer = null;
+// Cuando toca el siguiente tic de `refreshTimer` y cada cuanto: la cabecera
+// del panel cuenta atras hasta ahi.
+let nextRefreshAt = 0;
+let refreshEverySeconds = 0;
 let anchorTimer = null;
 let pollTimer = null;
 let updateCheckTimer = null;
@@ -170,8 +174,10 @@ async function refresh() {
     try {
       state.results = await collect();
       state.updatedAt = Date.now();
+      state.failed = false;
       writeDebugLog(state.results);
     } catch (err) {
+      state.failed = true;
       console.error('[usagia] fallo el refresco:', err?.message || err);
     } finally {
       // Pase lo que pase, el estado no se queda "refrescando" para siempre
@@ -867,6 +873,10 @@ function broadcast(force = false) {
   const payload = {
     updatedAt: state.updatedAt,
     refreshing: state.refreshing,
+    refreshFailed: Boolean(state.failed),
+    // El siguiente tic del temporizador (un refresco a mano no lo mueve).
+    nextRefreshAt,
+    refreshEverySeconds,
     // Sin chincheta el panel se oculta solo a los N s: lo dice el pie.
     autoHideSeconds: Math.round(panelLogic.AUTO_HIDE_MS / 1000),
     // Refresco rapido (doble clic en ↻): el boton se marca y su tooltip dice
@@ -1053,7 +1063,12 @@ function scheduleRefresh() {
   const seconds = cfg.fastRefresh
     ? Math.max(config.MIN_FAST_REFRESH_SECONDS, Number(cfg.fastRefreshSeconds) || config.DEFAULTS.fastRefreshSeconds)
     : Math.max(30, Number(cfg.refreshSeconds) || config.DEFAULTS.refreshSeconds);
-  refreshTimer = setInterval(() => refresh(), seconds * 1000);
+  refreshEverySeconds = seconds;
+  nextRefreshAt = Date.now() + seconds * 1000;
+  refreshTimer = setInterval(() => {
+    nextRefreshAt = Date.now() + seconds * 1000;
+    refresh();
+  }, seconds * 1000);
   if (process.argv.includes('--verbose')) {
     console.log(`[usagia] refresco cada ${seconds} s${cfg.fastRefresh ? ' (rapido)' : ''}`);
   }
