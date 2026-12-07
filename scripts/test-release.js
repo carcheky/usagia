@@ -161,44 +161,36 @@ t.check('cmpVersion ordena numericamente', () => {
 t.section('pipeline (.github/workflows/release.yml):');
 
 const fs = require('fs');
-const workflow = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'release.yml'), 'utf8');
+const os = require('os');
+const WORKFLOWS = path.join(__dirname, '..', '.github', 'workflows');
+
+/**
+ * Lee un fichero de texto del repo con los saltos de linea normalizados a LF.
+ * En local el fichero esta en LF y en el runner de Windows el checkout lo deja
+ * en CRLF (core.autocrlf): una prueba no puede depender de eso. Ver AUD-10.
+ */
+function leerTexto(file) {
+  return fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+}
+
+function leerWorkflow() {
+  return leerTexto(path.join(WORKFLOWS, 'release.yml'));
+}
+
+const workflow = leerWorkflow();
 
 /** El bloque de un job (desde `  <job>:` hasta el siguiente job). */
-function job(name) {
-  const start = workflow.indexOf(`\n  ${name}:`);
+function job(name, texto = workflow) {
+  const start = texto.indexOf(`\n  ${name}:`);
   assert.ok(start >= 0, `falta el job ${name}`);
-  const rest = workflow.slice(start + 1);
+  const rest = texto.slice(start + 1);
   const next = rest.slice(1).search(/\n {2}[a-z][\w-]*:\s*\n/);
   return next < 0 ? rest : rest.slice(0, next + 1);
 }
 
-t.check('AUD-02: build-windows firma el manifiesto con el secreto y lo sube con la release', () => {
-  const win = job('build-windows');
-  const firma = win.indexOf('run: node scripts/sign-manifest.js');
-  const subida = win.indexOf('run: node scripts/upload-assets.js');
-  assert.ok(firma > 0, 'falta el paso que firma checksums.txt');
-  assert.ok(firma < subida, 'se firma ANTES de subir');
-  assert.match(win, /UPDATE_SIGNING_KEY: \$\{\{ secrets\.UPDATE_SIGNING_KEY \}\}/);
-  assert.match(win, /RELEASE_ASSETS: '[^']*dist\/checksums\.txt dist\/checksums\.txt\.sig/);
-});
-
-t.check('AUD-11: cada accion va fijada por SHA completo, ninguna herramienta a @latest y sin credenciales persistidas', () => {
-  const dir = path.join(__dirname, '..', '.github', 'workflows');
-  for (const name of fs.readdirSync(dir).filter((n) => n.endsWith('.yml'))) {
-    const text = fs.readFileSync(path.join(dir, name), 'utf8');
-    for (const m of text.matchAll(/^\s*-?\s*uses:\s*(\S+)/gm)) {
-      assert.match(m[1], /^[\w.-]+\/[\w.-]+@[0-9a-f]{40}$/, `${name}: ${m[1]} no va fijada por SHA`);
-    }
-    assert.ok(!/@latest\b/.test(text), `${name}: hay algo a @latest`);
-    const checkouts = text.split(/\n\s*- uses: /).filter((s) => s.startsWith('actions/checkout@'));
-    for (const step of checkouts) {
-      assert.match(step.split(/\n\s*- /)[0], /persist-credentials: false/, `${name}: un checkout guarda el token en .git/config`);
-    }
-  }
-});
-
-t.check('AUD-10: verify empaqueta, comprueba los fusibles y ARRANCA el binario empaquetado antes de publicar', () => {
-  const verify = job('verify');
+/** Lo que AUD-10 exige del pipeline, sobre el texto que se le pase. */
+function comprobarVerify(texto) {
+  const verify = job('verify', texto);
   const pasos = [
     'run: node scripts/test.js',
     'electron-builder --win dir --publish never',
@@ -213,7 +205,49 @@ t.check('AUD-10: verify empaqueta, comprueba los fusibles y ARRANCA el binario e
   }
   assert.match(verify, /USAGIA_SMOKE_FILE/);
   assert.match(verify, /--smoke/);
-  assert.match(workflow, /release:\n(?:.*\n)*? {4}needs: verify/, 'la release espera a verify');
+  assert.match(texto, /release:\n(?:.*\n)*? {4}needs: verify/, 'la release espera a verify');
+}
+
+t.check('AUD-02: build-windows firma el manifiesto con el secreto y lo sube con la release', () => {
+  const win = job('build-windows');
+  const firma = win.indexOf('run: node scripts/sign-manifest.js');
+  const subida = win.indexOf('run: node scripts/upload-assets.js');
+  assert.ok(firma > 0, 'falta el paso que firma checksums.txt');
+  assert.ok(firma < subida, 'se firma ANTES de subir');
+  assert.match(win, /UPDATE_SIGNING_KEY: \$\{\{ secrets\.UPDATE_SIGNING_KEY \}\}/);
+  assert.match(win, /RELEASE_ASSETS: '[^']*dist\/checksums\.txt dist\/checksums\.txt\.sig/);
+});
+
+t.check('AUD-11: cada accion va fijada por SHA completo, ninguna herramienta a @latest y sin credenciales persistidas', () => {
+  const dir = WORKFLOWS;
+  for (const name of fs.readdirSync(dir).filter((n) => n.endsWith('.yml'))) {
+    const text = leerTexto(path.join(dir, name));
+    for (const m of text.matchAll(/^\s*-?\s*uses:\s*(\S+)/gm)) {
+      assert.match(m[1], /^[\w.-]+\/[\w.-]+@[0-9a-f]{40}$/, `${name}: ${m[1]} no va fijada por SHA`);
+    }
+    assert.ok(!/@latest\b/.test(text), `${name}: hay algo a @latest`);
+    const checkouts = text.split(/\n\s*- uses: /).filter((s) => s.startsWith('actions/checkout@'));
+    for (const step of checkouts) {
+      assert.match(step.split(/\n\s*- /)[0], /persist-credentials: false/, `${name}: un checkout guarda el token en .git/config`);
+    }
+  }
+});
+
+t.check('AUD-10: verify empaqueta, comprueba los fusibles y ARRANCA el binario empaquetado antes de publicar', () => {
+  assert.ok(!workflow.includes('\r'), 'la lectura del workflow tiene que dejar los saltos en LF');
+  comprobarVerify(workflow);
+});
+
+t.check('AUD-10 tambien con el workflow en CRLF (el checkout de Windows en CI)', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'usagia-workflow-'));
+  try {
+    const file = path.join(dir, 'release.yml');
+    fs.writeFileSync(file, workflow.replace(/\n/g, '\r\n'), 'utf8');
+    assert.match(fs.readFileSync(file, 'utf8'), /\r\n/, 'el fichero de prueba tiene que ir en CRLF');
+    comprobarVerify(leerTexto(file));
+  } finally {
+    t.removeDir(dir);
+  }
 });
 
 t.finish('OK: la logica de releases pasa');
