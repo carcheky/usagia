@@ -14,4 +14,5 @@
 ## 3. Cierre
 
 - [x] 3.1 Documentar en `README.md` y `docs/desarrollo.md`. Verificar: `test-docs.js` en verde.
-- [ ] 3.2 Que el usuario compruebe el texto real del tooltip con el ratón en Windows (el tooltip nativo no se puede capturar).
+- [x] 3.2 Que el usuario compruebe el texto real del tooltip con el ratón en Windows (el tooltip nativo no se puede capturar).
+  - Comprobado a mano: «funciona, recupera el foco si hago click en él y si hago en el iconito también. funciona el orden. todo parece funcionar. el tooltip también» (usuario, beta.0032, 2026-12-07).

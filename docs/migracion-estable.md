@@ -7,7 +7,8 @@
 > **Verificado:** 2026-12-06 · `beta` = `190f0bf` (103 commits sobre `v1.0.0` = `c57d3df`);
 > `node scripts/test-migracion.js`, `node scripts/test-migracion-main.js` y
 > `GITHUB_REF_NAME=main node scripts/release.js --dry-run` (sale `v1.1.0`). Corregido el
-> 2026-12-07: ocultado a los 10 s, electron-builder 26.18.0, claves nuevas y riesgos del instalador.
+> 2026-12-07: ocultado a los 10 s, electron-builder 26.18.0, claves nuevas y riesgos del instalador. Añadida el 2026-12-07 la prueba
+> real de actualización en GitHub Actions (§5).
 > **No cubre:** el formato de `config.json` campo a campo (eso es el
 > [README](../README.md) y `src/main/config.js`), ni la semántica de los proveedores
 > ([FINDINGS.md](../FINDINGS.md)).
@@ -126,6 +127,21 @@ reemplaza la instalación anterior en su misma carpeta (misma clave de desinstal
 - **Iconos ocultos:** *sin verificar.* Windows guarda la preferencia «mostrar en la barra»
   por ruta del ejecutable; con la misma carpeta debería conservarse, pero si el icono vuelve
   a «iconos ocultos» la app ya lo detecta y avisa (`hover.getTrayAnchor` → `hidden`).
+
+### Prueba real de actualización en GitHub Actions (2026-12-07)
+
+[Ejecución](https://github.com/carcheky/usagia/actions/runs/47807364095), bien en dos variantes
+(carpeta por defecto y personalizada): `v1.1.0-beta.0032` instalada con `/S` sobre la `v1.0.0`
+abierta. Cierra la vieja, usa la misma carpeta, deja una sola entrada en HKCU, `config.json` idéntico
+byte a byte, `--probe` da las mismas cuentas y estados y la app sigue viva a los 60 s. La rama de
+prueba se borró.
+
+**No cubre:** el actualizador desde la propia app, el asistente interactivo, la portable, la
+instalación para todo el equipo, la interfaz ni consultas reales a los proveedores.
+
+**Claves en claro:** actualizar no las cifra, y `config.save()` solo cifra las cuentas incluidas en el
+cambio (leído en el código, no probado): siguen en claro hasta «Guardar» en Configuración. Decisión
+del usuario: la 1.1.0 no las cifra sola.
 
 ## 6. Pipeline al fusionar
 

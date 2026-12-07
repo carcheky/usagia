@@ -12,4 +12,5 @@
 ## 3. Pruebas y comprobación
 
 - [x] 3.1 Pruebas de la tarjeta: destello, espera quieta, duración y cierre sin temporizadores colgados
-- [ ] 3.2 Comprobar a ojo en la app en marcha (el preview no anima)
+- [x] 3.2 Comprobar a ojo en la app en marcha (el preview no anima)
+  - Comprobado a mano (usuario, 2026-12-07): el destello se ve.

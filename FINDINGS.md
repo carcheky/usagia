@@ -17,8 +17,8 @@ consume tokens de IA).
 | 3. Valores verificados (2026-11-15 ~14:35) | 131 |
 | 4. Puntos abiertos (para el otro agente) | 359 |
 | 5. Comportamiento de la app | 410 |
-| 6. El paquete (asar): el fallo que no se veía en desarrollo | 758 |
-| 7. Guiones sueltos que ya funcionan | 800 |
+| 6. El paquete (asar): el fallo que no se veía en desarrollo | 762 |
+| 7. Guiones sueltos que ya funcionan | 804 |
 <!-- fin-índice -->
 
 ## 1. Convención de semántica (lo que más confunde)
@@ -738,6 +738,10 @@ la tarjeta o *Configuración…* en el menú del icono) donde se gestionan las
 Medido con el Electron de Windows y una ventana real delante (WinForms, `notepad.exe`). Cómo se usa:
 [docs/panel.md](docs/panel.md); estado: [STATUS.md](STATUS.md).
 
+- **Una ventana `focusable:false` subida sin activar no se deja tapar** (2026-12-07, beta.0031): la
+  ventana del usuario sigue siendo la activa y Windows no reordena una ventana ya activa al hacer clic
+  en ella. Por eso el panel es ahora una ventana normal que se activa ([docs/panel.md](docs/panel.md));
+  las dos medidas siguientes son del modelo anterior, sin activar.
 - **`moveTop()` y `showInactive()` no pasan por delante de la ventana en primer plano de otra app.**
   Lo que sí funciona sin chincheta es subir a topmost un instante, `moveTop` y soltar (`raiseOnce`).
 - **Con chincheta (topmost), `moveTop()` basta** para subir sobre otra ventana topmost.

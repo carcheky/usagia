@@ -16,9 +16,13 @@
 
 - [x] 4.1 docs/panel.md («Ventana normal» y «Por qué»), README y comentarios. Verificar: `node scripts/test-docs.js`.
 
-## 5. Comprobación manual en Windows real (pendiente)
+## 5. Comprobación manual en Windows real
 
-- [ ] 5.1 Con la app instalada: abrir sin chincheta con el icono → el panel queda activo; clic en la ventana que estaba activa → lo tapa; quitar la chincheta con el panel abierto → clic en otra ventana → lo tapa; con chincheta, ninguna ventana normal lo tapa.
+- [x] 5.1 Con la app instalada: abrir sin chincheta con el icono → el panel queda activo; clic en la ventana que estaba activa → lo tapa; quitar la chincheta con el panel abierto → clic en otra ventana → lo tapa; con chincheta, ninguna ventana normal lo tapa.
+  - Comprobado a mano: «funciona, recupera el foco si hago click en él y si hago en el iconito también. funciona el orden. todo parece funcionar. el tooltip también» (usuario, beta.0032, 2026-12-07).
 - [ ] 5.2 El panel no sale en la barra de tareas ni en Alt+Tab (o, si sale en Alt+Tab, decidir si importa).
+  - **Sin comprobar:** Alt+Tab y barra de tareas no se miraron explícitamente.
 - [ ] 5.3 Arrastre, ⚙, enlaces, 📌, ↻ (clic y doble clic), ocultado a los 10 s y clic en el icono con el panel activo (cierra), tapado (sube) y fijado tapado por una ventana «siempre encima» (sube, sin `moveTop`).
+  - En parte (2026-12-07): arrastre, ocultado a los 10 s, doble clic en ↻ y clic en el icono, comprobados por el usuario. **Sin comprobación explícita:** ⚙, enlaces y fijado tapado por una ventana «siempre encima».
 - [ ] 5.4 Abrir con el icono cuando `refreshAnchor` tarda (≈1 s): el panel sigue saliendo activo y delante.
+  - **Sin comprobar** expresamente.

@@ -23,6 +23,7 @@
 - [x] 4.2 Con chincheta y una WinForms `TopMost` activa delante (lanzada desde la shell, con derecho a primer plano): `covered:true`; tras `card.raise` el píxel es del panel, `isAlwaysOnTop()` sigue `true` y `covered:false`. Verificar: salida del script de verificación.
 - [x] 4.3 Latencia por clic del detector de consulta única y ningún `powershell.exe` de `panel-covered` vivo tras un tope ni tras salir. Verificar: medida (400–450 ms; 0 procesos).
 - [ ] 4.4 Pasada a mano con la app instalada: abrir el panel, taparlo con otra ventana, clic en el icono → sube; otro clic → se cierra; con chincheta y una ventana siempre encima (p. ej. el Administrador de tareas con «Siempre visible») → sube; `debug.log` con `clic-icono`. Verificar: pasada manual (no automatizable sin ratón en la bandeja).
+  - En parte (usuario, 2026-12-07): el clic en el icono devuelve el panel al frente. **Sin comprobar:** con chincheta y una ventana «siempre encima», ni `debug.log`.
 
 ## 5. Documentación
 

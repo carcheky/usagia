@@ -24,6 +24,7 @@
 - [x] 4.2 Implementar el arrastre manual por IPC, la posición guardada en `config.json`, su restauración ajustada a un monitor existente, la recolocación en `display-removed`/`display-metrics-changed` y la entrada «Colocar junto al icono». Verificar: `node scripts/test.js` en verde.
 - [x] 4.3 Arrastre que caduca sin actividad en 2 s y se olvida al abrir. Verificar: secuencia «mousedown sin mouseup» de `test-main.js`.
 - [ ] 4.4 Comprobar a mano con Windows real: arrastrar desde varios puntos, que los botones sigan funcionando, que la posición sobreviva a un reinicio, que el panel sin chincheta quede tapado por otra ventana y con chincheta no, y que solo un clic en el icono lo cierre. Verificar: pasada manual (no automatizable sin ratón).
+  - En parte (usuario, 2026-12-07): arrastre, bien. **Sin comprobar** expresamente: que la posición sobreviva a un reinicio. El cierre «solo con clic» ya no aplica: sin chincheta se oculta a los 10 s (comprobado).
 
 ## 5. Fallos de la auditoría
 

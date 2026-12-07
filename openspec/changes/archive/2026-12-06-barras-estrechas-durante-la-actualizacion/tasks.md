@@ -21,3 +21,4 @@
   (350 px = ancho útil), relleno visible, valor sin recorte, altura de la tarjeta.
 - [ ] 3.2 Pasada a mano con la app real animándose y con el scroll de la ventana con muchas
   métricas. **SIN VERIFICAR:** `npm run preview` no anima.
+  - En parte (usuario, 2026-12-07): la barra a ancho completo, bien. **Sin comprobar:** el scroll con muchas métricas.
