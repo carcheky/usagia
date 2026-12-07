@@ -233,6 +233,20 @@ del mismo árbol de subagentes. El canal real es el repo.
      confirmación).
 
   Solo una sesión escribe en el repo: **la nueva es la propietaria**.
+- **Antes de traspasar, comprueba que el modelo destino tiene cuota.** Traspasar
+  a un modelo sin cuota deja la sesión nueva clavada y el trabajo parado sin que
+  nadie lo note (pasó el 2026-12-07: se traspasó a Sonnet con la ventana de
+  5 horas de Claude al 100 %).
+  1. **Comprueba la cuota** antes de lanzar la sesión destino. Para Claude:
+     `claude -p "/usage"` (devuelve «Current session: N% used» y «Current week:
+     N% used»). Para los de pago por token (deepseek) no hace falta: no tienen
+     ventana de cuota.
+  2. **Si el modelo destino no tiene cuota, NO traspases**: **programa el
+     traspaso** con una automatización para la hora en que se reponga o, si el
+     trabajo lo permite, traspasa a otro modelo que sí tenga cuota
+     (preguntando antes al usuario).
+  3. **Al reanudar, comprueba de nuevo la cuota** antes de dar por bueno el
+     relevo.
 - **Tarea barata y medible, a subagentes muy baratos.** Si una comprobación es
   barata, objetiva y repetible (contar, verificar un hash, contrastar un
   manifiesto, revisar que un índice de documentación esté al día, sondear el estado
