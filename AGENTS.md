@@ -244,3 +244,18 @@ del mismo árbol de subagentes. El canal real es el repo.
     |---|---|---|
 
   No se delega el criterio ni la decisión: solo la medición.
+- **Modelos: cómo se paga y para qué.** Datos del usuario: el catálogo de la app
+  no expone precios.
+
+  | Modelo | Cómo se paga | Límite |
+  |---|---|---|
+  | `deepseek/deepseek-flash` | Por token: 0,15 entrada / 0,60 salida por millón; 0,015 la lectura de caché | **Sin ventana de cuota**: siempre disponible |
+  | `minimax-coding-plan/MiniMax-M3.1-Flash` | Mismo precio por token, pero es un plan con bolsa de tokens: coste marginal cero mientras dure | La bolsa **se puede agotar** a mitad de una tanda |
+  | `claude-agent/*` | Suscripción: sin coste por token | Ventana de 5 horas y tope semanal |
+
+  En las tareas largas manda el coste de **leer la caché**, no el de generar.
+
+  **Criterio:** *flash* para lo mecánico, medible y repetible (muchas llamadas y un
+  formato de salida fijo). **Sonnet** para lo que exige criterio: código, revisión,
+  auditoría y decisiones. **Opus** solo donde un error sale caro. Si el *flash* se
+  agota o falla, se cambia a otro *flash* antes de subir de modelo.
