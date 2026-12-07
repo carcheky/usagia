@@ -54,7 +54,7 @@ if (PREVIEW_CONFIG_DIR) {
 // proceso (--in-process-gpu, lo pone el script de npm) para que funcionen en
 // cualquier sitio; la app de bandeja no se toca, porque ahi si se quiere el
 // proceso de GPU aparte.
-if (process.argv.includes('--preview') || process.argv.includes('--settings')) {
+if (process.argv.includes('--preview') || process.argv.includes('--settings') || process.argv.includes('--smoke')) {
   app.commandLine.appendSwitch('disable-gpu');
 }
 
@@ -1258,6 +1258,24 @@ function registerAppProtocol() {
 }
 
 app.whenReady().then(async () => {
+  // Humo del binario empaquetado (job `verify`, AUD-10): demuestra que la app
+  // arranca con sus fusibles (con la integridad del asar, si el hash
+  // incrustado no cuadrara, Electron no llegaria aqui) y que lee un fichero
+  // del asar. Ni bandeja, ni ventanas, ni watchdog; sale con 0.
+  if (process.argv.includes('--smoke')) {
+    let report;
+    try {
+      const html = await fs.promises.readFile(path.join(__dirname, '..', 'renderer', 'card.html'));
+      report = { ok: true, version: currentVersion(), rendererBytes: html.length, asar: __dirname.includes('app.asar') };
+    } catch (err) {
+      report = { ok: false, error: err.message };
+    }
+    console.log(`[usagia] humo: ${JSON.stringify(report)}`);
+    if (process.env.USAGIA_SMOKE_FILE) fs.writeFileSync(process.env.USAGIA_SMOKE_FILE, JSON.stringify(report), 'utf8');
+    app.exit(report.ok ? 0 : 1);
+    return;
+  }
+
   // Las claves guardadas se descifran ANTES de leer nada, con la API
   // asincrona de safeStorage (la sincrona desaparece en Electron 46). Un fallo
   // aqui no tumba el arranque: esas claves salen como no legibles.

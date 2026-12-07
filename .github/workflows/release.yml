@@ -130,6 +130,32 @@ jobs:
       - name: Pruebas
         run: node scripts/test.js
 
+      # AUD-10: el binario EMPAQUETADO tiene que arrancar de verdad con sus
+      # fusibles, incluida la integridad del asar embebida: si el hash que
+      # incrusta electron-builder no cuadrara, la app no arrancaria y aqui se
+      # para todo, ANTES de crear la release.
+      - name: Empaquetar para el humo (sin publicar)
+        run: npx electron-builder --win dir --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+      - name: Fusibles del binario empaquetado
+        run: node scripts/check-fuses.js dist/win-unpacked/Usagia.exe
+
+      - name: Humo del binario empaquetado (arranca y lee del asar)
+        shell: pwsh
+        env:
+          USAGIA_SMOKE_FILE: ${{ runner.temp }}\humo.json
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $p = Start-Process -FilePath 'dist\win-unpacked\Usagia.exe' -ArgumentList '--smoke', '--disable-gpu' -PassThru
+          $null = $p.Handle   # sin esto, ExitCode puede salir vacio
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'el binario empaquetado no respondio en 120 s' }
+          if ($p.ExitCode -ne 0) { throw "el binario empaquetado salio con $($p.ExitCode)" }
+          $r = Get-Content -LiteralPath $env:USAGIA_SMOKE_FILE -Raw | ConvertFrom-Json
+          if (-not $r.ok -or -not $r.asar) { throw "humo sin ok: $($r | ConvertTo-Json -Compress)" }
+          "humo OK: $($r | ConvertTo-Json -Compress)"
+
   # Numero, changelog y release los pone `scripts/release.js`, no
   # semantic-release: para semver "1.0.0-beta.0012" no es una version valida
   # (ceros a la izquierda), asi que semantic-release o publicaba "beta.12" o,

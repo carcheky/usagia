@@ -197,4 +197,23 @@ t.check('AUD-11: cada accion va fijada por SHA completo, ninguna herramienta a @
   }
 });
 
+t.check('AUD-10: verify empaqueta, comprueba los fusibles y ARRANCA el binario empaquetado antes de publicar', () => {
+  const verify = job('verify');
+  const pasos = [
+    'run: node scripts/test.js',
+    'electron-builder --win dir --publish never',
+    'run: node scripts/check-fuses.js dist/win-unpacked/Usagia.exe',
+    'Usagia.exe',
+  ];
+  let desde = 0;
+  for (const paso of pasos) {
+    const i = verify.indexOf(paso, desde);
+    assert.ok(i >= 0, `verify: falta (o va fuera de orden) «${paso}»`);
+    desde = i + paso.length;
+  }
+  assert.match(verify, /USAGIA_SMOKE_FILE/);
+  assert.match(verify, /--smoke/);
+  assert.match(workflow, /release:\n(?:.*\n)*? {4}needs: verify/, 'la release espera a verify');
+});
+
 t.finish('OK: la logica de releases pasa');

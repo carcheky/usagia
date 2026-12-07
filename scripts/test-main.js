@@ -1656,6 +1656,30 @@ t.check('un emisor ajeno no abre enlaces ni cambia la chincheta', async () => {
   assert.deepStrictEqual(h.opened, ['https://claude.ai/settings/usage']);
 });
 
+t.section('modo humo del binario empaquetado (AUD-10):');
+
+t.check('--smoke: lee el renderer del asar, escribe el informe y sale con 0 sin crear bandeja ni ventanas', async () => {
+  const out = path.join(home, `humo-${Date.now()}.json`);
+  process.env.USAGIA_SMOKE_FILE = out;
+  process.argv.push('--smoke');
+  try {
+    const h = await boot({ packaged: true });
+    // Lee card.html de disco de verdad: se le dan unas vueltas.
+    for (let i = 0; i < 20 && !fs.existsSync(out); i += 1) await flush();
+    const report = JSON.parse(fs.readFileSync(out, 'utf8'));
+    assert.strictEqual(report.ok, true);
+    assert.strictEqual(report.version, '1.0.0-beta.0100');
+    assert.ok(report.rendererBytes > 0, 'leyo card.html');
+    assert.deepStrictEqual(h.exits, [0]);
+    assert.strictEqual(h.trays.length, 0);
+    assert.strictEqual(h.windows.length, 0);
+    assert.ok(!fs.existsSync(path.join(userData, 'watchdog.running')), 'el humo no arma el watchdog');
+  } finally {
+    process.argv.splice(process.argv.indexOf('--smoke'), 1);
+    delete process.env.USAGIA_SMOKE_FILE;
+  }
+});
+
 t.section('watchdog de la app instalada (AUD-07, decision del usuario):');
 
 const crashText = () => {

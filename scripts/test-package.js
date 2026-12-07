@@ -180,6 +180,27 @@ check('ningun codigo de la app depende de RunAsNode (fork/utilityProcess/ELECTRO
   }
 });
 
+check('AUD-10: la integridad del asar embebida va activada (el humo de CI comprueba que arranca)', () => {
+  assert.strictEqual(build.electronFuses?.enableEmbeddedAsarIntegrityValidation, true);
+});
+
+check('check-fuses.js lee el centinela y falla si un fusible no es el esperado', () => {
+  const fuses = require(path.join(__dirname, 'check-fuses'));
+  // Un binario de mentira: basura, centinela, version 1, 8 fusibles.
+  const wire = (s) => Buffer.concat([Buffer.from('basura'), Buffer.from(fuses.SENTINEL), Buffer.from([1, s.length]), Buffer.from(s)]);
+  const bueno = wire('00001100');
+  assert.deepStrictEqual(fuses.readFuses(bueno).RunAsNode, false);
+  assert.deepStrictEqual(fuses.readFuses(bueno).EnableEmbeddedAsarIntegrityValidation, true);
+  assert.deepStrictEqual(fuses.check(bueno, fuses.EXPECTED), []);
+  assert.deepStrictEqual(fuses.check(wire('00001000'), fuses.EXPECTED), ['OnlyLoadAppFromAsar: esperado ON, hay OFF']);
+  assert.deepStrictEqual(fuses.check(wire('10001100'), fuses.EXPECTED), ['RunAsNode: esperado OFF, hay ON']);
+  assert.throws(() => fuses.readFuses(Buffer.from('sin centinela')), /centinela/);
+  // Lo que se espera es lo que pide package.json.
+  for (const [name, key] of Object.entries(fuses.CONFIG_KEYS)) {
+    assert.strictEqual(fuses.EXPECTED[name], build.electronFuses[key], name);
+  }
+});
+
 console.log('dependencias (AUD-09 de docs/auditoria-2026-12-07.md):');
 
 /** [mayor, menor, parche] de una version x.y.z. */
