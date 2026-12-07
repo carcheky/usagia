@@ -90,13 +90,15 @@ git switch main && git merge --ff-only beta && git push origin main   # -> Relea
 - **La semántica de cada endpoint está en `FINDINGS.md`**, que es la fuente
   única de verdad. Actualízalo cuando descubras algo: lo que hay ahí lo usan
   otras sesiones.
-- La app corre en segundo plano y **no debe morir en silencio**. Ojo: el
-  watchdog que la relanza si Electron muere de forma anormal está en
-  `scripts/run.js`, que es el lanzador de `npm start` y **no se empaqueta**: la
-  app instalada **no tiene watchdog** (decisión pendiente del usuario, AUD-07 de
-  [docs/auditoria-2026-12-07.md](docs/auditoria-2026-12-07.md)). Lo que sí hace la
-  instalada es dejar rastro: si se cae el renderer de una ventana, lo anota en
-  `crash.log` (`src/main/crash-log.js`), sin recargar ni relanzar nada.
+- La app corre en segundo plano y **no debe morir en silencio**. Hay dos watchdogs:
+  en desarrollo, `scripts/run.js` (el lanzador de `npm start`, que no se
+  empaqueta); en la **app instalada**, `src/main/watchdog.js` (decisión del
+  usuario, AUD-07 de [docs/auditoria-2026-12-07.md](docs/auditoria-2026-12-07.md)).
+  Si se cae el renderer de una ventana, la **recarga**. Si el proceso principal falla o
+  muere, **relanza la app** (un guardián de PowerShell oculto cubre la muerte de
+  golpe). Como mucho, **3 relanzamientos en 15 min**, contados en `watchdog.json`.
+  Cerrar a propósito no relanza nada. Todo queda en `crash.log` con el motivo y el
+  intento.
 - **Scripts de PowerShell (también los de pruebas): `$ErrorActionPreference='Stop'`**, y
   nunca se borra a partir de una variable sin comprobar antes que no está vacía y que
   apunta dentro de la carpeta temporal propia. (El 2026-12-07 un
@@ -143,7 +145,7 @@ ver `scripts/test-lib.js`). Tarda un segundo. Es lo que ejecuta el job
 | `test-crypto.js` | Cifrado de credenciales con `safeStorage`: disponibilidad en Node puro, formato `enc:v1:`, descifrado de claves cifradas, compatibilidad con claves en claro | Al tocar `crypto.js` o `config.js` (cifrado) |
 | `test-local.js` | `summary.js` (cabecera de la fila y menú), `jsonl-tokens` (respaldo de Claude), `script-path` (el `app.asar.unpacked` de `beta.3`), `hover.inside`, `hover.pickTrayIcon`, normalización de `config`, `settings.sanitizeAccounts/snapshot/test` | Al tocar cualquiera de esos módulos |
 | `test-main.js` | El proceso principal **entero**: carga `main.js` con Electron y relojes falsos y reproduce secuencias de eventos — clic para abrir/cerrar, chincheta, arrastre, ocultado a los 10 s, «Colocar junto al icono», reinicio simulado y varios monitores, detector de panel tapado (clic que sube o cierra), orden de las cuentas, tooltip por cuenta y cambio de canal | Al tocar `src/main/main.js`, `panel-logic.js` o el ciclo de vida del panel |
-| `test-card-window.js` | La ventana del panel (`src/main/card.js`, `create`) con un Electron falso: en Windows nace como `type: 'toolbar'` (WS_EX_TOOLWINDOW: fuera de Alt+Tab y de la barra de tareas) y en Linux sin tipo; con `--verbose` el manejador de `console-message` lee `event.message` (sin el aviso de argumentos obsoletos de Electron 45); el aislamiento (`sandbox`, `contextIsolation`, sin `nodeIntegration`) del panel y de la configuración; un renderer caído se anota en `crash.log` sin relanzar | Al tocar las opciones de las ventanas o sus manejadores |
+| `test-card-window.js` | La ventana del panel (`src/main/card.js`, `create`) con un Electron falso: en Windows nace como `type: 'toolbar'` (WS_EX_TOOLWINDOW: fuera de Alt+Tab y de la barra de tareas) y en Linux sin tipo; con `--verbose` el manejador de `console-message` lee `event.message` (sin el aviso de argumentos obsoletos de Electron 45); el aislamiento (`sandbox`, `contextIsolation`, sin `nodeIntegration`) del panel y de la configuración; un renderer caído se anota en `crash.log` (lo que se hace después lo decide el watchdog: `test-local`/`test-main`) | Al tocar las opciones de las ventanas o sus manejadores |
 | `test-run.js` | La decisión del watchdog de `scripts/run.js` (`decideExit`, importada de verdad): respaldo de GPU, modos de una sola vez, rachas y señales | Al tocar `scripts/run.js` |
 | `test-migracion.js` + `test-migracion-main.js` | La migración desde la estable v1.0.0: leen y convierten `config.json` **reales** de la v1.0.0 (`scripts/fixtures/v1.0.0/`), incluido un `config.json` ilegible que se respalda en `config.ilegible-*.json` antes de escribir | Al tocar `config.js` (migración), el esquema de `config.json` o al publicar una estable |
 | `test-renderer.js` | `src/renderer/card.js` con un DOM mínimo: sin barra sin porcentaje, barra llena con lo consumido (saldo al revés), reinicio junto a su barra, punto con el tono de la cuota, `+N más`, `max-height`, pie | Al tocar la tarjeta |

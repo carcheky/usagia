@@ -92,7 +92,7 @@ const inArea = (box, area) =>
   box.y + box.height <= area.y + area.height;
 
 function makeElectron(userData, displays) {
-  const fake = { ipc: {}, handles: {}, rawIpc: {}, rawHandles: {}, protocols: {}, opened: [], windows: [], trays: [], screenHandlers: {}, displays, cursor: { x: 300, y: 300 } };
+  const fake = { ipc: {}, handles: {}, rawIpc: {}, rawHandles: {}, protocols: {}, appHandlers: {}, exits: [], relaunches: [], opened: [], windows: [], trays: [], screenHandlers: {}, displays, cursor: { x: 300, y: 300 } };
   const nearest = (point) =>
     fake.displays.find((d) => point.x >= d.bounds.x && point.x < d.bounds.x + d.bounds.width &&
       point.y >= d.bounds.y && point.y < d.bounds.y + d.bounds.height) || fake.displays[0];
@@ -109,7 +109,15 @@ function makeElectron(userData, displays) {
       this.raised = 0;
       // Orden de las llamadas que tocan el z-order/visibilidad (traer al frente).
       this.calls = [];
-      this.webContents = { on() {}, send: (channel, payload) => this.sent.push([channel, payload]), isDestroyed: () => false };
+      // Los manejadores del renderer se guardan (render-process-gone) y las recargas se cuentan.
+      this.wcHandlers = {};
+      this.reloads = 0;
+      this.webContents = {
+        on: (event, fn) => { (this.wcHandlers[event] = this.wcHandlers[event] || []).push(fn); },
+        reload: () => { this.reloads += 1; },
+        send: (channel, payload) => this.sent.push([channel, payload]),
+        isDestroyed: () => false,
+      };
       fake.windows.push(this);
     }
     setIgnoreMouseEvents(value) {
@@ -146,14 +154,17 @@ function makeElectron(userData, displays) {
   fake.electron = {
     app: {
       whenReady: () => Promise.resolve(),
-      on() {},
+      // Los eventos de la app se guardan (before-quit, session-end...) y
+      // relaunch/exit se anotan: el watchdog los usa.
+      on: (event, fn) => { (fake.appHandlers[event] = fake.appHandlers[event] || []).push(fn); },
       requestSingleInstanceLock: () => true,
       getVersion: () => '1.0.0-beta.0100',
       getPath: () => userData,
       setPath() {},
       isPackaged: false,
       quit() {},
-      exit() {},
+      exit: (code) => fake.exits.push(code),
+      relaunch: (opts) => fake.relaunches.push(opts),
       commandLine: { appendSwitch() {} },
       dock: null,
     },
@@ -1643,6 +1654,76 @@ t.check('un emisor ajeno no abre enlaces ni cambia la chincheta', async () => {
   // La propia app si.
   h.rawIpc['card:open']({ senderFrame: { url: 'app://bundle/card.html' } }, 'https://claude.ai/settings/usage');
   assert.deepStrictEqual(h.opened, ['https://claude.ai/settings/usage']);
+});
+
+t.section('watchdog de la app instalada (AUD-07, decision del usuario):');
+
+const crashText = () => {
+  try {
+    return fs.readFileSync(path.join(userData, 'crash.log'), 'utf8');
+  } catch {
+    return '';
+  }
+};
+
+/** Quita los manejadores de proceso que deja main.js (este proceso es el de las pruebas). */
+function sinManejadoresDeProceso() {
+  process.removeAllListeners('uncaughtException');
+  process.removeAllListeners('unhandledRejection');
+}
+
+t.check('instalada: una excepcion sin capturar relanza la app con --relanzada y lo anota', async () => {
+  try {
+    const h = await boot({ packaged: true });
+    assert.ok(fs.existsSync(path.join(userData, 'watchdog.running')), 'marcador de sesion en marcha');
+    process.emit('uncaughtException', new Error('fallo de prueba'));
+    // Los argumentos con los que arranco (sin el ejecutable) y --relanzada.
+    assert.deepStrictEqual(h.relaunches, [{ args: [...process.argv.slice(1), '--relanzada'] }]);
+    assert.deepStrictEqual(h.exits, [1]);
+    assert.match(crashText(), /fallo de prueba.*relanzando \(intento 1\/3\)/);
+    assert.ok(!fs.existsSync(path.join(userData, 'watchdog.running')), 'el guardian no relanza por duplicado');
+  } finally {
+    sinManejadoresDeProceso();
+  }
+});
+
+t.check('instalada: cerrarla a proposito (before-quit) no relanza y quita el marcador', async () => {
+  try {
+    const h = await boot({ packaged: true });
+    for (const fn of h.appHandlers['before-quit'] || []) fn();
+    assert.ok(!fs.existsSync(path.join(userData, 'watchdog.running')));
+    assert.deepStrictEqual(h.relaunches, []);
+    for (const fn of h.appHandlers['session-end'] || []) fn();
+    assert.ok((h.appHandlers['session-end'] || []).length >= 1, 'el fin de sesion de Windows tambien es un cierre');
+  } finally {
+    sinManejadoresDeProceso();
+  }
+});
+
+t.check('instalada: si se cae el renderer del panel, se recarga esa ventana (sin relanzar la app)', async () => {
+  try {
+    const h = await boot({ packaged: true });
+    const panel = h.windows[0];
+    const gone = panel.wcHandlers['render-process-gone'] || [];
+    assert.strictEqual(gone.length, 1);
+    gone[0]({}, { reason: 'crashed', exitCode: 3 });
+    assert.strictEqual(panel.reloads, 1);
+    assert.deepStrictEqual(h.relaunches, []);
+    assert.match(crashText(), /ventana panel.*recarga \(intento 1\/3\)/);
+  } finally {
+    sinManejadoresDeProceso();
+  }
+});
+
+t.check('en desarrollo (sin empaquetar) el watchdog no hace nada: manda scripts/run.js', async () => {
+  try {
+    const h = await boot();
+    assert.ok(!fs.existsSync(path.join(userData, 'watchdog.running')));
+    process.emit('uncaughtException', new Error('x'));
+    assert.deepStrictEqual(h.relaunches, []);
+  } finally {
+    sinManejadoresDeProceso();
+  }
 });
 
 t.finish('OK: el proceso principal hace lo que promete el panel', () => t.removeDir(home));

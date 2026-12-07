@@ -1,12 +1,10 @@
 'use strict';
 
 /**
- * Rastro de un renderer caido (AUD-07 de docs/auditoria-2026-12-07.md).
- *
- * La app instalada NO tiene watchdog (`scripts/run.js` solo es el lanzador de
- * `npm start` y no se empaqueta). Relanzar o recargar sola seria una decision
- * de producto que nadie ha tomado: aqui solo se deja constancia, para que no
- * muera en silencio. El registro va a `<datos>/crash.log`, con tope.
+ * Rastro de las caidas (AUD-07 de docs/auditoria-2026-12-07.md): el renderer
+ * de una ventana y lo que decide el watchdog (`watchdog.js`), con el motivo y
+ * el numero de intento, para que la app no muera en silencio. El registro va
+ * a `<datos>/crash.log`, con tope.
  */
 
 const path = require('path');
@@ -28,10 +26,34 @@ function record(name, details = {}) {
   }
 }
 
-/** Engancha `render-process-gone` de una ventana: solo anota, no relanza. */
-function watch(win, name) {
-  if (!win || !win.webContents || typeof win.webContents.on !== 'function') return;
-  win.webContents.on('render-process-gone', (_event, details) => record(name, details || {}));
+/** Anota una linea del watchdog (relanzamientos, recargas, topes). Nunca lanza. */
+function note(text) {
+  try {
+    console.error(`[usagia] watchdog: ${text}`);
+    logFile.appendCapped(crashLogPath(), `${JSON.stringify({ timestamp: new Date().toISOString(), watchdog: text })}\n`, {
+      maxBytes: 256 * 1024,
+    });
+  } catch {
+    /* un fallo al anotar no puede empeorar la caida */
+  }
 }
 
-module.exports = { watch, record, crashLogPath };
+/** Quien decide que hacer con un renderer caido (el watchdog de main.js). */
+let goneHandler = null;
+function onGone(fn) {
+  goneHandler = typeof fn === 'function' ? fn : null;
+}
+
+/**
+ * Engancha `render-process-gone` de una ventana: lo anota y, si hay watchdog
+ * (app instalada), le pasa la decision (recargar la ventana o relanzar).
+ */
+function watch(win, name) {
+  if (!win || !win.webContents || typeof win.webContents.on !== 'function') return;
+  win.webContents.on('render-process-gone', (_event, details) => {
+    record(name, details || {});
+    if (goneHandler) goneHandler(name, details || {}, win);
+  });
+}
+
+module.exports = { watch, record, note, onGone, crashLogPath };

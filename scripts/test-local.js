@@ -1115,6 +1115,193 @@ t.check('con pwshOnly (Claude Desktop necesita AesGcm) no se cae a Windows Power
   assert.doesNotMatch(result.stderr, /ENOENT/);
 });
 
+t.section('watchdog de la app instalada (AUD-07, decision del usuario):');
+
+const MIN = 60 * 1000;
+
+t.check('decide: cerrar a proposito o fin de sesion es un cierre limpio (nunca relanza)', () => {
+  const wd = require(path.join(root, 'watchdog'));
+  for (const kind of ['quit', 'session-end']) {
+    assert.strictEqual(wd.decide({ kind, state: wd.emptyState(), now: 0 }).action, 'clean');
+  }
+});
+
+t.check('decide: el proceso principal muere -> relanza hasta 3 veces en 15 min y luego se rinde', () => {
+  const wd = require(path.join(root, 'watchdog'));
+  assert.strictEqual(wd.MAX_RELAUNCHES, 3);
+  assert.strictEqual(wd.WINDOW_MS, 15 * MIN);
+  const now = 100 * MIN;
+  const st = (n) => ({ relaunches: Array.from({ length: n }, (_, i) => now - (i + 1) * MIN) });
+  assert.deepStrictEqual(wd.decide({ kind: 'main-fatal', state: st(0), now }), { action: 'relaunch', attempt: 1, max: 3 });
+  assert.deepStrictEqual(wd.decide({ kind: 'main-fatal', state: st(2), now }), { action: 'relaunch', attempt: 3, max: 3 });
+  assert.deepStrictEqual(wd.decide({ kind: 'main-fatal', state: st(3), now }), { action: 'give-up', attempt: 3, max: 3 });
+  // Los relanzamientos de hace mas de 15 min ya no cuentan.
+  const viejos = { relaunches: [now - 16 * MIN, now - 20 * MIN, now - 30 * MIN] };
+  assert.deepStrictEqual(wd.decide({ kind: 'main-fatal', state: viejos, now }), { action: 'relaunch', attempt: 1, max: 3 });
+});
+
+t.check('decide: un renderer caido se recarga (3 veces en 15 min); despues se relanza todo', () => {
+  const wd = require(path.join(root, 'watchdog'));
+  const now = 100 * MIN;
+  const base = { kind: 'renderer-gone', reason: 'crashed', state: wd.emptyState(), now };
+  assert.deepStrictEqual(wd.decide({ ...base, recreations: [] }), { action: 'reload', attempt: 1, max: 3 });
+  assert.deepStrictEqual(wd.decide({ ...base, recreations: [now - MIN, now - 2 * MIN] }), { action: 'reload', attempt: 3, max: 3 });
+  assert.deepStrictEqual(wd.decide({ ...base, recreations: [now - MIN, now - 2 * MIN, now - 3 * MIN] }), {
+    action: 'relaunch',
+    attempt: 1,
+    max: 3,
+    escalated: true,
+  });
+  assert.strictEqual(wd.decide({ ...base, reason: 'clean-exit', recreations: [] }).action, 'ignore', 'una salida limpia del renderer no es una caida');
+});
+
+t.check('decide: una promesa rechazada sin capturar solo se anota (no relanza)', () => {
+  const wd = require(path.join(root, 'watchdog'));
+  assert.strictEqual(wd.decide({ kind: 'rejection', state: wd.emptyState(), now: 0 }).action, 'log');
+});
+
+t.check('estado: sobrevive al reinicio en disco y un fichero roto vale como vacio', () => {
+  const wd = require(path.join(root, 'watchdog'));
+  const file = path.join(home, 'wd', 'watchdog.json');
+  wd.writeState(file, { relaunches: [1, 2] });
+  assert.deepStrictEqual(wd.readState(file), { relaunches: [1, 2] });
+  fs.writeFileSync(file, '{roto');
+  assert.deepStrictEqual(wd.readState(file), { relaunches: [] });
+  assert.deepStrictEqual(wd.readState(path.join(home, 'wd', 'no-existe.json')), { relaunches: [] });
+});
+
+t.check('guardian: el script lee pid, marcador y exe del entorno (nada de rutas en el texto)', () => {
+  const wd = require(path.join(root, 'watchdog'));
+  const script = wd.guardianScript();
+  for (const v of ['USAGIA_WD_PID', 'USAGIA_WD_MARKER', 'USAGIA_WD_EXE']) assert.ok(script.includes(`$env:${v}`), v);
+  assert.match(script, /--relanzada/);
+  assert.doesNotMatch(script, /[A-Z]:\\/);
+});
+
+/** Un runtime del watchdog con todo falso: devuelve el runtime y lo que hizo. */
+function watchdogRuntime({ argv = [], platform = 'win32', packaged = true, now = 100 * MIN, state } = {}) {
+  const wd = require(path.join(root, 'watchdog'));
+  const dir = fs.mkdtempSync(path.join(home, 'wd-'));
+  if (state) wd.writeState(path.join(dir, 'watchdog.json'), state);
+  const did = { relaunch: [], exit: [], guardians: [], logs: [], reloads: 0 };
+  const rt = wd.createRuntime({
+    userDataDir: dir,
+    execPath: 'C:\\Program Files\\Usagia\\Usagia.exe',
+    pid: 4242,
+    argv: ['C:\\Program Files\\Usagia\\Usagia.exe', ...argv],
+    platform,
+    packaged,
+    now: () => now,
+    log: (line) => did.logs.push(line),
+    spawnGuardian: (env) => did.guardians.push(env),
+    relaunch: (args) => did.relaunch.push(args),
+    exit: (code) => did.exit.push(code),
+  });
+  return { wd, rt, did, dir };
+}
+
+t.check('runtime: arranque normal crea el marcador, arma el guardian y reinicia la cuenta', () => {
+  const { rt, did, dir, wd } = watchdogRuntime({ state: { relaunches: [100 * MIN - MIN] } });
+  assert.deepStrictEqual(rt.start(), { armed: true, relaunched: false });
+  assert.strictEqual(fs.readFileSync(path.join(dir, 'watchdog.running'), 'utf8').trim(), '4242');
+  assert.strictEqual(did.guardians.length, 1);
+  assert.strictEqual(did.guardians[0].USAGIA_WD_PID, '4242');
+  assert.deepStrictEqual(wd.readState(path.join(dir, 'watchdog.json')).relaunches, [], 'arrancarla a mano es empezar de cero');
+});
+
+t.check('runtime: arranque tras un relanzamiento cuenta el intento y lo deja en crash.log', () => {
+  const now = 100 * MIN;
+  const { rt, did, dir, wd } = watchdogRuntime({ argv: ['--relanzada'], state: { relaunches: [now - MIN] } });
+  assert.deepStrictEqual(rt.start(), { armed: true, relaunched: true });
+  assert.strictEqual(wd.readState(path.join(dir, 'watchdog.json')).relaunches.length, 2);
+  assert.ok(did.logs.some((l) => /relanzada/.test(l) && /2\/3/.test(l)), did.logs.join('\n'));
+});
+
+t.check('runtime: con el tope alcanzado NO arma el guardian (sin bucle) y lo dice', () => {
+  const now = 100 * MIN;
+  const { rt, did } = watchdogRuntime({ argv: ['--relanzada'], state: { relaunches: [now - MIN, now - 2 * MIN] } });
+  assert.deepStrictEqual(rt.start(), { armed: false, relaunched: true });
+  assert.strictEqual(did.guardians.length, 0);
+  assert.ok(did.logs.some((l) => /tope/.test(l)), did.logs.join('\n'));
+});
+
+t.check('runtime: excepcion sin capturar -> quita el marcador, relanza con --relanzada y sale con 1', () => {
+  const { rt, did, dir } = watchdogRuntime();
+  rt.start();
+  rt.onFatal(new Error('se rompio algo'));
+  assert.ok(!fs.existsSync(path.join(dir, 'watchdog.running')), 'el guardian no relanza otra vez');
+  assert.deepStrictEqual(did.relaunch, [['--relanzada']]);
+  assert.deepStrictEqual(did.exit, [1]);
+  assert.ok(did.logs.some((l) => /se rompio algo/.test(l) && /1\/3/.test(l)), did.logs.join('\n'));
+});
+
+t.check('runtime: cierre a proposito -> quita su marcador y no relanza nada', () => {
+  const { rt, did, dir } = watchdogRuntime();
+  rt.start();
+  rt.onQuit();
+  assert.ok(!fs.existsSync(path.join(dir, 'watchdog.running')));
+  assert.deepStrictEqual(did.relaunch, []);
+});
+
+t.check('runtime: una segunda instancia (que nunca arranco el watchdog) no toca el marcador de la primera', () => {
+  const primera = watchdogRuntime();
+  primera.rt.start();
+  const wd = primera.wd;
+  const segunda = wd.createRuntime({ userDataDir: primera.dir, execPath: 'x', pid: 7, argv: ['x'], platform: 'win32', packaged: true, now: () => 0, log() {}, spawnGuardian() {}, relaunch() {}, exit() {} });
+  segunda.onQuit();
+  assert.ok(fs.existsSync(path.join(primera.dir, 'watchdog.running')));
+});
+
+t.check('runtime: el renderer del panel se cae -> recarga esa ventana; a la cuarta, relanza todo', () => {
+  const { rt, did } = watchdogRuntime();
+  rt.start();
+  const win = { webContents: { reload: () => { did.reloads += 1; } }, isDestroyed: () => false };
+  for (let i = 0; i < 3; i += 1) rt.onRendererGone('panel', { reason: 'crashed', exitCode: 5 }, win);
+  assert.strictEqual(did.reloads, 3);
+  assert.deepStrictEqual(did.relaunch, []);
+  rt.onRendererGone('panel', { reason: 'crashed', exitCode: 5 }, win);
+  assert.strictEqual(did.reloads, 3);
+  assert.deepStrictEqual(did.relaunch, [['--relanzada']]);
+  assert.ok(did.logs.some((l) => /panel/.test(l) && /recarga/.test(l) && /1\/3/.test(l)), did.logs.join('\n'));
+});
+
+t.check('runtime: sin empaquetar (npm start) no hace nada: ahi manda scripts/run.js', () => {
+  const { rt, did, dir } = watchdogRuntime({ packaged: false });
+  assert.deepStrictEqual(rt.start(), { armed: false, relaunched: false });
+  assert.ok(!fs.existsSync(path.join(dir, 'watchdog.running')));
+  rt.onFatal(new Error('x'));
+  assert.deepStrictEqual(did.relaunch, []);
+});
+
+t.check('runtime: fuera de Windows no hay guardian (solo los relanzamientos desde dentro)', () => {
+  const { rt, did } = watchdogRuntime({ platform: 'linux' });
+  assert.deepStrictEqual(rt.start(), { armed: false, relaunched: false });
+  assert.strictEqual(did.guardians.length, 0);
+  rt.onFatal(new Error('x'));
+  assert.deepStrictEqual(did.relaunch, [['--relanzada']]);
+});
+
+t.check('guardian: se lanza oculto (wscript + VBS), suelto, con el script codificado y el entorno', () => {
+  const wd = require(path.join(root, 'watchdog'));
+  const dir = fs.mkdtempSync(path.join(home, 'wdg-'));
+  const calls = [];
+  const fakeSpawn = (file, args, options) => {
+    calls.push({ file, args, options });
+    return { unref() { calls[calls.length - 1].unref = true; } };
+  };
+  wd.spawnGuardianProcess({ USAGIA_WD_PID: '42', USAGIA_WD_MARKER: 'm', USAGIA_WD_EXE: 'e' }, { dir, spawnImpl: fakeSpawn });
+  assert.strictEqual(calls.length, 1);
+  assert.strictEqual(calls[0].file, 'wscript.exe');
+  assert.strictEqual(calls[0].options.detached, true);
+  assert.strictEqual(calls[0].options.env.USAGIA_WD_PID, '42');
+  assert.ok(calls[0].unref, 'no retiene a la app');
+  const vbs = fs.readFileSync(calls[0].args[0], 'utf16le');
+  assert.match(vbs, /-EncodedCommand /);
+  assert.match(vbs, /, 0, False/, 'ventana oculta y sin esperar');
+  const encoded = /-EncodedCommand ([A-Za-z0-9+/=]+)/.exec(vbs)[1];
+  assert.strictEqual(Buffer.from(encoded, 'base64').toString('utf16le'), wd.guardianScript());
+});
+
 t.section('log-file.appendCapped (AUD-06):');
 
 t.check('anade lineas y, al pasar del tope, rota a <fichero>.1 (una sola copia)', () => {

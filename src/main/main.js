@@ -6,6 +6,8 @@ const { app, Tray, Menu, screen, nativeImage, ipcMain, shell, protocol } = requi
 
 const config = require('./config');
 const logFile = require('./log-file');
+const crashLog = require('./crash-log');
+const watchdog = require('./watchdog');
 // IPC solo de paginas de la app (AUD-14).
 const guard = require('./ipc-guard');
 const card = require('./card');
@@ -1492,12 +1494,70 @@ app.whenReady().then(async () => {
     return;
   }
 
+  // Watchdog de la app instalada (solo en modo normal y tras la instancia
+  // unica: una segunda instancia que se cierra no toca nada). Ver watchdog.js.
+  startWatchdog();
+
   createCard();
   createTray();
   startTimers();
 
   await refresh();
   await refreshAnchor();
+});
+
+/* ---------------------------------------------------------------- watchdog */
+
+let watchdogRuntime = null;
+const PROCESS_HANDLERS = Symbol.for('usagia.watchdog.process');
+
+/**
+ * Arranca el watchdog (AUD-07, decision del usuario): relanza la app si el
+ * proceso principal falla o muere de golpe, recarga una ventana si se cae su
+ * renderer, con tope de intentos, y lo anota todo en crash.log. Solo en la app
+ * empaquetada: en desarrollo lo hace scripts/run.js.
+ */
+function startWatchdog() {
+  watchdogRuntime = watchdog.createRuntime({
+    userDataDir: app.getPath('userData'),
+    execPath: process.execPath,
+    pid: process.pid,
+    argv: process.argv,
+    platform: process.platform,
+    packaged: app.isPackaged,
+    log: (text) => crashLog.note(text),
+    spawnGuardian: (env) => watchdog.spawnGuardianProcess(env, { dir: app.getPath('userData') }),
+    relaunch: (args) => app.relaunch({ args }),
+    exit: (code) => app.exit(code),
+  });
+  const { armed, relaunched } = watchdogRuntime.start();
+  if (!app.isPackaged) return;
+  console.log(`[usagia] watchdog: guardian ${armed ? 'armado' : 'sin armar'}${relaunched ? ' (arranque tras una caida)' : ''}`);
+  crashLog.onGone((name, details, win) => watchdogRuntime.onRendererGone(name, details, win));
+  // Un solo par de manejadores por proceso (si se vuelve a cargar main.js, se cambian).
+  const previous = process[PROCESS_HANDLERS];
+  if (previous) {
+    process.removeListener('uncaughtException', previous.fatal);
+    process.removeListener('unhandledRejection', previous.rejection);
+  }
+  const handlers = {
+    fatal: (err) => watchdogRuntime.onFatal(err),
+    rejection: (reason) => watchdogRuntime.onRejection(reason),
+  };
+  process.on('uncaughtException', handlers.fatal);
+  process.on('unhandledRejection', handlers.rejection);
+  process[PROCESS_HANDLERS] = handlers;
+}
+
+// Cerrar a proposito (incluida la instalacion de una actualizacion) o el fin
+// de sesion de Windows: no es una caida, el guardian no relanza nada.
+app.on('before-quit', () => watchdogRuntime && watchdogRuntime.onQuit());
+app.on('session-end', () => watchdogRuntime && watchdogRuntime.onQuit());
+// GPU y demas procesos hijos: Chromium los rearranca solo; aqui solo se anota.
+app.on('child-process-gone', (_event, details) => {
+  if (watchdogRuntime && details && details.reason !== 'clean-exit') {
+    crashLog.note(`proceso ${details.type || '?'} caido (${details.reason || '?'}): lo rearranca Chromium`);
+  }
 });
 
 app.on('activate', () => {

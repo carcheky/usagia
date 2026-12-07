@@ -154,6 +154,11 @@ tareas y arrástralo junto al reloj.
 icono está en «iconos ocultos». Sácalo a la barra. Si lo moviste tú a otro
 sitio, usa *Colocar junto al icono* en el menú del clic derecho.
 
+**Usagia se cerró sola y volvió a abrirse.** Es el watchdog: si la app falla, se
+relanza sola (como mucho 3 veces en 15 minutos, para no entrar en bucle). Si se
+cae solo el panel o la configuración, se recarga esa ventana. El motivo queda en
+`%APPDATA%\Usagia\crash.log`. Cerrarla con *Salir* no la relanza.
+
 **El panel se cierra solo.** Es normal sin la chincheta: se oculta a los 10
 segundos sin el ratón encima. Pulsa 📌 para dejarlo fijo.
 

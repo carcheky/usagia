@@ -17,8 +17,8 @@ consume tokens de IA).
 | 3. Valores verificados (2026-11-15 ~14:35) | 131 |
 | 4. Puntos abiertos (para el otro agente) | 359 |
 | 5. Comportamiento de la app | 410 |
-| 6. El paquete (asar): el fallo que no se veía en desarrollo | 763 |
-| 7. Guiones sueltos que ya funcionan | 805 |
+| 6. El paquete (asar): el fallo que no se veía en desarrollo | 764 |
+| 7. Guiones sueltos que ya funcionan | 806 |
 <!-- fin-índice -->
 
 ## 1. Convención de semántica (lo que más confunde)
@@ -417,9 +417,10 @@ Salida de `npm run probe`, los cuatro proveedores en `ok`:
   chincheta 📌 del panel; sin ella, se oculta solo a los 10 s sin el ratón encima.
 - La tarjeta se dimensiona sola al contenido y se sirve por un protocolo
   propio `app://` (con `file://` la CSP no admite `'self'` y el CSS no carga).
-- **Watchdog**: solo en `npm start` (`scripts/run.js`, que no se empaqueta).
-  La app instalada no lo tiene; si se cae el renderer de una ventana, lo anota
-  en `crash.log` sin relanzar (AUD-07 de [docs/auditoria-2026-12-07.md](docs/auditoria-2026-12-07.md)).
+- **Watchdog**: en `npm start`, `scripts/run.js`; en la app instalada,
+  `src/main/watchdog.js`. Recarga la ventana cuyo renderer se cae y relanza la app si
+  el proceso principal falla o muere, con un tope de 3 relanzamientos en 15 min y
+  con rastro en `crash.log` (AUD-07 de [docs/auditoria-2026-12-07.md](docs/auditoria-2026-12-07.md)).
 - El panel es una **ventana normal** (ya no hay click-through): recibe sus
   clics desde el primer momento. Las posiciones que el renderer manda al
   proceso principal van en DIP, y el ratón de Windows usa coordenadas
