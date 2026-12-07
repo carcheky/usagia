@@ -189,7 +189,17 @@ function makeElectron(userData, displays) {
     // queda en "downloading", que es lo que se comprueba).
     net: { request: () => ({ on() {}, end() {}, abort() {} }) },
     Notification: class { static isSupported() { return false; } },
-    safeStorage: { isEncryptionAvailable: () => false },
+    // Cifrado que funciona y es reversible, como DPAPI en Windows. Desde AUD-01
+    // (docs/auditoria-2026-12-07.md) la app no guarda claves en claro: sin
+    // cifrado, «Guardar» falla (eso lo prueba test-crypto.js).
+    safeStorage: {
+      isEncryptionAvailable: () => true,
+      encryptString: (text) => Buffer.from(`cifrado:${text}`, 'utf8'),
+      decryptString: (buffer) => buffer.toString('utf8').replace(/^cifrado:/, ''),
+      isAsyncEncryptionAvailable: async () => true,
+      encryptStringAsync: async (text) => Buffer.from(`cifrado:${text}`, 'utf8'),
+      decryptStringAsync: async (buffer) => ({ result: buffer.toString('utf8').replace(/^cifrado:/, ''), shouldReEncrypt: false }),
+    },
   };
   return fake;
 }

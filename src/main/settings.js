@@ -256,9 +256,13 @@ function register(hooks = {}) {
     const patch = { accounts, ...generalPatch(payload?.general) };
     const previousChannel = config.load().updateChannel;
     try {
+      // Las claves se cifran con la API asincrona de safeStorage (la sincrona
+      // desaparece en Electron 46). Si el cifrado no esta disponible, NO se
+      // guarda nada en claro: la ventana recibe el error (AUD-01).
+      patch.accounts = await config.encryptAccountsAsync(accounts);
       config.save(patch);
     } catch (err) {
-      // El disco ha fallado: se le dice al usuario, no "Guardado".
+      // El disco o el cifrado han fallado: se le dice al usuario, no "Guardado".
       return { ok: false, error: err.message, accounts };
     }
     onSaved();

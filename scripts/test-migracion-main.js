@@ -257,15 +257,25 @@ t.check('cuentas: la chincheta guarda y conserva cuentas, credenciales en claro 
   assert.ok(!('showOnHover' in saved) && !('hoverCloseDelayMs' in saved));
 });
 
+/** El texto de un "enc:v1:..." del safeStorage falso (SAFE). */
+const claro = (value) =>
+  typeof value === 'string' && value.startsWith('enc:v1:')
+    ? Buffer.from(value.slice(7), 'base64').toString('utf8').replace(/^cifrado:/, '')
+    : value;
+
+// Desde AUD-01 (docs/auditoria-2026-12-07.md) la app no guarda claves en
+// claro: sin cifrado, «Guardar» falla (lo prueba test-crypto.js). Esta prueba
+// arranca con un cifrado que funciona, como en Windows (DPAPI), y comprueba
+// que las claves de v1.0.0 se conservan (ya cifradas).
 t.check('ventana de configuracion: abre con las cuentas de v1.0.0 y "Guardar" sin tocar nada las conserva', async () => {
-  const h = await boot('cuentas');
+  const h = await boot('cuentas', { safeStorage: SAFE });
   const snap = await h.handles['settings:get']();
   assert.deepStrictEqual(snap.accounts.map((a) => a.id), cuentas('cuentas').map((a) => a.id));
   const result = await h.handles['settings:save']({}, { accounts: snap.accounts, general: snap.general });
   assert.strictEqual(result.ok, true, JSON.stringify(result));
   const saved = h.disk();
   assert.deepStrictEqual(
-    saved.accounts.map((a) => [a.id, a.label, a.enabled, a.credentials.apiKey]),
+    saved.accounts.map((a) => [a.id, a.label, a.enabled, claro(a.credentials.apiKey)]),
     JSON.parse(h.original).accounts.map((a) => [a.id, a.label, a.enabled, a.credentials.apiKey]),
   );
   assert.strictEqual(saved.refreshSeconds, 300);

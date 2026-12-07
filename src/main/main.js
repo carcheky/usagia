@@ -1207,6 +1207,15 @@ function registerAppProtocol() {
 }
 
 app.whenReady().then(async () => {
+  // Las claves guardadas se descifran ANTES de leer nada, con la API
+  // asincrona de safeStorage (la sincrona desaparece en Electron 46). Un fallo
+  // aqui no tumba el arranque: esas claves salen como no legibles.
+  try {
+    await config.unlock();
+  } catch (err) {
+    console.error('[usagia] no se pudieron descifrar las claves guardadas:', err?.message || err);
+  }
+
   // Modo prueba: consulta los proveedores y vuelca el resultado por stdout.
   // No exige instancia unica: se puede probar con la app en marcha.
   if (process.argv.includes('--probe')) {

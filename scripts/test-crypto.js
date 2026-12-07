@@ -122,4 +122,98 @@ check('config no rompe las credenciales en claro existentes', () => {
   }
 });
 
-finish('el cifrado funciona en Node puro');
+// === Dentro de Electron (AUD-01 de docs/auditoria-2026-12-07.md) ===
+//
+// Un Electron falso en la cache de `require`: `crypto.js` pide `electron` en
+// cada llamada, asi que cambiar `fakeElectron.safeStorage` cambia lo que ve.
+// Dos casos que la app tiene que aguantar:
+//  - el cifrado no esta disponible: la clave NO se guarda en claro (README:
+//    «nunca en texto plano»), la ventana recibe el error;
+//  - Electron 46: solo queda la API asincrona (`encryptStringAsync` y
+//    `decryptStringAsync`); la sincrona se elimina.
+
+const fs = require('fs');
+const electronId = require.resolve('electron');
+const realElectron = require.cache[electronId];
+const userData = path.join(process.env.APPDATA, 'Usagia');
+const handles = {};
+const fakeElectron = {
+  app: { getPath: () => userData, getVersion: () => '1.0.0', isPackaged: false },
+  ipcMain: { handle: (channel, fn) => { handles[channel] = fn; }, on() {} },
+  BrowserWindow: class {},
+  shell: {},
+  safeStorage: null,
+};
+const SOLO_ASINCRONA = {
+  isAsyncEncryptionAvailable: async () => true,
+  encryptStringAsync: async (text) => Buffer.from(`cifrado:${text}`, 'utf8'),
+  decryptStringAsync: async (buffer) => ({ result: buffer.toString('utf8').replace(/^cifrado:/, ''), shouldReEncrypt: false }),
+};
+const NO_DISPONIBLE = {
+  isEncryptionAvailable: () => false,
+  isAsyncEncryptionAvailable: async () => false,
+};
+const CANARIO = 'clave-ficticia-canario-0001';
+
+function enElectron(safeStorage) {
+  fakeElectron.safeStorage = safeStorage;
+  require.cache[electronId] = { id: electronId, filename: electronId, loaded: true, exports: fakeElectron };
+}
+function fueraDeElectron() {
+  if (realElectron) require.cache[electronId] = realElectron;
+  else delete require.cache[electronId];
+}
+function enDisco() {
+  return fs.readFileSync(config.configPath(), 'utf8');
+}
+const cuenta = (apiKey) => ({ id: 'deepseek:x', provider: 'deepseek', label: 'X', enabled: true, credentials: { apiKey } });
+
+check('Electron sin cifrado: la clave NO se guarda en claro y la ventana recibe el error', async () => {
+  enElectron(NO_DISPONIBLE);
+  try {
+    fs.mkdirSync(userData, { recursive: true });
+    fs.writeFileSync(config.configPath(), '{}', 'utf8');
+    config.invalidate();
+    const settings = require(path.join(__dirname, '..', 'src', 'main', 'settings'));
+    settings.register({});
+    const result = await handles['settings:save']({}, { accounts: [cuenta(CANARIO)], general: {} });
+    t.assert.strictEqual(result.ok, false, 'guardar sin cifrado tiene que fallar');
+    t.assert.match(result.error, /cifr/i);
+    t.assert.ok(!enDisco().includes(CANARIO), 'el canario no puede acabar en disco en claro');
+  } finally {
+    fueraDeElectron();
+  }
+});
+
+check('Electron 46 (solo API asincrona): Guardar cifra y la clave se vuelve a leer', async () => {
+  enElectron(SOLO_ASINCRONA);
+  try {
+    fs.writeFileSync(config.configPath(), '{}', 'utf8');
+    config.invalidate();
+    delete require.cache[require.resolve(path.join(__dirname, '..', 'src', 'main', 'settings'))];
+    const settings = require(path.join(__dirname, '..', 'src', 'main', 'settings'));
+    settings.register({});
+    const result = await handles['settings:save']({}, { accounts: [cuenta(CANARIO)], general: {} });
+    t.assert.strictEqual(result.ok, true, `guardar tiene que funcionar: ${result.error}`);
+    t.assert.ok(!enDisco().includes(CANARIO), 'en disco no puede quedar en claro');
+    t.assert.match(enDisco(), /enc:v1:/);
+    t.assert.strictEqual(config.load().accounts[0].credentials.apiKey, CANARIO, 'se lee de vuelta en la misma sesion');
+  } finally {
+    fueraDeElectron();
+  }
+});
+
+check('Electron 46: al arrancar, config.unlock() descifra lo guardado sin la API sincrona', async () => {
+  enElectron(SOLO_ASINCRONA);
+  try {
+    const cifrada = `enc:v1:${Buffer.from(`cifrado:${CANARIO}`, 'utf8').toString('base64')}`;
+    fs.writeFileSync(config.configPath(), JSON.stringify({ accounts: [cuenta(cifrada)] }), 'utf8');
+    crypto.forget();
+    await config.unlock();
+    t.assert.strictEqual(config.load().accounts[0].credentials.apiKey, CANARIO);
+  } finally {
+    fueraDeElectron();
+  }
+});
+
+finish('el cifrado funciona en Node puro y dentro de Electron');

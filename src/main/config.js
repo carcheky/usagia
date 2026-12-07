@@ -165,6 +165,46 @@ function encryptAccounts(accounts) {
 }
 
 /**
+ * Cifra con la API asincrona de safeStorage las credenciales en claro de las
+ * cuentas (la sincrona desaparece en Electron 46). Lo ya cifrado se deja.
+ * @throws dentro de Electron si el cifrado no está disponible: la clave no
+ *   se guarda en claro.
+ */
+async function encryptAccountsAsync(accounts) {
+  if (!Array.isArray(accounts)) return accounts;
+  const out = [];
+  for (const acc of accounts) {
+    if (!acc || !acc.credentials || typeof acc.credentials !== 'object') {
+      out.push(acc);
+      continue;
+    }
+    const creds = {};
+    for (const [key, value] of Object.entries(acc.credentials)) {
+      creds[key] =
+        typeof value === 'string' && value.trim() && !crypto.isEncrypted(value) ? await crypto.encryptAsync(value) : value;
+    }
+    out.push({ ...acc, credentials: creds });
+  }
+  return out;
+}
+
+/**
+ * Descifra de antemano (API asincrona) las credenciales guardadas, para que
+ * `load()`, que es sincrono, las lea. Se llama al arrancar la app.
+ */
+async function unlock() {
+  const file = readFile();
+  const values = [];
+  for (const acc of Array.isArray(file.accounts) ? file.accounts : []) {
+    for (const value of Object.values((acc && acc.credentials) || {})) {
+      if (crypto.isEncrypted(value)) values.push(value);
+    }
+  }
+  await crypto.prime(values);
+  cache = null;
+}
+
+/**
  * Migraciones de una sola vez sobre el fichero leído. Ahora mismo no queda
  * ninguna: `hoverCloseDelay6s` (el cierre diferido) y `hoverModeFromShowOnHover`
  * ya no existen, porque sus claves se descartan en `normalize()`. Los
@@ -337,6 +377,8 @@ module.exports = {
   save,
   write,
   invalidate,
+  unlock,
+  encryptAccountsAsync,
   isProviderEnabled,
   configPath,
   userDataDir,
