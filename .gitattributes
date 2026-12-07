@@ -1,0 +1,29 @@
+# El checkout tiene que ser igual en local y en CI. El runner de Windows trae
+# core.autocrlf=true: sin esto, el workflow llega con CRLF y las pruebas que
+# miran sus lineas se rompen solo alli (ver AUD-10 en scripts/test-release.js).
+
+# Texto: LF, el de siempre en el repositorio.
+*.js     text eol=lf
+*.mjs    text eol=lf
+*.cjs    text eol=lf
+*.json   text eol=lf
+*.md     text eol=lf
+*.yml    text eol=lf
+*.yaml   text eol=lf
+*.css    text eol=lf
+*.html   text eol=lf
+*.sh     text eol=lf
+*.py     text eol=lf
+
+# Lo que Windows ejecuta tal cual: CRLF (cmd.exe no lleva bien un .cmd en LF).
+*.ps1    text eol=crlf
+*.cmd    text eol=crlf
+*.bat    text eol=crlf
+*.vbs    text eol=crlf
+
+# Binarios: no se tocan.
+*.ico    binary
+*.png    binary
+
+# Este mismo fichero, en LF.
+.gitattributes text eol=lf
