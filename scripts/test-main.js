@@ -112,7 +112,10 @@ function makeElectron(userData, displays) {
       this.webContents = { on() {}, send: (channel, payload) => this.sent.push([channel, payload]), isDestroyed: () => false };
       fake.windows.push(this);
     }
-    setIgnoreMouseEvents(value) { this.ignoring = value; }
+    setIgnoreMouseEvents(value) {
+      this.ignoring = value;
+      if (value) this.calls.push('ignore-mouse');
+    }
     setAlwaysOnTop(value, level) {
       this.aot = Boolean(value);
       this.aotLevel = value ? level || null : null;
@@ -120,7 +123,7 @@ function makeElectron(userData, displays) {
     }
     isAlwaysOnTop() { return this.aot; }
     loadURL() {}
-    on() {}
+    on(event) { (this.events = this.events || []).push(event); }
     once() {}
     removeMenu() {}
     isDestroyed() { return false; }
@@ -405,21 +408,20 @@ t.check('el hover sobre el icono no abre el panel (solo el tooltip nativo)', asy
   assert.ok(h.tray().tip.startsWith('Usagia'), `tooltip: ${JSON.stringify(h.tray().tip)}`);
 });
 
-t.check('un clic dentro del panel (mousedown + mouseup) y apartar: sigue abierto y vuelve a dejar pasar los clics', async () => {
+t.check('un clic dentro del panel (mousedown + mouseup) y apartar: sigue abierto y nunca es click-through', async () => {
   const h = await boot();
   await click(h);
   h.setCursor(cardPoint(h));
   await advance(300);
-  assert.strictEqual(h.win().ignoring, false, 'con el raton encima es interactivo');
   h.ipc['card:drag-start']({}, cardPoint(h));
   h.ipc['card:drag-end']({});
   h.setCursor(AWAY);
   await advance(6300);
   assert.strictEqual(h.visible(), true);
-  assert.strictEqual(h.win().ignoring, true, 'fuera, click-through otra vez');
+  assert.ok(!h.win().calls.includes('ignore-mouse'), `ventana normal, sin click-through: ${JSON.stringify(h.win().calls)}`);
 });
 
-t.check('mousedown sin mouseup: el arrastre caduca y el panel deja de tapar los clics', async () => {
+t.check('mousedown sin mouseup: el arrastre caduca (sin cerrarse)', async () => {
   const h = await boot();
   await click(h);
   h.setCursor(cardPoint(h));
@@ -428,7 +430,6 @@ t.check('mousedown sin mouseup: el arrastre caduca y el panel deja de tapar los 
   h.setCursor(AWAY);
   await advance(h.panelLogic.DRAG_IDLE_MS + 500);
   assert.strictEqual(h.card.isDragging(), false, 'el arrastre colgado caduca');
-  assert.strictEqual(h.win().ignoring, true, 'y la ventana vuelve a ser click-through');
   assert.strictEqual(h.visible(), true, 'sin cerrarse');
 });
 
@@ -461,18 +462,8 @@ t.check('el ancla se busca al abrir, pero NO con el panel a la vista (tooltip va
 
 t.section('chincheta: siempre encima, o no:');
 
-t.check('al arrancar sin chincheta la ventana NO va siempre encima, pero sale arriba al abrirla', async () => {
-  const h = await boot();
-  assert.strictEqual(h.win().aot, false, 'sin chincheta, alwaysOnTop false');
-  await click(h);
-  assert.ok(h.win().raised > 0, 'al abrir se trae al frente (moveTop)');
-});
-
 /**
- * Llamadas a la ventana hechas por `fn` (un clic, fijar...). Sirve para ver
- * el ORDEN: en Windows, `moveTop()` (HWND_TOP) no pasa por delante de la
- * ventana en primer plano de otra app; lo que si lo hace es subirla a
- * TOPMOST y soltarla (HWND_NOTOPMOST la deja la primera de las normales).
+ * Llamadas a la ventana hechas por `fn` (un clic, fijar...), en orden.
  */
 async function callsDuring(h, fn) {
   const from = h.win().calls.length;
@@ -480,24 +471,54 @@ async function callsDuring(h, fn) {
   return h.win().calls.slice(from);
 }
 
-/** ¿`calls` sube el panel al frente sin dejarlo siempre encima? */
-function assertRaisedOnce(calls, what) {
-  const up = calls.indexOf('aot:true:screen-saver');
-  const shown = calls.indexOf('showInactive');
-  const top = calls.lastIndexOf('moveTop');
-  const down = calls.lastIndexOf('aot:false');
-  assert.ok(up >= 0, `${what}: se sube a siempre encima para pasar por delante: ${JSON.stringify(calls)}`);
-  assert.ok(shown > up && top > up, `${what}: se muestra/sube estando encima de todo: ${JSON.stringify(calls)}`);
-  assert.ok(down > shown && down > top, `${what}: y despues se suelta (alwaysOnTop false): ${JSON.stringify(calls)}`);
-  assert.ok(!calls.includes('focus'), `${what}: sin robar el foco: ${JSON.stringify(calls)}`);
+/**
+ * ¿`calls` muestra el panel como una ventana NORMAL activada? `show()` +
+ * `focus()` y NUNCA topmost, ni un instante. Si se subiera sin activarlo
+ * (topmost y soltar con `showInactive`), la ventana que estaba activa seguiria
+ * siendolo y un clic en ella no la pondria por encima del panel (medido en
+ * Windows real: docs/panel.md, «Ventana normal»).
+ */
+function assertActivatedNormal(calls, what) {
+  assert.ok(!calls.some((c) => c.startsWith('aot:true')), `${what}: nunca topmost: ${JSON.stringify(calls)}`);
+  assert.ok(!calls.includes('showInactive'), `${what}: no se muestra sin activar: ${JSON.stringify(calls)}`);
+  const shown = calls.indexOf('show');
+  const focused = calls.lastIndexOf('focus');
+  assert.ok(focused >= 0, `${what}: se activa (focus): ${JSON.stringify(calls)}`);
+  assert.ok(shown < 0 || shown < focused, `${what}: se muestra y luego se activa: ${JSON.stringify(calls)}`);
 }
 
-t.check('sin chincheta: abrir lo sube por delante de todo (topmost -> mostrar -> soltar) y queda alwaysOnTop false', async () => {
+t.check('sin chincheta la ventana es NORMAL: activable, no siempre encima y sin click-through', async () => {
+  const h = await boot();
+  assert.notStrictEqual(h.win().options.focusable, false, 'focusable (no WS_EX_NOACTIVATE)');
+  assert.strictEqual(h.win().aot, false, 'sin chincheta, alwaysOnTop false');
+  await click(h);
+  h.setCursor(AWAY);
+  await advance(1000);
+  h.setCursor(cardPoint(h));
+  await advance(1000);
+  assert.ok(!h.win().calls.includes('ignore-mouse'), `nunca click-through: ${JSON.stringify(h.win().calls)}`);
+});
+
+t.check('sin chincheta: abrir lo muestra y lo ACTIVA (show + focus), sin pasar por topmost', async () => {
   const h = await boot();
   const calls = await callsDuring(h, () => click(h));
   assert.strictEqual(h.visible(), true);
-  assertRaisedOnce(calls, 'clic');
+  assertActivatedNormal(calls, 'clic');
   assert.strictEqual(h.win().aot, false, 'no se queda siempre encima');
+});
+
+t.check('quitar la chincheta con el panel abierto: alwaysOnTop false, sigue abierto y activable', async () => {
+  const h = await boot({ config: { ...BASE, pinned: true } });
+  await click(h);
+  assert.strictEqual(h.win().aot, true);
+  const calls = await callsDuring(h, async () => {
+    h.ipc['card:pin']({});
+    await advance(2000);
+  });
+  assert.strictEqual(h.win().aot, false, 'sin chincheta, alwaysOnTop false');
+  assert.ok(!calls.some((c) => c.startsWith('aot:true')), `no vuelve a topmost: ${JSON.stringify(calls)}`);
+  assert.strictEqual(h.visible(), true, 'sigue abierto');
+  assert.notStrictEqual(h.win().options.focusable, false, 'el clic en la chincheta lo activa (ventana activable)');
 });
 
 t.check('sin chincheta: clic cierra (toggle igual) y reabrir lo vuelve a subir al frente', async () => {
@@ -508,7 +529,7 @@ t.check('sin chincheta: clic cierra (toggle igual) y reabrir lo vuelve a subir a
   assert.ok(!closing.some((c) => c.startsWith('aot:true')), `cerrar no sube nada: ${JSON.stringify(closing)}`);
   const reopen = await callsDuring(h, () => click(h));
   assert.strictEqual(h.visible(), true);
-  assertRaisedOnce(reopen, 'reabrir');
+  assertActivatedNormal(reopen, 'reabrir');
   assert.strictEqual(h.win().aot, false);
 });
 
@@ -527,7 +548,7 @@ t.check('sin chincheta: con el panel abierto, refrescos y el rearmado del cierre
   assert.ok(!later.some((c) => c.startsWith('aot:true')), `sin subidas extra: ${JSON.stringify(later)}`);
 });
 
-t.check('con chincheta: abrir no lo baja nunca (alwaysOnTop true screen-saver todo el rato)', async () => {
+t.check('con chincheta: abrir no lo baja nunca (alwaysOnTop true screen-saver todo el rato) y lo activa', async () => {
   const h = await boot({ config: { ...BASE, pinned: true } });
   assert.strictEqual(h.win().aot, true);
   const calls = await callsDuring(h, () => click(h));
@@ -535,7 +556,7 @@ t.check('con chincheta: abrir no lo baja nunca (alwaysOnTop true screen-saver to
   assert.ok(!calls.includes('aot:false'), `fijado no se suelta: ${JSON.stringify(calls)}`);
   assert.strictEqual(h.win().aot, true);
   assert.strictEqual(h.win().aotLevel, 'screen-saver');
-  assert.ok(!calls.includes('focus'));
+  assert.ok(calls.includes('focus'), `se activa como al abrir sin chincheta: ${JSON.stringify(calls)}`);
 });
 
 t.check('fijar con el panel abierto lo deja encima y no lo baja; desfijar lo suelta', async () => {
@@ -598,19 +619,29 @@ const panelEvents = () =>
     .map((line) => JSON.parse(line))
     .filter((entry) => entry.panel);
 
-t.check('abierto + tapado: el clic lo sube al frente (sin soltarlo arriba ni robar foco) y NO lo cierra', async () => {
+t.check('abierto + tapado: el clic lo sube al frente activandolo (sin topmost) y NO lo cierra', async () => {
   const h = await boot();
   await click(h);
   h.cover.covered = true;
   const calls = await callsDuring(h, () => click(h));
   assert.strictEqual(h.visible(), true, 'sigue abierto');
   assert.ok(!calls.includes('hide'), `no se oculta: ${JSON.stringify(calls)}`);
-  assertRaisedOnce(calls, 'subir');
+  assertActivatedNormal(calls, 'subir');
   assert.strictEqual(h.win().aot, false, 'no se queda siempre encima');
   assert.strictEqual(h.cover.calls, 1, 'se pregunto al detector');
   h.cover.covered = false;
   await click(h);
   assert.strictEqual(h.visible(), false, 'ya a la vista, el siguiente clic lo cierra');
+});
+
+t.check('perder el foco no cierra ni cambia nada (nadie escucha blur); el clic en el icono sigue el toggle', async () => {
+  const h = await boot();
+  await click(h);
+  assert.ok(!(h.win().events || []).includes('blur'), `sin cierre por perdida de foco: ${JSON.stringify(h.win().events)}`);
+  // Al pulsar el icono el panel ya ha perdido el foco: lo que decide es si
+  // esta tapado (z-order), no el foco. A la vista -> cierra.
+  await click(h);
+  assert.strictEqual(h.visible(), false);
 });
 
 t.check('abierto + a la vista: el clic lo cierra (toggle de siempre)', async () => {
@@ -626,7 +657,7 @@ t.check('cerrado: el clic lo abre y lo sube sin preguntar al detector (ni arranc
   h.cover.covered = true;
   const calls = await callsDuring(h, () => click(h));
   assert.strictEqual(h.visible(), true);
-  assertRaisedOnce(calls, 'abrir');
+  assertActivatedNormal(calls, 'abrir');
   assert.strictEqual(h.cover.calls, 0, 'con el panel cerrado no hay nada que tapar');
 });
 
@@ -646,9 +677,8 @@ t.check('con chincheta y tapado por una ventana siempre encima: el clic lo sube 
   const calls = await callsDuring(h, () => click(h));
   assert.strictEqual(h.visible(), true, 'no se cierra');
   assert.ok(!calls.includes('hide'), JSON.stringify(calls));
-  assert.ok(calls.includes('moveTop'), `se sube (moveTop): ${JSON.stringify(calls)}`);
   assert.ok(!calls.includes('aot:false'), `fijado no se suelta nunca: ${JSON.stringify(calls)}`);
-  assert.ok(!calls.includes('focus'), `sin robar el foco: ${JSON.stringify(calls)}`);
+  assert.ok(calls.includes('focus'), `se sube activandolo: ${JSON.stringify(calls)}`);
   assert.strictEqual(h.win().aot, true, 'sigue siempre encima');
   assert.strictEqual(h.win().aotLevel, 'screen-saver');
   const last = panelEvents().filter((e) => e.panel === 'clic-icono').pop();

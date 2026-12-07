@@ -37,7 +37,12 @@ function create(preloadPath) {
     // Siempre encima SOLO con la chincheta (setPinned, justo despues de crearla).
     alwaysOnTop: false,
     hasShadow: false,
-    focusable: false,
+    // Ventana NORMAL: se activa al abrirla (coge el foco) y, sin chincheta,
+    // cualquier otra ventana que se active la tapa. Con `focusable:false`
+    // (WS_EX_NOACTIVATE) la ventana del usuario seguia siendo la activa y un
+    // clic en ella no la reordenaba por encima del panel (medido en Windows
+    // real: docs/panel.md, «Ventana normal»).
+    focusable: true,
     roundedCorners: true,
     webPreferences: {
       preload: preloadPath,
@@ -50,8 +55,9 @@ function create(preloadPath) {
     },
   });
 
-  // La tarjeta nunca debe robar el foco ni impedir clics en lo que hay debajo.
-  win.setIgnoreMouseEvents(true, { forward: true });
+  // Sin click-through: el panel recibe sus clics desde el primer momento (con
+  // un sondeo de 150 ms, un clic recien entrado caia en la ventana de debajo,
+  // que se activaba y lo tapaba).
   applyAlwaysOnTop();
   win.loadURL('app://bundle/card.html');
   win.webContents.on('did-finish-load', () => {
@@ -211,22 +217,21 @@ function onMoved(fn) {
 }
 
 /**
- * La tarjeta es "click-through" para no tapar la barra de tareas: los clics
- * pasan de largo. Cuando el puntero esta ENCIMA de la tarjeta se vuelve
- * interactiva, para que se puedan pulsar sus botones (el de configuracion).
+ * ¿Esta el puntero encima? Solo lleva la cuenta (y caduca un arrastre
+ * colgado): el panel ya NO es click-through. Era "click-through salvo con el
+ * raton encima" (setIgnoreMouseEvents, sondeado cada 150 ms), pero el panel
+ * es una ventana normal que no tapa la barra de tareas (va dentro del area de
+ * trabajo), y el retraso del sondeo dejaba pasar el primer clic a la ventana
+ * de debajo, que se activaba y tapaba el panel.
  */
 function setInteractive(on) {
   if (!win) return;
-  // Mientras se arrastra, el puntero tiene que seguir "dentro" aunque la
-  // ventana vaya un paso por detras: si se volviera click-through se perderia
-  // la captura del puntero a mitad del arrastre.
-  const value = Boolean(on) || isDragging();
-  if (value === interactive) return;
-  interactive = value;
-  win.setIgnoreMouseEvents(!value, { forward: !value });
-  if (process.argv.includes('--verbose')) {
-    console.log(`[usagia] tarjeta interactiva=${value}`);
-  }
+  interactive = Boolean(on) || isDragging();
+}
+
+/** Lo que dijo el ultimo sondeo del puntero (para las pruebas y la traza). */
+function isInteractive() {
+  return interactive;
 }
 
 function show() {
@@ -239,13 +244,7 @@ function show() {
     // que exista) o junto al icono, cuyo ancla puede haber cambiado.
     place();
   }
-  if (pinned) {
-    // Fijada ya es TOPMOST ('screen-saver'): mostrarla basta y no se baja nunca.
-    win.showInactive();
-    trace('al-frente', { modo: 'fijado' });
-  } else {
-    raiseOnce();
-  }
+  bringToFront(pinned ? 'fijado' : 'activado');
   // El renderer enseña primero los datos de la ultima visualizacion y anima al
   // segundo 1: necesita saber cuando se abre (solo si estaba cerrada; un clic
   // para fijarla con la tarjeta ya abierta no reinicia nada). El IPC conserva
@@ -255,48 +254,37 @@ function show() {
 }
 
 /**
- * Sin chincheta: la muestra por delante de todo UNA vez y la suelta, sin
- * robar el foco y sin dejarla siempre encima.
+ * La trae al frente ACTIVANDOLA, como una ventana normal: `show()` +
+ * `focus()` (SetForegroundWindow, que el clic en el icono de la bandeja
+ * permite). Activa, el panel pasa por delante de la ventana que lo estuviera
+ * y esa deja de ser la activa: al hacer clic en ella (o en cualquier otra)
+ * se activa y lo tapa.
  *
- * Por que no basta `showInactive()` + `moveTop()`: en Windows `moveTop()` es
- * `SetWindowPos(HWND_TOP, SWP_NOACTIVATE)` y `showInactive()` es
- * `SW_SHOWNOACTIVATE`; ninguno activa la ventana, y una ventana que no se
- * activa (y esta es `focusable:false`) no pasa por delante de la ventana en
- * primer plano de otra app: el panel salia DETRAS. Lo que no depende del foco
- * es la banda TOPMOST: `setAlwaysOnTop(true)` (HWND_TOPMOST) la pone encima
- * de todas las normales, y `setAlwaysOnTop(false)` (HWND_NOTOPMOST) la saca
- * de esa banda dejandola "por encima de todas las no-topmost", o sea, la
- * primera de las normales. Luego cualquier ventana que se active la tapa,
- * como a una ventana normal. Ninguna de las tres llamadas activa la ventana.
+ * Antes (beta.0031) se subia SIN activarlo (topmost un instante y soltar, con
+ * `showInactive`): la ventana del usuario seguia siendo la activa, y Windows
+ * no reordena una ventana que ya esta activa al hacer clic en ella, asi que
+ * el panel quedaba encima aunque no fuera «siempre encima». Medido en Windows
+ * real (docs/panel.md, «Ventana normal»).
+ *
+ *   - Sin chincheta: alwaysOnTop false (nunca topmost, ni un instante).
+ *   - Con chincheta: alwaysOnTop 'screen-saver'; activarla la pone delante
+ *     de las demas «siempre encima». No se baja.
  */
-function raiseOnce() {
-  win.setAlwaysOnTop(true, 'screen-saver');
-  win.showInactive();
-  if (typeof win.moveTop === 'function') win.moveTop();
-  win.setAlwaysOnTop(false);
-  trace('al-frente', { modo: 'subido-y-soltado' });
+function bringToFront(modo) {
+  applyAlwaysOnTop();
+  win.show();
+  win.focus();
+  trace('al-frente', { modo });
 }
 
 /**
  * Clic en el icono con el panel abierto pero tapado por otra ventana: lo sube
- * al frente sin cerrarlo ni robar el foco.
- *   - Sin chincheta: como al abrirlo (raiseOnce: topmost un instante y soltar).
- *   - Con chincheta ya es topmost, y solo lo tapa otra ventana «siempre
- *     encima». Se reafirma topmost y `moveTop()` (SetWindowPos HWND_TOP) lo
- *     pone el primero de la banda topmost, por encima de ella; NO se suelta:
- *     sigue siempre encima. Medido en Windows real con una WinForms TopMost
- *     activa delante (docs/desarrollo.md, «Detalles finos del panel»).
+ * al frente (activandolo) sin cerrarlo. Sin chincheta sigue sin ser «siempre
+ * encima»; con ella sigue siendolo.
  */
 function raise() {
   if (!win || !win.isVisible()) return;
-  if (!pinned) {
-    raiseOnce();
-    return;
-  }
-  win.setAlwaysOnTop(true, 'screen-saver');
-  win.showInactive();
-  if (typeof win.moveTop === 'function') win.moveTop();
-  trace('al-frente', { modo: 'fijado-subido' });
+  bringToFront(pinned ? 'fijado-subido' : 'subido');
 }
 
 /** HWND del panel (Buffer) para el detector de «tapado», o null. */
@@ -483,6 +471,7 @@ module.exports = {
   resetPosition,
   onMoved,
   setInteractive,
+  isInteractive,
   setPinned,
   isPinned,
   isMoved,

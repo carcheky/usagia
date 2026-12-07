@@ -771,8 +771,8 @@ function notifyHiddenIcon() {
 }
 
 /**
- * Sondeo del puntero (cada 150 ms): vuelve la tarjeta interactiva cuando el
- * raton esta encima (si no, es click-through), deja los datos al dia cuando
+ * Sondeo del puntero (cada 150 ms): anota si el raton esta encima de la
+ * tarjeta (ya no hay click-through: es una ventana normal), deja los datos al dia cuando
  * el raton entra en el icono (para el tooltip) y, SIN chincheta, oculta el
  * panel a los 10 s sin el raton encima (panelLogic.autoOcultar). No lo abre
  * nunca: eso solo lo hace un clic en el icono.
@@ -783,9 +783,8 @@ function handlePointer() {
   const overIcon = hover.inside(point, rect, 6);
   const overCard = card.isVisible() && hover.inside(point, card.bounds(), 2);
 
-  // La tarjeta es click-through (no tapa la barra de tareas), pero en cuanto el
-  // puntero esta encima se vuelve interactiva: asi se puede pulsar su boton
-  // de configuracion o arrastrarla.
+  // Solo anota si el puntero esta encima (y caduca un arrastre colgado): la
+  // tarjeta ya no es click-through (card.setInteractive).
   card.setInteractive(overCard);
 
   if (process.argv.includes('--verbose') && Date.now() - lastPointerLog > 1000) {

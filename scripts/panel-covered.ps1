@@ -5,8 +5,8 @@
   (panel-logic.accionAlClicar). Con chincheta el panel es topmost, asi que
   solo lo pueden tapar otras ventanas "siempre encima".
 
-  Electron no lo sabe, y el panel es transparente, click-through y no
-  enfocable, asi que WindowFromPoint no sirve. Se recorre el z-order de las
+  Electron no lo sabe, y el panel es transparente, asi que WindowFromPoint
+  no sirve. Se recorre el z-order de las
   ventanas de nivel superior DESDE ARRIBA hasta llegar al HWND del panel y se
   mira cuanto de su rectangulo tapan las que estan por encima. Solo cuentan
   las ventanas visibles, no minimizadas, no "cloaked" por DWM (otros

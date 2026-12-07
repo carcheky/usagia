@@ -102,9 +102,7 @@ let hiddenNow = false;
 let phase = 'live';
 let phaseTimer = null;
 
-// Boton de configuracion. La tarjeta es "click-through" (para no tapar la
-// barra de tareas), asi que el boton solo recibe clics cuando el raton esta
-// encima de la tarjeta: el proceso principal la vuelve interactiva entonces.
+// Boton de configuracion (la tarjeta es una ventana normal: recibe sus clics).
 gearEl?.addEventListener('click', (event) => {
   event.stopPropagation();
   console.log('clic en el boton de configuracion');
@@ -162,7 +160,7 @@ pinEl?.addEventListener('click', (event) => {
 });
 
 // Arrastre del panel desde CUALQUIER punto que no sea un control. Es manual
-// (la ventana no tiene foco y es click-through fuera del raton): el renderer
+// (ventana sin marco ni zona de arrastre nativa): el renderer
 // manda la posicion del puntero en pantalla y el main mueve la ventana.
 const NO_DRAG_TAGS = ['BUTTON', 'A', 'INPUT', 'SELECT', 'TEXTAREA'];
 
@@ -594,8 +592,7 @@ function render(payload, previous) {
     const head = el('div', 'row-head');
     head.appendChild(el('span', `dot ${providerTone(provider)}`));
     // El nombre es el boton que lleva a la pagina de uso del proveedor en su
-    // web. La tarjeta es click-through salvo cuando el raton esta encima, que
-    // es cuando el proceso principal la hace interactiva (como el ⚙).
+    // web.
     if (provider.url) {
       const name = el('button', 'name link', provider.label);
       name.type = 'button';

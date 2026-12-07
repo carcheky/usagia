@@ -102,8 +102,8 @@ function accionAlClicar({ visible, covered }) {
 /**
  * Un arrastre sin `card:drag-start`/`card:drag-move` en este tiempo se da por
  * terminado. Red de seguridad: si se pierde el `mouseup` (y con el el
- * `card:drag-end`), `dragging` se quedaba activo para siempre y la ventana
- * seguia tapando los clics (no volvia a ser click-through).
+ * `card:drag-end`), `dragging` se quedaba activo para siempre y el panel no
+ * se ocultaba solo nunca (panelLogic.autoOcultar).
  */
 const DRAG_IDLE_MS = 2000;
 

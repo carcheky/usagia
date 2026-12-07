@@ -1,8 +1,8 @@
 'use strict';
 
 // ¿Esta el panel TAPADO por otra ventana? Electron no lo expone, y el panel
-// es transparente, click-through y no enfocable, asi que tampoco vale
-// preguntar que ventana hay en un punto. En Windows lo responde
+// es transparente, asi que tampoco vale preguntar que ventana hay en un
+// punto. En Windows lo responde
 // scripts/panel-covered.ps1 recorriendo el z-order desde arriba hasta el HWND
 // del panel (ver la cabecera del script).
 //
