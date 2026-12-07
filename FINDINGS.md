@@ -12,13 +12,14 @@ consume tokens de IA).
 <!-- índice-de-secciones: generado con `node scripts/docs-metrics.js --index <fichero>` -->
 | Sección | Línea |
 |---|---|
-| 1. Convención de semántica (lo que más confunde) | 24 |
-| 2. Endpoints y credenciales | 61 |
-| 3. Valores verificados (2026-11-15 ~14:35) | 131 |
-| 4. Puntos abiertos (para el otro agente) | 359 |
-| 5. Comportamiento de la app | 410 |
-| 6. El paquete (asar): el fallo que no se veía en desarrollo | 764 |
-| 7. Guiones sueltos que ya funcionan | 806 |
+| 1. Convención de semántica (lo que más confunde) | 25 |
+| 2. Endpoints y credenciales | 62 |
+| 3. Valores verificados (2026-11-15 ~14:35) | 132 |
+| 4. Puntos abiertos (para el otro agente) | 360 |
+| 5. Comportamiento de la app | 411 |
+| 6. El paquete (asar): el fallo que no se veía en desarrollo | 773 |
+| 7. Conducir la app instalada desde un guion (2026-12-07) | 830 |
+| 8. Guiones sueltos que ya funcionan | 861 |
 <!-- fin-índice -->
 
 ## 1. Convención de semántica (lo que más confunde)
@@ -446,6 +447,14 @@ Salida de `npm run probe`, los cuatro proveedores en `ok`:
   refresca el texto cada vez que la tarjeta se muestra o se esconde. Con el
   ajuste `hoverMode: "tooltip"` la tarjeta no se abre con el ratón (la abre un
   clic, y queda fija), así que el tooltip del sistema se ve sin que tape nada.
+- **Una actualización solo se instala si su manifiesto viene firmado** (AUD-02).
+  Medido el 2026-12-07 en el `updater\update.log` de este equipo: con la **0035**
+  (que aún no tenía el arreglo `9e9c7b1`), cambiar el canal a «Estable» **bajó el
+  instalador de la v1.0.0** sin comprobar nada («canal stable: bajada
+  1.1.0-beta.0032 -> 1.0.0» y luego «bajando Usagia-Setup-1.0.0-win-x64.exe»), y la
+  v1.0.0 no lleva `checksums.txt`. Desde la **0036**, el cambio de canal **no ofrece**
+  una versión sin manifiesto firmado: se validan `checksums.txt` y su `.sig` con la
+  clave fijada antes de ofrecer, y si no valen no se descarga nada.
 
 ### DeepSeek NO es una cuota por ventanas (es saldo prepaid)
 
@@ -803,7 +812,53 @@ Lo blinda `scripts/test-package.js`, que ejecuta el job `verify` del pipeline.
   puntero se va a la esquina de la pantalla.
 - Los scripts de PowerShell necesitan **PowerShell 7** (`pwsh`), no el 5.1.
 
-## 7. Guiones sueltos que ya funcionan
+**La integridad del asar (medido el 2026-12-07 con la 0036 instalada).** El fusible
+`EnableEmbeddedAsarIntegrityValidation` está activo en el binario publicado
+(`scripts/check-fuses.js` lo comprueba) y el `app.asar` lleva su manifiesto de
+integridad en la cabecera (el JSON con los `sha256` de cada fichero). Dos detalles
+que no se ven y que hay que saber:
+
+- **La firma cubre la CABECERA del asar, no todo el fichero.** `app-builder-lib`
+  hashea solo la cabecera (`asar/integrity.js` → `hashHeader`). Cambiar un byte del
+  *contenido* (los assets) **no** rompe nada; cambiar la cabecera **sí**:
+  Electron aborta con `FATAL: Integrity check failed for asar archive entry '<header>'`.
+  Para probarlo de verdad hay que tocar la cabecera, no un asset.
+- El hash va incrustado en el `.exe`, **no** en el `app.asar`: es el SHA-256 de la
+  cabecera, así que no aparece al hashear el asar entero (el `sha256` del fichero
+  completo no está en ninguna parte del ejecutable).
+
+## 7. Conducir la app instalada desde un guion (2026-12-07)
+
+Para comprobar la app **instalada** en marcha hace falta mover el ratón y el teclado de
+verdad. Lo que funcionó, con la app en `%LOCALAPPDATA%\Programs\Usagia`:
+
+- **Ratón y teclado:** `SetCursorPos` + `mouse_event` (y `keybd_event` para escribir).
+  La sesión tiene que ser la interactiva (aquí la 1): en la 0 no hay escritorio.
+- **Capturas:** `.NET Graphics.CopyFromScreen` de la pantalla virtual. Lo que se ve en
+  la banda de iconos o en el panel se lee de la captura; el **texto flotante** no (lo
+  dibuja el shell por encima), pero **UI Automation** lo devuelve como nombre
+  accesible del botón de la bandeja.
+- **Ventanas de la app:** `EnumWindows` filtrando por PID; hay que distinguir la
+  ventana del panel (`titulo == 'Usagia'`) de la de Configuración y de las de Chromium
+  (`Chrome_WidgetWin_0`), que también cuelgan del mismo proceso.
+
+**Tres trampas que hacen perder tiempo:**
+
+- **El icono de la bandeja se mueve** cuando otro icono desaparece (cerrar una app):
+  hay que releer `scripts\find-tray-icon.ps1` antes de cada clic.
+- **Con el panel abierto, el nombre del icono de la bandeja sale VACÍO.** Es por
+  diseño (`main.js`: el tooltip nativo se vacía para no tapar los botones del panel),
+  así que entonces el icono se reconoce por su posición, no por su nombre.
+- **El detector de «panel tapado» (`scripts\panel-covered.ps1`) necesita la ventana por
+  delante en el z-order**, no solo encima: una ventana *siempre encima* tapa al panel
+  aunque la app lo suba.
+
+**El watchdog deja rastro en `crash.log`** y `watchdog.running` **se queda a propósito**
+tras una muerte brusca (es lo que le dice al guardián que no hubo cierre ordenado).
+Al arrancar a mano, la cuenta se reinicia y queda la línea «la sesion anterior termino
+sin cerrarse (y no se relanzo)».
+
+## 8. Guiones sueltos que ya funcionan
 
 ```bash
 node scripts/antigravity-quota.mjs                       # cuota de Antigravity (JSON + resumen)

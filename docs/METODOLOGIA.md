@@ -79,6 +79,7 @@ Esta es la tabla que evita abrir medio repositorio para un cambio de tres línea
 | **Publicar una estable o migrar desde la anterior** | [docs/migracion-estable.md](migracion-estable.md) (checklist §8) + `scripts/test-migracion.js` + `scripts/fixtures/v1.0.0/` | `src/renderer/`, proveedores |
 | **Actualizaciones (canal, aviso)** | [releases.md](releases.md) + [README § Actualizaciones](../README.md) + `src/main/updates.js` + `scripts/test-updates.js` | El resto de proveedores |
 | **Comprobar una beta nueva a mano** | [pruebas-manuales](pruebas-manuales.md#antes-de-empezar) + si algo no cuadra, [pruebas-manuales § Si algo falla](pruebas-manuales.md#si-algo-falla) | El código, `STATUS.md`, `FINDINGS.md` |
+| **Saber qué se ya comprobó a mano y con qué prueba** | [ronda-0036.md](ronda-0036.md) (la ronda de la 0036) + [pruebas-manuales](pruebas-manuales.md#resumen-para-rellenar) (la tabla) | El código |
 | **Android** | [PLAN-ANDROID.md](../PLAN-ANDROID.md) — es la excepción: el plan **se lee entero** | `src/main/hover.js`, `card.js` |
 | **Revisión de código transversal** | [AGENTS.md § Reglas de la app](../AGENTS.md) + [decisions/0001](decisions/0001-documentacion-para-humanos-y-agentes.md) + el código | `STATUS.md` completo |
 | **Documentar algo nuevo** | [§5](#5-dónde-va-cada-cosa) y [§6](#6-anatomía-de-un-documento) de este documento + [README.md](README.md) | Todo lo demás |

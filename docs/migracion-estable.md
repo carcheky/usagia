@@ -4,11 +4,12 @@
 > redacte sus notas; también un agente que toque `config.json`, el instalador o el actualizador.
 > **Responde a:** qué cambia para quien usa v1.0.0, qué se migra solo, qué no, qué decir en la
 > release y qué pasos dar (y cómo volver atrás).
-> **Verificado:** 2026-12-06 · `beta` = `190f0bf` (103 commits sobre `v1.0.0` = `c57d3df`);
-> `node scripts/test-migracion.js`, `node scripts/test-migracion-main.js` y
-> `GITHUB_REF_NAME=main node scripts/release.js --dry-run` (sale `v1.1.0`). Corregido el
-> 2026-12-07: ocultado a los 10 s, electron-builder 26.18.0, claves nuevas y riesgos del instalador. Añadida el 2026-12-07 la prueba
-> real de actualización en GitHub Actions (§5).
+> **Verificado:** 2026-12-07 · `beta` = `2ec15db` (181 commits sobre `v1.0.0` = `c57d3df`);
+> las 17 suites en verde, el lint limpio, `node scripts/test-migracion.js`,
+> `node scripts/test-migracion-main.js` y
+> `GITHUB_REF_NAME=main node scripts/release.js --dry-run` (sale `v1.1.0`, 77 cambios).
+> El checklist de §8 usa la **API de GitHub** (aquí no está el CLI `gh`) y espera los
+> **5 assets** de la release (instalador, portable, blockmap, `checksums.txt` y su `.sig`).
 > **No cubre:** el formato de `config.json` campo a campo (eso es el
 > [README](../README.md) y `src/main/config.js`), ni la semántica de los proveedores
 > ([FINDINGS.md](../FINDINGS.md)).
@@ -23,7 +24,7 @@
 | Llegada de la actualización a v1.0.0 | **Manual, una vez.** v1.0.0 no tiene actualizador | §4 |
 | Instalador (NSIS / portable) | **No hace falta migrar; avisar de tres riesgos** (anclaje, portable abierta, «para todos los usuarios»). Mismo `appId`, `productName` y nombre de artefacto | §5 |
 | Credenciales y cachés | **No hace falta.** Misma cascada, mismo campo `apiKey`, cachés en memoria por id | §2 |
-| Pipeline | **Funciona**: `v1.1.0`, commitlint 0 errores en los 103 commits | §6 |
+| Pipeline | **Funciona**: `v1.1.0`, commitlint sin errores en los 181 commits | §6 |
 | Arranque con Windows | **No hace falta.** Ninguna de las dos versiones lo registra | §5 |
 
 ## 2. Qué hay en disco y cómo lo lee la versión nueva
@@ -127,6 +128,11 @@ reemplaza la instalación anterior en su misma carpeta (misma clave de desinstal
 - **Iconos ocultos:** *sin verificar.* Windows guarda la preferencia «mostrar en la barra»
   por ruta del ejecutable; con la misma carpeta debería conservarse, pero si el icono vuelve
   a «iconos ocultos» la app ya lo detecta y avisa (`hover.getTrayAnchor` → `hidden`).
+- **La release lleva 5 ficheros**: instalador, portable, `.blockmap`, `checksums.txt` y
+  `checksums.txt.sig`. Los dos últimos son el **manifiesto firmado** (Ed25519) que la app
+  exige para instalar una actualización (AUD-02): sin ellos, la app instalada no ofrece esa
+  versión ni la baja. La clave pública está fijada en `src/main/update-key.js`; la privada,
+  en el secreto `UPDATE_SIGNING_KEY` de GitHub.
 
 ### Prueba real de actualización en GitHub Actions (2026-12-07)
 
@@ -146,14 +152,16 @@ del usuario: la 1.1.0 no las cifra sola.
 ## 6. Pipeline al fusionar
 
 - `release.js` en `main`: base desde `v1.0.0` → hay `feat:` y ningún `BREAKING CHANGE`/`!` →
-  **`v1.1.0`**, `prerelease:false`, anterior `v1.0.0`, 48 entradas.
-- `commits`: `before` = `c57d3df` (ancestro de `beta`) → commitlint sobre los 103 commits:
-  **0 errores** (solo avisos `footer-max-line-length`, nivel 1). Los 5 `Merge branch` los
-  ignora commitlint.
+  **`v1.1.0`**, `prerelease:false`, anterior `v1.0.0`, 77 entradas.
+- `commits`: `before` = `c57d3df` (ancestro de `beta`) → commitlint sobre los 181 commits:
+  **0 errores** (solo avisos `footer-max-line-length`, nivel 1). Los merges los ignora commitlint.
 - `build-linux` está en `if: false`: la estable sale **solo con binarios de Windows**
   (instalador, portable y `.blockmap`). El actualizador de Linux no encontrará asset y no
   avisará (`releaseHasPlatformAsset`).
-- Secretos: solo `GITHUB_TOKEN`. Nada más.
+- Secretos: `GITHUB_TOKEN` y **`UPDATE_SIGNING_KEY`** (la clave Ed25519 que firma
+  `checksums.txt`; sin ella el job `build-windows` falla y la release sale **sin binarios**).
+- La release lleva **5 assets**: `Usagia-Setup-1.1.0-win-x64.exe`, su `.blockmap`,
+  `Usagia-portable-1.1.0-win-x64.exe`, `checksums.txt` y `checksums.txt.sig`.
 - **El changelog automático no es legible para un usuario de v1.0.0**: lista 48 entradas,
   incluidas algunas que la versión final ya deshizo («ajuste hoverMode», «cierra el panel a
   los 6 s»). Recomendado: sustituir el cuerpo por el de §7 tras publicar (`gh release edit`).
@@ -185,6 +193,9 @@ estable y te pregunta antes de instalarla (o instálala a mano).
 - El panel se puede arrastrar y recuerda su sitio; la chincheta lo deja siempre encima y
   sin ocultarse. Sin ella es una ventana normal: cualquier otra lo puede tapar.
 - Busca, descarga e instala las actualizaciones sola (se puede desactivar en Configuración).
+  Cada actualización se **verifica antes de instalarse**: la app comprueba el SHA-256 y la
+  firma del manifiesto (`checksums.txt`), y no instala nada que no venga firmado por la
+  clave de Usagia.
 - Las credenciales se guardan cifradas al pulsar «Guardar» en Configuración.
 - Renueva sola el token caducado de Claude Code; enlaces a la página de uso de cada proveedor.
 
@@ -194,29 +205,70 @@ Funciona, pero las credenciales que se hayan guardado cifradas tendrás que volv
 
 ## 8. Checklist para quien fusiona (el usuario)
 
+> **Probado el 2026-12-07** (sin fusionar): el token se recupera del gestor de credenciales
+> sin imprimirlo, la API responde, el `--dry-run` da `v1.1.0` con 77 cambios y la release
+> `v1.1.0-beta.0036` tiene los **5 assets**. La ronda de pruebas a mano de la 0036 pasó
+> entera: [ronda-0036.md](ronda-0036.md).
+
+El CLI `gh` **no está instalado** en este equipo: todo se hace con la **API de GitHub** y el
+token que ya hay en el gestor de credenciales (`git credential fill` para `github.com`). El
+token **no se imprime ni se copia en ficheros**: vive solo en la variable `$token` de la sesión
+de PowerShell.
+
 ```powershell
 # 0. beta limpia, al día y en verde
 git switch beta; git pull --ff-only; git status --porcelain   # vacío
 npm ci; npm run lint; npm test
 
-# 1. Qué publicará (solo lectura: GET a la API de releases)
+# 0-bis. Token del gestor de credenciales, solo para la API (no se imprime)
+$ErrorActionPreference = 'Stop'
+$cred = "protocol=https`nhost=github.com`n`n" | git credential fill
+$token = (($cred | Select-String '^password=') -replace '^password=', '').Trim()
+if (-not $token) { throw 'el gestor de credenciales no da token para github.com' }
+$h = @{ Authorization = "Bearer $token"; Accept = 'application/vnd.github+json';
+        'X-GitHub-Api-Version' = '2022-11-28' }
+$api = 'https://api.github.com/repos/carcheky/usagia'
+
+# 1. Qué publicará (solo lectura)
 $env:GITHUB_REF_NAME='main'; node scripts/release.js --dry-run; Remove-Item Env:GITHUB_REF_NAME
-#    Esperado: "base: 1.1.0  anterior: v1.0.0  siguiente: v1.1.0"
+#    Esperado: "base: 1.1.0  anterior: v1.0.0  siguiente: v1.1.0" (77 cambios)
 
 # 2. Publicar
 git switch main; git pull --ff-only; git merge --ff-only beta; git push origin main; git switch beta
 
-# 3. Seguir el pipeline (commits -> verify -> release -> build-windows)
-gh run list --branch main -L 1; gh run watch
+# 3. ¿Disparó la pipeline? (a veces un push que toca .github/workflows no la dispara)
+$run = (Invoke-RestMethod -Headers $h "$api/actions/runs?branch=main&per_page=1").workflow_runs | Select-Object -First 1
+"$($run.id) $($run.head_sha) $($run.status) $($run.conclusion)"
+#    Si no hay run, o su head_sha no es el de main, relánzala a mano:
+#    Invoke-RestMethod -Method Post -Headers $h -Body (@{ref='main'} | ConvertTo-Json) `
+#      -Uri "$api/actions/workflows/release.yml/dispatches"
+#    (otra forma: un commit vacío en beta y otro fast-forward a main)
 
-# 4. Comprobar la release
-gh release view v1.1.0 --json isPrerelease,isDraft,targetCommitish,assets --jq '{isPrerelease,isDraft,targetCommitish,assets:[.assets[].name]}'
-#    Esperado: isPrerelease false, isDraft false, targetCommitish = sha de main, y
-#    Usagia-Setup-1.1.0-win-x64.exe, Usagia-Setup-1.1.0-win-x64.exe.blockmap, Usagia-portable-1.1.0-win-x64.exe
-gh release list -L 3          # v1.1.0 marcada "Latest"
+# 4. Seguirla hasta el final (commits -> verify -> release -> build-windows; ~10 min)
+do {
+  Start-Sleep -Seconds 20
+  $r = Invoke-RestMethod -Headers $h "$api/actions/runs/$($run.id)"
+  "$($r.status) / $($r.conclusion)"
+} while ($r.status -eq 'queued' -or $r.status -eq 'in_progress')
+#    Los jobs, para ver cuál falló:
+(Invoke-RestMethod -Headers $h "$api/actions/runs/$($run.id)/jobs").jobs |
+  Select-Object name, conclusion | Format-Table -AutoSize
 
-# 5. Notas legibles (opcional, recomendado): pegar §7 en notas.md
-gh release edit v1.1.0 --notes-file notas.md
+# 5. Comprobar la release
+$rel = Invoke-RestMethod -Headers $h "$api/releases/tags/v1.1.0"
+"$($rel.prerelease) | $($rel.draft) | $($rel.target_commitish)"
+$rel.assets | ForEach-Object name
+#    Esperado: False | False | <sha etiquetado en main>, y los 5 assets:
+#      Usagia-Setup-1.1.0-win-x64.exe
+#      Usagia-Setup-1.1.0-win-x64.exe.blockmap
+#      Usagia-portable-1.1.0-win-x64.exe
+#      checksums.txt
+#      checksums.txt.sig
+#    (los dos últimos son el manifiesto firmado: sin ellos la app no ofrece la versión)
+
+# 6. Notas legibles (opcional, recomendado): pegar §7 en notas.md
+Invoke-RestMethod -Method Patch -Headers $h -Uri "$api/releases/tags/v1.1.0" `
+  -Body (@{ body = (Get-Content notas.md -Raw) } | ConvertTo-Json)
 ```
 
 **Prueba a mano** (lo que las pruebas no cubren): en una máquina o usuario con v1.0.0
@@ -229,11 +281,15 @@ no ofrece la 1.1.0; al elegir el canal `stable` en Configuración, la tarjeta la
 - *`commits`/`verify` en rojo*: no se ha publicado nada. Arreglar en `beta` y repetir el paso 2
   (otro fast-forward).
 - *`release` creada pero `build-windows` en rojo*: la release existe sin binarios (los
-  actualizadores no avisan sin asset). `gh run rerun <id> --failed`.
+  actualizadores no avisan sin asset). Relanzar solo el job que falló:
+  `Invoke-RestMethod -Method Post -Headers $h -Uri "$api/actions/runs/<id>/rerun-failed-jobs"`.
+  Lo más probable es que falte el secreto `UPDATE_SIGNING_KEY`: sin él, el paso «Firmar el
+  manifiesto de la release» falla y no se sube nada.
 - *La 1.1.0 está mal*: `main` no admite force-push. Se corrige hacia delante: `git revert` (o
   el arreglo) como `fix:` en `beta`, fast-forward a `main` → `v1.1.1`, que les llega sola a
   quien ya tenga la 1.1.0. Mientras tanto, para que no la baje nadie más, quitar el
-  instalador: `gh release delete-asset v1.1.0 Usagia-Setup-1.1.0-win-x64.exe --yes` (sin asset
-  de su sistema, `releaseHasPlatformAsset` la descarta). **No** sirve marcarla como
+  instalador: `Invoke-RestMethod -Method Delete -Headers $h -Uri "$api/releases/assets/<id>"`
+  (el `<id>` es el de `($rel.assets | Where-Object name -like '*Setup*').id`; sin asset de su
+  sistema, `releaseHasPlatformAsset` la descarta). **No** sirve marcarla como
   prerelease (`filterByChannel` decide por el tag, no por esa marca) ni pasarla a borrador o
   borrar el tag (`release.js` dejaría de verla como base y volvería a numerar `v1.1.0`).

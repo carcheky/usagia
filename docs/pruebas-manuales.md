@@ -3,40 +3,49 @@
 > **Para quién:** quien instala una beta de Usagia en Windows y quiere saber qué mirar.
 > **Responde a:** qué comprobar, en qué orden, qué debe pasar y qué enviar si algo falla.
 > **Verificado:** 2026-12-07 · textos y comportamiento contrastados con el código; la pasada con la app en marcha es justo la que haces tú.
+> Revisado el 2026-12-07 tras el arreglo del cambio de canal (`9e9c7b1`): con una beta instalada,
+> elegir «Estable» **no ofrece** nada mientras la última estable no lleve manifiesto firmado.
 > **No cubre:** cómo se usa la app ([README](../README.md)) ni cómo se programa.
 
-Ve de uno en uno y marca la tabla. Son unos 20 minutos. Los puntos marcados **(en pruebas)**
-dependen de un cambio que todavía se está haciendo: se ajustarán cuando termine.
+Ve de uno en uno y marca la tabla. Son unos 20 minutos. La ronda anterior (beta 0035) se quedó
+con las comprobaciones 20 a 23 sin hacer; desde la **0036** las cuatro existen ya en el código
+(actualización firmada, watchdog e integridad de ficheros).
 
 ## Resumen para rellenar
 
-Versión probada: `__________` · Fecha: `__________`
+Versión probada: `1.1.0-beta.0036` · Fecha: `2026-12-07`
+
+> **Las 23 comprobaciones de la 0036 pasaron.** La ronda la hizo una sesión con la app
+> instalada en marcha: clic y teclado reales (Win32), capturas de pantalla y los
+> registros de `%APPDATA%\Usagia`. Lo que no se ve en un log (el color del icono, el
+> texto flotante tal cual) se leyó con **UI Automation** y con capturas. El detalle de
+> cada comprobación está en [ronda-0036.md](ronda-0036.md).
 
 | Nº | Comprobación | ¿Bien? (sí / no) | Notas |
 |---|---|---|---|
-| 1 | Arranca y sale el icono | | |
-| 2 | Pasar el ratón: solo el texto flotante | | |
-| 3 | Clic abre y clic cierra | | |
-| 4 | Responden los botones y la configuración | | |
-| 5 | Panel tapado: el clic lo sube | | |
-| 6 | Se oculta solo a los 10 s | | |
-| 7 | Chincheta: siempre encima | | |
-| 8 | Arrastrar y recordar el sitio | | |
-| 9 | El sitio sobrevive a reiniciar la app | | |
-| 10 | No sale en Alt+Tab | | |
-| 11 | Cuenta atrás en la cabecera | | |
-| 12 | Doble clic en ↻: refresco rápido | | |
-| 13 | Destello antes de la animación | | |
-| 14 | Barras a todo el ancho, valores enteros | | |
-| 15 | Orden de las cuentas | | |
-| 16 | Selector «Tooltip» por cuenta | | |
-| 17 | La clave se guarda y no se ve en el fichero | | |
-| 18 | Buscar actualizaciones: avisa de betas | | |
-| 19 | Canal «Estable» | | |
-| 20 | La siguiente beta se instala sola | | |
-| 21 | Los registros están sanos | | |
-| 22 | Se relanza sola si se cae **(en pruebas)** | | |
-| 23 | Arranca con la protección de ficheros **(en pruebas)** | | |
+| 1 | Arranca y sale el icono | sí | Un icono en la bandeja, gris al principio y luego con color. 4 procesos y `watchdog.running` escrito |
+| 2 | Pasar el ratón: solo el texto flotante | sí | Tooltip: «Usagia — DeepSeek: saldo $28.73 · Minimax: 43 % 5 h · 11 % sem · Claude: 100 % 5 h · 27 % sem». El panel **no** se abre |
+| 3 | Clic abre y clic cierra | sí | `abierto-con-clic` y `cerrado-con-clic` en `debug.log` |
+| 4 | Responden los botones y la configuración | sí | ↻ refresca, ⚙ abre la Configuración con las 3 cuentas y el ↗ abre el navegador (Firefox) |
+| 5 | Panel tapado: el clic lo sube | sí | Con otra ventana encima: `covered:true` → `accion: subir`; ya en frente → `accion: cerrar` |
+| 6 | Se oculta solo a los 10 s | sí | `autocierre-armado` (10 000 ms) → `cerrado-por-inactividad`. Con el ratón encima no se oculta |
+| 7 | Chincheta: siempre encima | sí | `pinned:true` → `WS_EX_TOPMOST`; 16 s sin ocultarse; al desclavar pierde `TOPMOST` |
+| 8 | Arrastrar y recordar el sitio | sí | `arrastre-inicio` → `posicion-guardada` (1396, 477) → `config.json: panelPosition` |
+| 9 | El sitio sobrevive a reiniciar la app | sí | Tras *Salir* y arrancar otra vez, el panel abre en (1396, 477). *Colocar junto al icono* → `panelPosition: null` |
+| 10 | No sale en Alt+Tab | sí | `WS_EX_TOOLWINDOW` (0x80) en la ventana del panel |
+| 11 | Cuenta atrás en la cabecera | sí | «en 41 s», «en 1 min 55 s»… bajando segundo a segundo |
+| 12 | Doble clic en ↻: refresco rápido | sí | `refresco-rapido` `activo:true, segundos:30`; el segundo doble clic lo desmarca |
+| 13 | Destello antes de la animación | sí | En la captura, «60 % usado» y «13 % usado» salen destacados; lo que no cambió, quieto |
+| 14 | Barras a todo el ancho, valores enteros | sí | Cada barra ocupa el ancho en su propia línea; porcentajes y ritmo enteros |
+| 15 | Orden de las cuentas | sí | Con Minimax arriba, el panel, el tooltip y el menú siguen el orden nuevo. Restaurado |
+| 16 | Selector «Tooltip» por cuenta | sí | «5 h» → «Minimax: 68 % 5 h»; «Semanal» → «Minimax: 14 % sem»; «Ambos» → las dos |
+| 17 | La clave se guarda y no se ve en el fichero | sí | `config.json`: 0 apariciones de `sk-` y de `PRUEBA`, 2 `enc:v1:`. Tras reiniciar, la app la descifró y la usó (la API rechazó la clave falsa) |
+| 18 | Buscar actualizaciones: avisa de betas | sí | «Ya tienes la última versión» con el canal Beta. Nunca una estable |
+| 19 | Canal «Estable» | sí | `update.log`: «la estable publicada (1.0.0) no lleva manifiesto firmado: no se puede instalar de forma segura». Sin descarga ni instalación |
+| 20 | La siguiente beta se instala sola | sí | `update.log`: «hay actualización: 1.1.0-beta.0035 → 1.1.0-beta.0036» + «manifiesto firmado y valido». **La primera actualización firmada** |
+| 21 | Los registros están sanos | sí | `debug.log` 179 KB (< 1 MiB). `crash.log` tiene líneas de hoy, pero **las provocadas por la comprobación 22** (no hay caídas espontáneas) |
+| 22 | Se relanza sola si se cae | sí | Tras finalizar el árbol de procesos vuelve en ~3 s: «relanzada tras una caida (intento 1/3)». 3 relanzamientos y luego «tope de 3 relanzamientos en 15 min alcanzado»; la 4.ª caída no relanza. Con *Salir* no vuelve |
+| 23 | Arranca con la protección de ficheros | sí | Fusibles del binario instalado: `EnableEmbeddedAsarIntegrityValidation` ON y `OnlyLoadAppFromAsar` ON. Con la cabecera del asar manipulada, Electron aborta («Integrity check failed for asar archive entry '<header>'») |
 
 ## Antes de empezar
 
@@ -152,11 +161,11 @@ Versión probada: `__________` · Fecha: `__________`
 
 ### 19. Canal «Estable»
 - **Haz:** ⚙ → **desmarca** *Instalarla sola al cerrar la app* → canal *Estable* → *Guardar*. No pulses el botón de instalar. Al acabar, vuelve a *Automático*, marca la casilla y guarda.
-- **Debe pasar:** dice qué hay en ese canal (hoy, bajar a v1.0.0, avisando de que es más antigua). Como esa versión es anterior a la firma, lo normal es que acabe en «No se pudo preparar la actualización: no se instala: … sin manifiesto», o que diga que no hay instalador. Con una estable firmada, ofrecería *Bajar ahora y reiniciar* y esperaría tu respuesta.
+- **Debe pasar:** la ventana avisa de que **no se cambia de versión**: la estable publicada (hoy la v1.0.0) es anterior a la firma y no lleva manifiesto firmado, así que no se puede instalar de forma segura. No aparece «Bajar a v1.0.0» y no se descarga nada. Con una estable **firmada** (la 1.1.0, en cuanto exista) se ofrecería *Bajar ahora y reiniciar* y esperaría tu respuesta.
 - **Si falla:** si instala sin preguntar, o acepta una versión sin firma, es grave.
 
 ### 20. La siguiente beta se instala sola
-- **Haz:** cuando salga la beta siguiente a la que tienes, no la instales a mano: *Buscar ahora* → *Instalar ahora y reiniciar*.
+- **Haz:** cuando salga la beta siguiente a la que tienes, no la instales a mano: *Buscar ahora* → *Instalar ahora y reiniciar*. La **0036** sirve de prueba: si tienes la 0035, es la siguiente y se instala así.
 - **Debe pasar:** la app se cierra y vuelve en la versión nueva; `update.log` dice «manifiesto de …: manifiesto firmado y valido».
 - **Si falla:** la actualización firmada no funciona; envía `update.log`. Instala a mano mientras tanto.
 
@@ -167,12 +176,12 @@ Versión probada: `__________` · Fecha: `__________`
 - **Debe pasar:** `debug.log` no pasa de 1 MB (como mucho hay además `debug.log.1`) y `crash.log` no existe o no tiene líneas de hoy.
 - **Si falla:** hay una caída silenciosa o el registro crece sin freno.
 
-### 22. Se relanza sola si se cae (en pruebas)
+### 22. Se relanza sola si se cae
 - **Haz:** Administrador de tareas → pestaña *Detalles* → *Finalizar árbol de procesos* en el `Usagia.exe` más antiguo. Después, aparte, ciérrala con *Salir*.
-- **Debe pasar:** tras la caída forzada vuelve sola en unos segundos y deja una línea en `crash.log`; no reintenta sin fin. Con *Salir* **no** vuelve. Si tu beta aún no lo trae, anota «no aplica».
+- **Debe pasar:** tras la caída forzada vuelve sola en unos segundos y deja una línea en `crash.log` («relanzada tras una caida (intento 1/3)»); no reintenta sin fin. Con *Salir* **no** vuelve, y el fichero `watchdog.running` de `%APPDATA%\Usagia` desaparece.
 - **Si falla:** la app puede morir sin que te enteres, o no dejarse cerrar.
 
-### 23. Arranca con la protección de ficheros (en pruebas)
+### 23. Arranca con la protección de ficheros
 - **Haz:** nada especial: es instalar y abrir (punto 1), y abrirla otra vez tras reiniciar el equipo. No modifiques ficheros de la instalación.
 - **Debe pasar:** la app arranca las dos veces. La protección impide que arranque si sus ficheros no son los originales.
 - **Si falla:** si recién instalada no abre ni sale icono, vuelve a la beta anterior y avisa con la versión.
@@ -234,7 +243,19 @@ cosas que solo se ven con la app en marcha:
 | Las ventanas siguen respondiendo con la protección nueva | 4 |
 | Las claves guardadas se siguen leyendo y no quedan en claro | 17 |
 | La primera actualización firmada se instala | 20 |
-| Relanzado tras una caída **(en pruebas)** | 22 |
-| Arranque con la protección de ficheros **(en pruebas)** | 23 |
+| Relanzado tras una caída | 22 |
+| Arranque con la protección de ficheros | 23 |
 
 El aviso de Windows al instalar a mano es un riesgo aceptado: no cuenta como fallo.
+
+**Estado de la ronda 0036 (2026-12-07): HECHA, las 23 comprobaciones pasan.** La hizo una
+sesión con la app **instalada** en marcha (la 0036), moviendo el ratón y el teclado de verdad
+y leyendo `%APPDATA%\Usagia`. Las cuatro comprobaciones que quedaban pendientes desde la
+0033 (20 a 23) se cierran aquí: la 0035 → 0036 fue la **primera actualización firmada** (20) y
+las de estabilidad (21 a 23) también pasan. El detalle, con la evidencia de cada una, está en
+[ronda-0036.md](ronda-0036.md).
+
+Lo que la ronda **no** cubre, y sigue pendiente de otra cosa: nada de la lista de arriba. Lo
+que sí queda fuera, por no poder hacerse con la app en marcha, es lo de «Lo que NO se puede
+comprobar a mano» (falsificar una actualización, arrancar la app como intérprete, etc.): eso lo
+cubren las pruebas automáticas y la revisión del paquete.

@@ -1,8 +1,10 @@
 # Estado de Usagia
 
 > **Última actualización:** 2026-12-07 (Europe/Madrid).
-> **Quién escribe este fichero ahora mismo:** `session-auditoria`, que cierra la auditoría (rama `beta`).
-> Ver [Lo último: la auditoría externa, corregida](#lo-último-la-auditoría-externa-corregida-2026-12-07).
+> **Quién escribe este fichero ahora mismo:** la sesión del **cierre de la beta 0036** y del
+> checklist de la estable (rama `beta`). La sesión de la auditoría externa
+> (`session-auditoria`) queda **parada**: no escribe ni toca nada.
+> Ver [Lo último: cierre de la beta 0036 y checklist de la estable](#lo-último-cierre-de-la-beta-0036-y-checklist-de-la-estable-2026-12-07).
 > **Ojo: hay otra sesión activa** en este repo (la del *onboarding* de cuentas, con su
 > propuesta en `openspec/changes/2026-11-16-onboarding-cuentas/`): **no se ha tocado nada
 > suyo**. Este fichero se ha **fusionado**, no reescrito.
@@ -18,49 +20,96 @@
 <!-- índice-de-secciones: generado con `node scripts/docs-metrics.js --index <fichero>` -->
 | Sección | Línea |
 |---|---|
-| Lo último: la auditoría externa, corregida (2026-12-07) | 65 |
-| Lo último: la ronda 0033 (2026-12-07) | 85 |
-| Lo último: la beta 0032, comprobada (2026-12-07) | 125 |
-| Lo último: la segunda tanda del 2026-12-06 se cierra (2026-12-07) | 141 |
-| Lo último: la ronda del panel se cierra (2026-12-06) | 180 |
-| Lo último: la barra de cada cuota ocupa todo el ancho de la tarjeta (2026-12-06) | 220 |
-| Lo último: en modo debug se comprueban actualizaciones al mostrar el panel (2026-12-06) | 249 |
-| Lo último: los datos que se animan se destacan (2026-12-06) | 260 |
-| Lo último: los tres cambios de la ronda, archivados (2026-12-06) | 282 |
-| Lo último: el botón de instalar solo sale si hay algo listo (2026-12-06) | 290 |
-| Lo último: el hover tiene un solo ajuste (2026-12-06) | 321 |
-| Lo último: el preview de la tarjeta ya enseña los datos (2026-12-06) | 365 |
-| Lo último: la release ya no se crea con los valores por defecto (2026-12-06) | 393 |
-| Lo último: renovar el token caducado de Claude (2026-12-06) | 421 |
-| Lo último: panel de uso: refresco a 30 s, cierre a 6 s, %/h y tooltip (2026-12-06) | 435 |
-| Lo último: refresco y animación al abrir la tarjeta (2026-12-06) | 453 |
-| Lo último: no se avisa de una versión sin binario para el sistema (2026-12-06) | 487 |
-| Lo último: la nota del reparto semanal ya no confunde consumo con cuota (2026-12-06) | 507 |
-| Lo último: botón de refrescar en el pie de la tarjeta (2026-12-06) | 529 |
-| Lo último: enlaces al uso y tokens en la tarjeta (2026-12-06) | 546 |
-| Lo último: Claude sin cuota en el equipo PCCK (2026-12-06) | 584 |
-| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 593 |
-| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 607 |
-| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 635 |
-| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 655 |
-| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 696 |
-| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 735 |
-| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 768 |
-| Resumen en una línea | 790 |
-| Sesiones activas en este repo (2026-11-16 18:45) | 801 |
-| Versiones | 872 |
-| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 904 |
-| Qué funciona (verificado) | 924 |
-| Pendiente / siguiente | 943 |
-| Puntos abiertos y riesgos conocidos | 990 |
-| Límites del entorno de DSH al medir (no son fallos de la app) | 1014 |
-| Reparto entre sesiones (acuerdo) | 1041 |
-| Cómo mantener este fichero | 1063 |
-| Decisiones que son del usuario | 1076 |
-| Notas para quien siga | 1083 |
-| Retomar (en 5 minutos) | 1090 |
-| Actualización automática desde la app (2026-11-16 18:45) | 1112 |
+| Lo último: la ronda de la 0036 pasa entera (2026-12-07) | 69 |
+| Lo último: cierre de la beta 0036 y checklist de la estable (2026-12-07) | 90 |
+| Lo último: la auditoría externa, corregida (2026-12-07) | 114 |
+| Lo último: la ronda 0033 (2026-12-07) | 134 |
+| Lo último: la beta 0032, comprobada (2026-12-07) | 174 |
+| Lo último: la segunda tanda del 2026-12-06 se cierra (2026-12-07) | 190 |
+| Lo último: la ronda del panel se cierra (2026-12-06) | 229 |
+| Lo último: la barra de cada cuota ocupa todo el ancho de la tarjeta (2026-12-06) | 269 |
+| Lo último: en modo debug se comprueban actualizaciones al mostrar el panel (2026-12-06) | 298 |
+| Lo último: los datos que se animan se destacan (2026-12-06) | 309 |
+| Lo último: los tres cambios de la ronda, archivados (2026-12-06) | 331 |
+| Lo último: el botón de instalar solo sale si hay algo listo (2026-12-06) | 339 |
+| Lo último: el hover tiene un solo ajuste (2026-12-06) | 370 |
+| Lo último: el preview de la tarjeta ya enseña los datos (2026-12-06) | 414 |
+| Lo último: la release ya no se crea con los valores por defecto (2026-12-06) | 442 |
+| Lo último: renovar el token caducado de Claude (2026-12-06) | 470 |
+| Lo último: panel de uso: refresco a 30 s, cierre a 6 s, %/h y tooltip (2026-12-06) | 484 |
+| Lo último: refresco y animación al abrir la tarjeta (2026-12-06) | 502 |
+| Lo último: no se avisa de una versión sin binario para el sistema (2026-12-06) | 536 |
+| Lo último: la nota del reparto semanal ya no confunde consumo con cuota (2026-12-06) | 556 |
+| Lo último: botón de refrescar en el pie de la tarjeta (2026-12-06) | 578 |
+| Lo último: enlaces al uso y tokens en la tarjeta (2026-12-06) | 595 |
+| Lo último: Claude sin cuota en el equipo PCCK (2026-12-06) | 633 |
+| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 642 |
+| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 656 |
+| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 684 |
+| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 704 |
+| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 745 |
+| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 784 |
+| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 817 |
+| Resumen en una línea | 839 |
+| Sesiones activas en este repo (2026-11-16 18:45) | 850 |
+| Versiones | 921 |
+| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 953 |
+| Qué funciona (verificado) | 973 |
+| Pendiente / siguiente | 992 |
+| Puntos abiertos y riesgos conocidos | 1039 |
+| Límites del entorno de DSH al medir (no son fallos de la app) | 1063 |
+| Reparto entre sesiones (acuerdo) | 1090 |
+| Cómo mantener este fichero | 1112 |
+| Decisiones que son del usuario | 1125 |
+| Notas para quien siga | 1132 |
+| Retomar (en 5 minutos) | 1139 |
+| Actualización automática desde la app (2026-11-16 18:45) | 1161 |
 <!-- fin-índice -->
+
+## Lo último: la ronda de la 0036 pasa entera (2026-12-07)
+
+Sesión propietaria: la del **cierre de la 0036**. Lo de la auditoría externa ya está corregido
+y publicado; lo que queda es **la fusión a `main`, que la decide el usuario**.
+
+- **Ronda manual de la 0036: HECHA, las 23 comprobaciones pasan.** Se hizo con la app
+  **instalada** en marcha (la 0036), moviendo el ratón y el teclado de verdad (Win32),
+  con capturas de pantalla y con los registros de `%APPDATA%\Usagia`. El detalle de cada
+  comprobación, con su evidencia, está en [docs/ronda-0036.md](docs/ronda-0036.md); la tabla
+  resumen, en [docs/pruebas-manuales.md](docs/pruebas-manuales.md).
+- **Las cuatro que quedaban de la 0033 (20 a 23) se cierran aquí.** La 0035 → 0036 fue la
+  **primera actualización firmada** (20: «manifiesto firmado y valido» en `update.log`). El
+  watchdog relanza tras una caída y se para en 3 relanzamientos en 15 min (22). La
+  integridad ASAR está activa y **bloquea**: con la cabecera del asar manipulada, Electron
+  aborta con «Integrity check failed for asar archive entry '<header>'» (23).
+- **Sin fallos que arreglar.** Lo único raro que salió fue de la propia ronda: el icono de
+  la bandeja **se reordena** cuando otro icono desaparece, y con el panel abierto el nombre
+  accesible del icono sale vacío (por diseño). Está en [FINDINGS.md](FINDINGS.md) §7.
+- **Todo se dejó como estaba**: 3 cuentas, canal `auto`, sin chincheta, `panelPosition: null`,
+  0 claves en claro.
+
+## Lo último: cierre de la beta 0036 y checklist de la estable (2026-12-07)
+
+Sesión propietaria: la del **cierre de la 0036**. Lo de la auditoría externa ya está corregido
+y publicado; lo que queda son **la ronda de pruebas a mano con el usuario** y **la fusión a
+`main`, que la decide él**.
+
+- **Verificado hoy** (`beta` = `2ec15db`): las 17 suites en verde, el lint limpio, commitlint
+  sin errores en los 181 commits, `GITHUB_REF_NAME=main node scripts/release.js --dry-run` →
+  `v1.1.0` (77 cambios sobre `v1.0.0`) y la release `v1.1.0-beta.0036` con sus **5 assets**
+  (instalador, portable, blockmap, `checksums.txt` y `checksums.txt.sig`).
+- **Ronda manual de la 0036: HECHA** (ver la sección de arriba). Cuando se escribió esto
+  todavía estaba pendiente del usuario; la hizo una sesión con la app instalada en marcha.
+- **Checklist de la estable corregido**: [docs/migracion-estable.md](docs/migracion-estable.md) §8
+  usaba el CLI `gh`, que **no está instalado** en este equipo; ahora va con la **API de GitHub**
+  y el token del gestor de credenciales (`git credential fill`), y espera los **5 assets**, no 3.
+  Probado hoy aquí: el token se recupera sin imprimirlo y la API responde.
+- **Dos reglas nuevas en `AGENTS.md`** (decisión del usuario el 2026-12-07): al cerrar un
+  traspaso **se archiva sola la sesión origen** (`PATCH /api/session/<id>` con
+  `{"archived":true}`, reversible con `false`), y **antes de traspasar hay que comprobar la
+  cuota del modelo destino** (`claude -p "/usage"` para Claude): si no tiene, se programa el
+  traspaso para cuando se reponga.
+- **Sin push:** los commits de documentación de este día están **sin pushear**; los empuja el
+  usuario cuando lo pida.
 
 ## Lo último: la auditoría externa, corregida (2026-12-07)
 
