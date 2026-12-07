@@ -33,8 +33,8 @@
      releases del repo controla todos los equipos.
   3. Las protecciones de Electron (sandbox, aislamiento, la guarda del protocolo `app://` y la validación de URL)
      pueden desaparecer en un refactor sin que ninguna prueba se ponga roja.
-- **Estado (2026-12-07, tarde):** los 14 corregidos en `beta`. Quedan pendientes el watchdog de la app instalada
-  (decisión de producto), la integridad ASAR y la comprobación en ejecución (ver el cierre).
+- **Estado (2026-12-07, tarde):** los 14 corregidos en `beta`, incluidos el watchdog de la app instalada y la integridad
+  ASAR (decisiones del usuario). Queda comprobarlo en ejecución: el humo de CI y la beta instalada a mano (ver el cierre).
 
 ## 2. Alcance y método
 
@@ -85,10 +85,10 @@ condiciones raras o un compromiso previo.
 | AUD-04 | Una credencial que no se puede descifrar se borra al pulsar «Guardar», sin aviso | Fiabilidad | Baja | S | Cerrado |
 | AUD-05 | Un intervalo de refresco enorme desborda `setInterval` y refresca sin parar | Fiabilidad | Baja | S | Cerrado |
 | AUD-06 | `debug.log` crece sin límite | Fiabilidad | Baja | S | Cerrado |
-| AUD-07 | La app instalada no tiene watchdog (`run.js` no se empaqueta) | Fiabilidad / docs | Baja | S | Cerrado (vía mínima); watchdog: pendiente |
+| AUD-07 | La app instalada no tiene watchdog (`run.js` no se empaqueta) | Fiabilidad / docs | Baja | S | Cerrado (watchdog en la instalada, decisión del usuario) |
 | AUD-08 | `FINDINGS.md §5` y `commitlint.yml` describen un comportamiento que ya no existe | Docs | Baja | S | Cerrado |
 | AUD-09 | Electron 45.3.3 se queda fuera de la línea parcheada (45.6.1) | Dependencias | Baja | S | Cerrado |
-| AUD-10 | Fusibles de Electron por defecto (RunAsNode, NODE_OPTIONS, inspect; sin integridad ASAR) | Endurecimiento | Baja | S | Cerrado salvo integridad ASAR (pendiente) |
+| AUD-10 | Fusibles de Electron por defecto (RunAsNode, NODE_OPTIONS, inspect; sin integridad ASAR) | Endurecimiento | Baja | S | Cerrado (integridad ASAR activa; la confirma el humo de CI) |
 | AUD-11 | CI: acciones por etiqueta y `@commitlint/cli@latest` sin fijar | Cadena de suministro | Baja | S | Cerrado |
 | AUD-12 | Se empaquetan 4 `.ps1` que nadie usa (uno lee credenciales) | Artefacto | Informativa | S | Cerrado |
 | AUD-13 | `ps.js` nunca recurre a `powershell.exe` (el patrón no casa con `ENOENT`) | Código | Informativa | S | Cerrado |

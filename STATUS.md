@@ -19,47 +19,47 @@
 | Sección | Línea |
 |---|---|
 | Lo último: la auditoría externa, corregida (2026-12-07) | 65 |
-| Lo último: la ronda 0033 (2026-12-07) | 80 |
-| Lo último: la beta 0032, comprobada (2026-12-07) | 120 |
-| Lo último: la segunda tanda del 2026-12-06 se cierra (2026-12-07) | 136 |
-| Lo último: la ronda del panel se cierra (2026-12-06) | 175 |
-| Lo último: la barra de cada cuota ocupa todo el ancho de la tarjeta (2026-12-06) | 215 |
-| Lo último: en modo debug se comprueban actualizaciones al mostrar el panel (2026-12-06) | 244 |
-| Lo último: los datos que se animan se destacan (2026-12-06) | 255 |
-| Lo último: los tres cambios de la ronda, archivados (2026-12-06) | 277 |
-| Lo último: el botón de instalar solo sale si hay algo listo (2026-12-06) | 285 |
-| Lo último: el hover tiene un solo ajuste (2026-12-06) | 316 |
-| Lo último: el preview de la tarjeta ya enseña los datos (2026-12-06) | 360 |
-| Lo último: la release ya no se crea con los valores por defecto (2026-12-06) | 388 |
-| Lo último: renovar el token caducado de Claude (2026-12-06) | 416 |
-| Lo último: panel de uso: refresco a 30 s, cierre a 6 s, %/h y tooltip (2026-12-06) | 430 |
-| Lo último: refresco y animación al abrir la tarjeta (2026-12-06) | 448 |
-| Lo último: no se avisa de una versión sin binario para el sistema (2026-12-06) | 482 |
-| Lo último: la nota del reparto semanal ya no confunde consumo con cuota (2026-12-06) | 502 |
-| Lo último: botón de refrescar en el pie de la tarjeta (2026-12-06) | 524 |
-| Lo último: enlaces al uso y tokens en la tarjeta (2026-12-06) | 541 |
-| Lo último: Claude sin cuota en el equipo PCCK (2026-12-06) | 579 |
-| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 588 |
-| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 602 |
-| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 630 |
-| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 650 |
-| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 691 |
-| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 730 |
-| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 763 |
-| Resumen en una línea | 785 |
-| Sesiones activas en este repo (2026-11-16 18:45) | 796 |
-| Versiones | 867 |
-| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 899 |
-| Qué funciona (verificado) | 919 |
-| Pendiente / siguiente | 938 |
-| Puntos abiertos y riesgos conocidos | 985 |
-| Límites del entorno de DSH al medir (no son fallos de la app) | 1009 |
-| Reparto entre sesiones (acuerdo) | 1036 |
-| Cómo mantener este fichero | 1058 |
-| Decisiones que son del usuario | 1071 |
-| Notas para quien siga | 1078 |
-| Retomar (en 5 minutos) | 1085 |
-| Actualización automática desde la app (2026-11-16 18:45) | 1107 |
+| Lo último: la ronda 0033 (2026-12-07) | 85 |
+| Lo último: la beta 0032, comprobada (2026-12-07) | 125 |
+| Lo último: la segunda tanda del 2026-12-06 se cierra (2026-12-07) | 141 |
+| Lo último: la ronda del panel se cierra (2026-12-06) | 180 |
+| Lo último: la barra de cada cuota ocupa todo el ancho de la tarjeta (2026-12-06) | 220 |
+| Lo último: en modo debug se comprueban actualizaciones al mostrar el panel (2026-12-06) | 249 |
+| Lo último: los datos que se animan se destacan (2026-12-06) | 260 |
+| Lo último: los tres cambios de la ronda, archivados (2026-12-06) | 282 |
+| Lo último: el botón de instalar solo sale si hay algo listo (2026-12-06) | 290 |
+| Lo último: el hover tiene un solo ajuste (2026-12-06) | 321 |
+| Lo último: el preview de la tarjeta ya enseña los datos (2026-12-06) | 365 |
+| Lo último: la release ya no se crea con los valores por defecto (2026-12-06) | 393 |
+| Lo último: renovar el token caducado de Claude (2026-12-06) | 421 |
+| Lo último: panel de uso: refresco a 30 s, cierre a 6 s, %/h y tooltip (2026-12-06) | 435 |
+| Lo último: refresco y animación al abrir la tarjeta (2026-12-06) | 453 |
+| Lo último: no se avisa de una versión sin binario para el sistema (2026-12-06) | 487 |
+| Lo último: la nota del reparto semanal ya no confunde consumo con cuota (2026-12-06) | 507 |
+| Lo último: botón de refrescar en el pie de la tarjeta (2026-12-06) | 529 |
+| Lo último: enlaces al uso y tokens en la tarjeta (2026-12-06) | 546 |
+| Lo último: Claude sin cuota en el equipo PCCK (2026-12-06) | 584 |
+| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 593 |
+| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 607 |
+| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 635 |
+| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 655 |
+| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 696 |
+| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 735 |
+| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 768 |
+| Resumen en una línea | 790 |
+| Sesiones activas en este repo (2026-11-16 18:45) | 801 |
+| Versiones | 872 |
+| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 904 |
+| Qué funciona (verificado) | 924 |
+| Pendiente / siguiente | 943 |
+| Puntos abiertos y riesgos conocidos | 990 |
+| Límites del entorno de DSH al medir (no son fallos de la app) | 1014 |
+| Reparto entre sesiones (acuerdo) | 1041 |
+| Cómo mantener este fichero | 1063 |
+| Decisiones que son del usuario | 1076 |
+| Notas para quien siga | 1083 |
+| Retomar (en 5 minutos) | 1090 |
+| Actualización automática desde la app (2026-11-16 18:45) | 1112 |
 <!-- fin-índice -->
 
 ## Lo último: la auditoría externa, corregida (2026-12-07)
@@ -74,8 +74,13 @@ El detalle de antes y después está en [docs/auditoria-2026-12-07-cierre.md](do
 - **Cambios que se notan:** sin cifrado del sistema, «Guardar» falla en vez de escribir la clave en claro
   (AUD-01). Una clave que no se puede descifrar se avisa y se conserva (AUD-04). El intervalo tiene un tope
   de 1 día. `debug.log` rota a 1 MiB. Electron 45.6.1. Fusibles endurecidos. El IPC solo atiende a `app://bundle`.
-- **Pendiente:** el watchdog de la app instalada (decisión del usuario), la integridad ASAR y comprobar en
-  ejecución la beta instalada a mano (ver el cierre, §3). SmartScreen en la instalación manual: riesgo aceptado.
+- **Después, con dos decisiones del usuario** (`c204e1a`, `0cc3ceb`):
+  - **Watchdog en la app instalada** (`src/main/watchdog.js`): recarga la ventana cuyo renderer se cae y
+    relanza la app si el proceso principal falla o muere; tope de 3 relanzamientos en 15 min.
+  - **Integridad ASAR activa:** el job `verify` empaqueta, comprueba los fusibles y arranca
+    `Usagia.exe --smoke` antes de crear la release.
+- **Pendiente:** ver el humo de CI al subir (si falla, revertir el fusible) y comprobar la beta instalada a mano:
+  abre, «Salir» no la relanza, matarla sí (ver el cierre, §6). SmartScreen en la instalación manual: riesgo aceptado.
 
 ## Lo último: la ronda 0033 (2026-12-07)
 

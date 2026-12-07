@@ -12,6 +12,7 @@
 | [3](#3-pendiente) | Lo que queda pendiente y por qué |
 | [4](#4-la-clave-de-firma-de-las-actualizaciones) | La clave de firma: custodia y rotación |
 | [5](#5-cómo-se-trabajó) | Método y comprobaciones finales |
+| [6](#6-decisiones-del-usuario-watchdog-e-integridad-asar) | Watchdog de la app instalada e integridad ASAR: diseño, límites y qué comprobar a mano |
 
 ## 1. Qué hay que hacer antes de subir `beta`
 
@@ -35,10 +36,10 @@ fallar por la razón correcta.
 | AUD-04 | `b8e55bc` | `repro-cred.js`: `en disco tras "Guardar" sin cambios: {}` (se perdía). `test-crypto`: 2 en rojo | La ventana avisa (`credentialUnreadable` y la nota de la cuenta); el campo vacío conserva la clave cifrada; una clave nueva la sustituye | **Cerrado** |
 | AUD-05 | `9461baf` | `repro-intervalo.js`: `TimeoutOverflowWarning`, 16 refrescos en 200 ms. 3 pruebas en rojo | Mismo script: `refreshSeconds = 86400`, 0 refrescos en 200 ms. Tope de 1 día en la ventana, en `config.json` y en el temporizador | **Cerrado** |
 | AUD-06 | `1c631d7` | `test-main`: «debug.log mide 1048640» y sigue creciendo | Rota a `debug.log.1` al pasar de 1 MiB; como mucho, dos ficheros | **Cerrado** |
-| AUD-07 | `2870ff9` | `test-card-window`: «sin render-process-gone» en las dos ventanas | Un renderer caído se anota en `crash.log` (con tope), **sin recargar ni relanzar**. `AGENTS.md` y `FINDINGS.md` ya no prometen watchdog en la instalada | **Cerrado en su vía mínima**; el watchdog, pendiente (§3) |
+| AUD-07 | `2870ff9`, `c204e1a` | `test-card-window`: «sin render-process-gone». Con la decisión del usuario, `test-local` (16 pruebas) y `test-main` (3) en rojo: `watchdog.js` no existía | **Watchdog en la app instalada** (§6): la ventana cuyo renderer se cae se recarga; si el proceso principal falla o muere, la app se relanza; tope de 3 relanzamientos en 15 min; cerrar a propósito no relanza; todo va a `crash.log` con el motivo y el intento | **Cerrado** (falta verlo en la beta, §3) |
 | AUD-08 | `e798a90` | Comprobación repetible (`Select-String` con las cuatro frases falsas): 4 coincidencias | 0 coincidencias; `FINDINGS.md §5` describe el hover, el clic, la chincheta y el watchdog de hoy | **Cerrado** |
 | AUD-09 | `abc35f9` | `test-package`: «package-lock.json fija Electron 45.3.3»; falta `dependabot.yml` | Electron 45.6.1 (en el lockfile solo cambia Electron); las 17 suites en verde con él; Dependabot semanal contra `beta` | **Cerrado** |
-| AUD-10 | `7c41924` | Binario `beta.0002`: `RunAsNode ON`, `NODE_OPTIONS ON`, `inspect ON`, `OnlyLoadAppFromAsar OFF` | Binario compilado con `electron-builder --win --dir` en la copia: `RunAsNode OFF`, `EnableNodeOptionsEnvironmentVariable OFF`, `EnableNodeCliInspectArguments OFF`, `OnlyLoadAppFromAsar ON`, `GrantFileProtocolExtraPrivileges OFF` | **Cerrado**, salvo la integridad ASAR (§3) |
+| AUD-10 | `7c41924`, `0cc3ceb` | `scripts/check-fuses.js` sobre el binario `beta.0002`: 6 fusibles mal (`RunAsNode ON`… `EnableEmbeddedAsarIntegrityValidation OFF`), salida 1. 4 pruebas en rojo (configuración, comprobador, `--smoke` y job `verify`) | Binario compilado en la copia: los 6 como pide `package.json`, **integridad ASAR ON**, `check-fuses` sale con 0, y el `.exe` lleva incrustado el SHA-256 exacto de la cabecera de su `app.asar` (`add77669…`). `verify` empaqueta, comprueba los fusibles y **arranca** `Usagia.exe --smoke` antes de crear la release | **Cerrado** (el humo de CI lo confirma al subir; §3) |
 | AUD-11 | `f2e3f41` | `test-release`: «actions/checkout@v7 no va fijada por SHA» | `checkout@3d3c42e…` (v7.0.1) y `setup-node@8fccf15…` (v7.2.0), con los SHA sacados de la API de GitHub; `@commitlint/cli@21.3.0`; `persist-credentials: false` en todos los checkouts; los YAML se siguen analizando bien | **Cerrado** |
 | AUD-12 | `334f728` | `test-package`: el paquete llevaba 8 `.ps1` (4 sin uso, uno de ellos lee credenciales) | Lista explícita. En el binario compilado solo van `cred-read`, `find-tray-icon`, `get-claude-usage` y `panel-covered` | **Cerrado** |
 | AUD-13 | `45af261` | `test-local`: 2 en rojo (`ENOENT` cortaba la búsqueda; el mensaje era `spawn pwsh.exe ENOENT`) | `ENOENT` prueba el siguiente shell. El script de Claude Desktop solo usa `pwsh` y, si falta, dice «no se encontró PowerShell 7 (pwsh)» | **Cerrado** |
@@ -60,9 +61,9 @@ SHA-256 por asset, así que la capa de GitHub funciona con lo ya publicado.
 |---|---|---|
 | **AUD-02 · SmartScreen en la instalación manual** | **Riesgo aceptado** por decisión del usuario: coste cero. Sin una firma Authenticode de una CA (Azure Artifact Signing, certificado OV/EV o Microsoft Store, todos de pago), Windows avisa al instalar a mano. La **auto-actualización sí queda protegida** por la clave fijada | Si algún día hay certificado: poner el editor en `EXPECTED_PUBLISHER` (`src/main/update-install.js`); a partir de ahí, un instalador sin firmar o de otro editor no se instala |
 | **AUD-02 · Transición** | Las apps ya instaladas (hasta `beta.0034`) no comprueban manifiestos: la **primera** actualización a una versión con esta corrección llega por el camino viejo. Desde esa, todas exigen el manifiesto firmado | Nada: es inevitable. Conviene que esa primera versión salga pronto |
-| **AUD-07 · Watchdog en la app instalada** | Relanzar o recargar sola cambia el comportamiento que el usuario ya aprobó: es una **decisión de producto**. El informe solo justifica dejar rastro | Decidir si se quiere; si sí, `app.relaunch()` con un tope de reintentos, como `run.js` |
-| **AUD-10 · Integridad ASAR embebida** (`enableEmbeddedAsarIntegrityValidation`) | electron-builder la calcula y la incrusta, pero si falla, **el binario no arranca**, y sin abrir la app no se puede comprobar | Activar el fusible en una beta, instalarla a mano y ver que abre. Si abre, dejarlo |
-| **Comprobación en ejecución** (AUD-01, AUD-02, AUD-14) | Las correcciones están probadas con Electron simulado. Lo que solo se ve con la app de verdad: que `senderFrame.url` vale `app://bundle/…` (si no, el panel y la configuración dejarían de responder), que las claves guardadas se siguen leyendo tras `config.unlock()` y que la primera actualización firmada se instala | Instalar la beta a mano: abrir el panel (↻, 📌, ⚙), abrir la configuración y pulsar «Probar» y «Guardar» con una clave; ver que no hay `IPC … rechazado` en la consola |
+| **AUD-10 · Humo de CI** | Que el binario con la integridad ASAR **arranca** solo se ve ejecutándolo, y aquí no se ejecuta nada. Lo comprueba el job `verify` en el runner de Windows | Al subir `beta`, mirar el paso «Humo del binario empaquetado». **Si falla, revertir el fusible** (`enableEmbeddedAsarIntegrityValidation: false` y su prueba de `test-package`) y anotar el motivo aquí |
+| **AUD-07 · Watchdog en la beta** | La lógica está probada con Electron simulado; el guardián de PowerShell solo se ha analizado (0 errores de sintaxis en 5.1 y 7), no se ha ejecutado | Ver la lista de comprobaciones a mano en §6 |
+| **Comprobación en ejecución** (AUD-01, AUD-02, AUD-07, AUD-10, AUD-14) | Las correcciones están probadas con Electron simulado. Lo que solo se ve con la app de verdad: que `senderFrame.url` vale `app://bundle/…` (si no, el panel y la configuración dejarían de responder), que las claves guardadas se siguen leyendo tras `config.unlock()` y que la primera actualización firmada se instala | Instalar la beta a mano: abrir el panel (↻, 📌, ⚙), abrir la configuración y pulsar «Probar» y «Guardar» con una clave; ver que no hay `IPC … rechazado` en la consola |
 | Sospechas SOS-01..04 | No estaban confirmadas: no se tocaron, como se pidió. SOS-04 (token de `actions/checkout`) queda mitigada de todos modos por el `persist-credentials: false` de AUD-11 | Las del informe |
 
 ## 4. La clave de firma de las actualizaciones
@@ -96,3 +97,43 @@ SHA-256 por asset, así que la capa de GitHub funciona con lo ya publicado.
 - El binario de AUD-10 y AUD-12 se compiló en la copia temporal con `--config.electronDist` (Electron 45.6.1
   local) y se inspeccionó leyendo el fichero; no se ejecutó.
 - Comprobaciones finales: ver el commit de cierre y la sección *Lo último* de `STATUS.md`.
+
+## 6. Decisiones del usuario: watchdog e integridad ASAR
+
+**Watchdog de la app instalada** (`src/main/watchdog.js`, commit `c204e1a`). La decisión es una función
+pura, `decide()`, probada en `test-local`; el resto va inyectado (`createRuntime`) y se prueba en `test-main`.
+
+| Qué pasa | Qué hace | Por qué |
+|---|---|---|
+| Se cae el renderer del panel o de la configuración | **Recarga esa ventana** (`webContents.reload()`); a la 4.ª caída en 15 min, relanza la app | Recargar arranca un renderer nuevo en la **misma** ventana, que conserva su posición, la chincheta y los manejadores. Relanzar todo tiraría un proceso principal sano. El panel vuelve a pedir su estado (`card:ready`) |
+| Excepción sin capturar en el proceso principal | Relanza (`app.relaunch` con `--relanzada` y salida con 1) | Tras una excepción así, el estado del proceso no es de fiar |
+| El proceso principal muere de golpe (fallo nativo, lo matan) | Un **guardián** relanza la app | Desde dentro no se puede. El guardián es PowerShell oculto (wscript + VBS, ventana 0) que espera a que muera el `pid`; si el marcador `watchdog.running` sigue ahí y es de ese `pid`, no hubo cierre ordenado y relanza. No usa `ELECTRON_RUN_AS_NODE`, que está apagado por los fusibles |
+| Promesa rechazada sin capturar | Solo lo anota | El proceso sigue sano, y relanzar por eso podría entrar en bucle |
+| «Salir», instalar una actualización, fin de sesión de Windows | Nada: quita su marcador | `before-quit` y `session-end` son cierres a propósito |
+| Una segunda instancia que se cierra | Nada | El watchdog arranca después de la instancia única, y solo quita el marcador quien lo creó |
+| `npm start` (sin empaquetar) | Nada | Ahí manda `scripts/run.js` |
+
+- **Tope: 3 relanzamientos en 15 minutos**, contados en `watchdog.json` (en la carpeta de datos), porque el
+  relanzamiento reinicia el proceso y la cuenta tiene que sobrevivirle. Un fallo esporádico, uno cada varias
+  horas, nunca llega al tope, porque los intentos de hace más de 15 min no cuentan. Un fallo que se repite
+  al arrancar se para tras 3 intentos (unos segundos): con el tope alcanzado no se arma el guardián y un
+  fallo no relanza. Es más prudente que `run.js` (10), porque aquí cada intento es una app de bandeja más un
+  PowerShell, y nadie mira la consola. Arrancarla a mano (sin `--relanzada`) es empezar de cero.
+- **Las recargas** tienen su propio tope, 3 por ventana en 15 min, en memoria: el proceso principal sigue vivo.
+- **Rastro:** cada decisión va a `crash.log` con el motivo y «intento n/3».
+- **Límite conocido:** matar la app desde el Administrador de tareas cuenta como una muerte y se relanza (como
+  en `run.js`). Para cerrarla, «Salir».
+
+**Integridad ASAR** (commit `0cc3ceb`): `enableEmbeddedAsarIntegrityValidation: true`. El job `verify`
+empaqueta (`electron-builder --win dir`), comprueba los fusibles con `scripts/check-fuses.js` y arranca
+`Usagia.exe --smoke --disable-gpu`. El modo humo lee `card.html` del `asar`, escribe su informe y sale con 0, sin
+bandeja ni ventanas. Si no responde en 120 s o sale con otro código, **la release no se crea**.
+
+**Qué comprobar a mano al instalar la beta** (este equipo no se tocó):
+
+1. La app **abre** (el fusible de integridad está activo; si no abriera, revertirlo, §3).
+2. En `%APPDATA%\Usagia` aparece `watchdog.running` con la app abierta, y desaparece al cerrarla con «Salir».
+   Después de «Salir», la app **no** vuelve sola.
+3. Matar `Usagia.exe` en el Administrador de tareas: a los ~2 s vuelve sola, y `crash.log` dice «relanzada tras
+   una caida (intento 1/3)». Repetirlo 3 veces seguidas: a la 4.ª ya no vuelve y `crash.log` dice «tope».
+4. No sale ninguna ventana de consola al arrancar (el guardián va oculto).
