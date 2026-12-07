@@ -46,11 +46,17 @@
     "files": [
       "src/**/*",
       "assets/**/*",
-      "scripts/*.ps1",
+      "scripts/cred-read.ps1",
+      "scripts/find-tray-icon.ps1",
+      "scripts/get-claude-usage.ps1",
+      "scripts/panel-covered.ps1",
       "package.json"
     ],
     "asarUnpack": [
-      "scripts/*.ps1"
+      "scripts/cred-read.ps1",
+      "scripts/find-tray-icon.ps1",
+      "scripts/get-claude-usage.ps1",
+      "scripts/panel-covered.ps1"
     ],
     "electronFuses": {
       "runAsNode": false,

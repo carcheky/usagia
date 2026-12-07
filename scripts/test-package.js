@@ -127,6 +127,25 @@ check('el instalador NSIS tiene un nombre compatible con el actualizador de vers
   );
 });
 
+// AUD-12: solo viajan los .ps1 que el codigo ejecuta de verdad (los que se
+// piden con scriptPath.script('...')). Los demas son herramientas de
+// desarrollo; uno de ellos lee credenciales y no pinta nada en el instalador.
+check('el paquete lleva exactamente los .ps1 que usa src/ (ni uno mas)', () => {
+  const src = path.join(repo, 'src');
+  const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
+  const used = new Set();
+  for (const file of walk(src).filter((f) => f.endsWith('.js'))) {
+    for (const m of fs.readFileSync(file, 'utf8').matchAll(/script\('([\w.-]+\.ps1)'\)/g)) used.add(`scripts/${m[1]}`);
+  }
+  const all = fs.readdirSync(path.join(repo, 'scripts')).filter((n) => n.endsWith('.ps1')).map((n) => `scripts/${n}`);
+  const matches = (patterns, file) =>
+    patterns.some((p) => new RegExp(`^${p.replace(/\\/g, '/').replace(/[.+^${}()|[\]]/g, '\\$&').replace(/\*/g, '[^/]*')}$`).test(file));
+  const shipped = all.filter((f) => matches(build.files || [], f)).sort();
+  const unpacked = all.filter((f) => matches(build.asarUnpack || [], f)).sort();
+  assert.deepStrictEqual(shipped, [...used].sort(), 'build.files');
+  assert.deepStrictEqual(unpacked, [...used].sort(), 'build.asarUnpack');
+});
+
 console.log('fusibles de Electron (AUD-10 de docs/auditoria-2026-12-07.md):');
 
 // La app no usa `fork` ni `utilityProcess` ni `file://` (sirve el renderer
