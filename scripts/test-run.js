@@ -1,177 +1,78 @@
 'use strict';
 
-// Pruebas de la logica de scripts/run.js (watchdog y respaldo de GPU).
+// Pruebas de scripts/run.js (watchdog y respaldo de GPU del lanzador de
+// desarrollo, `npm start`).
 //
-// No se puede ejecutar run.js directamente porque lanzaria Electron.
-// En su lugar se prueba la logica extraida: el orden de las comprobaciones
-// y cuando se relanza vs cuando se sale.
+// Antes esta suite probaba una COPIA de la logica, escrita aqui dentro: se
+// podia romper run.js sin que nada se pusiera rojo (AUD-03 de
+// docs/auditoria-2026-12-07.md). Ahora run.js exporta `decideExit` (pura) y
+// solo lanza Electron si se ejecuta directamente, asi que se importa la de
+// verdad y cargarla no arranca nada.
 
+const path = require('path');
 const t = require('./test-lib');
 
-// Simulamos la logica del manejador de exit de run.js, tal como esta AHORA
-// (despues del fix). La prueba fija el comportamiento esperado.
-//
-// Parametros:
-//   code: codigo de salida (number o null si mato una señal)
-//   signal: 'SIGTERM' etc., o null
-//   ONE_SHOT: true si es --preview/--settings/--probe
-//   gpuFallbackUsed: true si ya se uso el respaldo de GPU
-//
-// Devuelve: { action, ... } donde action es:
-//   'gpu-fallback' - relanzar sin GPU
-//   'exit-clean'   - salir con 0 (cierre normal)
-//   'exit-error'   - salir con el codigo de error
-//   'restart'      - relanzar (watchdog, solo app de larga vida)
-function simulateExitHandler({ code, _signal, ONE_SHOT, gpuFallbackUsed }) {
-  const GPU_FATAL_CODE = 2147483651; // 0x80000003
-  const killedBySignal = code === null;
-  const exitCode = killedBySignal ? 128 + 15 : code; // simplificado: SIGTERM=15
-
-  // PRIMERO se comprueba si toca respaldo de GPU (el fix)
-  if (exitCode === GPU_FATAL_CODE && !gpuFallbackUsed) {
-    return { action: 'gpu-fallback', exitCode };
-  }
-
-  // DESPUES se comprueba si es one-shot o cierre limpio
-  if (code === 0 || ONE_SHOT) {
-    if (code === 0) {
-      return { action: 'exit-clean', exitCode: 0 };
-    }
-    return { action: 'exit-error', exitCode };
-  }
-
-  // Si no, relanzamiento normal (watchdog)
-  return { action: 'restart', exitCode };
-}
-
-// Simulamos el orden INCORRECTO (antes del fix) para verificar que el bug existia
-function simulateExitHandlerBuggy({ code, _signal, ONE_SHOT, gpuFallbackUsed }) {
-  const GPU_FATAL_CODE = 2147483651;
-  const killedBySignal = code === null;
-  const exitCode = killedBySignal ? 128 + 15 : code;
-
-  // BUG: comprobaba ONE_SHOT ANTES del respaldo de GPU
-  if (code === 0 || ONE_SHOT) {
-    if (code === 0) {
-      return { action: 'exit-clean', exitCode: 0 };
-    }
-    return { action: 'exit-error', exitCode };
-  }
-
-  // El respaldo de GPU nunca se alcanzaba en modos one-shot
-  if (exitCode === GPU_FATAL_CODE && !gpuFallbackUsed) {
-    return { action: 'gpu-fallback', exitCode };
-  }
-
-  return { action: 'restart', exitCode };
-}
+const run = require(path.join(__dirname, 'run.js'));
+const { assert } = t;
+const GPU = run.GPU_FATAL_CODE;
+const decide = (s) => run.decideExit({ signal: null, oneShot: false, gpuFallbackUsed: false, livedMs: 0, restarts: 0, ...s });
 
 t.section('run.js (respaldo de GPU):');
 
+t.check('cargar run.js no lanza nada y exporta la decision', () => {
+  assert.strictEqual(typeof run.decideExit, 'function');
+  assert.strictEqual(GPU, 2147483651);
+});
+
 t.check('app de larga vida: GPU fatal -> gpu-fallback', () => {
-  const result = simulateExitHandler({
-    code: 2147483651,
-    signal: null,
-    ONE_SHOT: false,
-    gpuFallbackUsed: false,
-  });
-  t.assert.strictEqual(result.action, 'gpu-fallback');
+  assert.strictEqual(decide({ code: GPU }).action, 'gpu-fallback');
 });
 
 t.check('app de larga vida: GPU fatal ya usado -> restart', () => {
-  const result = simulateExitHandler({
-    code: 2147483651,
-    signal: null,
-    ONE_SHOT: false,
-    gpuFallbackUsed: true, // ya se uso
-  });
-  t.assert.strictEqual(result.action, 'restart');
+  assert.strictEqual(decide({ code: GPU, gpuFallbackUsed: true }).action, 'restart');
 });
 
-t.check('app de larga vida: cierre normal -> exit-clean', () => {
-  const result = simulateExitHandler({
-    code: 0,
-    signal: null,
-    ONE_SHOT: false,
-    gpuFallbackUsed: false,
-  });
-  t.assert.strictEqual(result.action, 'exit-clean');
+t.check('app de larga vida: cierre normal -> exit-clean con 0', () => {
+  assert.deepStrictEqual(decide({ code: 0 }), { action: 'exit-clean', exitCode: 0, restarts: 0 });
 });
 
-t.check('app de larga vida: otro error -> restart', () => {
-  const result = simulateExitHandler({
-    code: 1,
-    signal: null,
-    ONE_SHOT: false,
-    gpuFallbackUsed: false,
-  });
-  t.assert.strictEqual(result.action, 'restart');
+t.check('app de larga vida: otro error -> restart y cuenta la racha', () => {
+  assert.deepStrictEqual(decide({ code: 1, restarts: 2 }), { action: 'restart', exitCode: 1, restarts: 3 });
 });
 
-t.section('run.js (modos one-shot, el fix):');
+t.section('run.js (modos one-shot):');
 
-t.check('one-shot: GPU fatal -> gpu-fallback (FIX)', () => {
-  // Este es el caso que fallaba antes del fix
-  const result = simulateExitHandler({
-    code: 2147483651,
-    signal: null,
-    ONE_SHOT: true,
-    gpuFallbackUsed: false,
-  });
-  t.assert.strictEqual(result.action, 'gpu-fallback');
+t.check('one-shot: GPU fatal -> gpu-fallback (antes salia sin probarlo)', () => {
+  assert.strictEqual(decide({ code: GPU, oneShot: true }).action, 'gpu-fallback');
 });
 
 t.check('one-shot: GPU fatal ya usado -> exit-error', () => {
-  // Ya se probo sin GPU, ahora sale con error
-  const result = simulateExitHandler({
-    code: 2147483651,
-    signal: null,
-    ONE_SHOT: true,
-    gpuFallbackUsed: true,
-  });
-  t.assert.strictEqual(result.action, 'exit-error');
+  assert.strictEqual(decide({ code: GPU, oneShot: true, gpuFallbackUsed: true }).action, 'exit-error');
 });
 
 t.check('one-shot: otro error -> exit-error (no reintenta)', () => {
-  const result = simulateExitHandler({
-    code: 1,
-    signal: null,
-    ONE_SHOT: true,
-    gpuFallbackUsed: false,
-  });
-  t.assert.strictEqual(result.action, 'exit-error');
+  assert.deepStrictEqual(decide({ code: 1, oneShot: true }), { action: 'exit-error', exitCode: 1, restarts: 0 });
 });
 
 t.check('one-shot: cierre normal -> exit-clean', () => {
-  const result = simulateExitHandler({
-    code: 0,
-    signal: null,
-    ONE_SHOT: true,
-    gpuFallbackUsed: false,
-  });
-  t.assert.strictEqual(result.action, 'exit-clean');
+  assert.strictEqual(decide({ code: 0, oneShot: true }).action, 'exit-clean');
 });
 
-t.section('run.js (regresion - el bug que el fix arregla):');
+t.section('run.js (rachas y senales):');
 
-t.check('BUG: one-shot con GPU fatal salia sin probar respaldo', () => {
-  // El codigo INCORRECTO (antes del fix) no llegaba a gpu-fallback
-  const buggy = simulateExitHandlerBuggy({
-    code: 2147483651,
-    signal: null,
-    ONE_SHOT: true,
-    gpuFallbackUsed: false,
-  });
-  t.assert.strictEqual(buggy.action, 'exit-error', 'el bug salia con error');
+t.check('una muerte por senal no se confunde con un cierre limpio (128+N)', () => {
+  const r = decide({ code: null, signal: 'SIGTERM', oneShot: true });
+  assert.strictEqual(r.action, 'exit-error');
+  assert.ok(r.exitCode > 128, `codigo ${r.exitCode}`);
+});
 
-  // El codigo CORRECTO (despues del fix) si llega
-  const fixed = simulateExitHandler({
-    code: 2147483651,
-    signal: null,
-    ONE_SHOT: true,
-    gpuFallbackUsed: false,
-  });
-  t.assert.strictEqual(fixed.action, 'gpu-fallback', 'el fix relanza sin GPU');
+t.check('tras MAX_RESTARTS caidas seguidas abandona', () => {
+  assert.strictEqual(decide({ code: 1, restarts: run.MAX_RESTARTS }).action, 'give-up');
+});
+
+t.check('una vida larga rompe la racha: vuelve a contar desde 1', () => {
+  const r = decide({ code: 1, restarts: run.MAX_RESTARTS, livedMs: run.HEALTHY_LIFETIME_MS + 1 });
+  assert.deepStrictEqual(r, { action: 'restart', exitCode: 1, restarts: 1 });
 });
 
 t.finish('OK: run.js');

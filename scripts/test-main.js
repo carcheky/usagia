@@ -92,7 +92,7 @@ const inArea = (box, area) =>
   box.y + box.height <= area.y + area.height;
 
 function makeElectron(userData, displays) {
-  const fake = { ipc: {}, handles: {}, opened: [], windows: [], trays: [], screenHandlers: {}, displays, cursor: { x: 300, y: 300 } };
+  const fake = { ipc: {}, handles: {}, protocols: {}, opened: [], windows: [], trays: [], screenHandlers: {}, displays, cursor: { x: 300, y: 300 } };
   const nearest = (point) =>
     fake.displays.find((d) => point.x >= d.bounds.x && point.x < d.bounds.x + d.bounds.width &&
       point.y >= d.bounds.y && point.y < d.bounds.y + d.bounds.height) || fake.displays[0];
@@ -184,7 +184,8 @@ function makeElectron(userData, displays) {
       handle: (channel, fn) => { fake.handles[channel] = fn; },
     },
     shell: { openExternal: (url) => fake.opened.push(url), openPath() {}, showItemInFolder() {} },
-    protocol: { registerSchemesAsPrivileged() {}, handle() {} },
+    // El manejador de `app://` se guarda para probar su guarda de rutas.
+    protocol: { registerSchemesAsPrivileged() {}, handle: (scheme, fn) => { fake.protocols[scheme] = fn; } },
     // La descarga de la actualizacion: una peticion que no termina nunca (se
     // queda en "downloading", que es lo que se comprueba).
     net: { request: () => ({ on() {}, end() {}, abort() {} }) },
@@ -1532,6 +1533,50 @@ t.check('en un monitor que no empieza en x=0, el «fisico» no suma dos veces el
   const want = { x: after.x + 10, y: after.y + 20 };
   // Escala 1: el punto fisico es el mismo que el DIP.
   assert.ok(line.includes(`fisico ${JSON.stringify(want)}`), line);
+});
+
+/* ------------------- protecciones de Electron (AUD-03 de la auditoria) */
+
+t.section('protecciones: protocolo app:// y enlaces externos (AUD-03):');
+
+t.check('app:// sirve el renderer y rechaza (403) lo que se escapa de src/renderer', async () => {
+  const h = await boot();
+  const handler = h.protocols.app;
+  assert.strictEqual(typeof handler, 'function', 'se registra el manejador de app://');
+  const ok = await handler({ url: 'app://bundle/card.html' });
+  assert.strictEqual(ok.status, 200);
+  for (const url of [
+    'app://bundle/%2e%2e/main/main.js',
+    'app://bundle/%2E%2E%2Fmain%2Fconfig.js',
+    'app://bundle/..%5Cmain%5Cmain.js',
+    'app://bundle/%2e%2e/renderer-otro/x.js',
+  ]) {
+    // Nunca se sirve: 403 si escapa tras decodificar (`%2F`, `%5C`); 404 si el
+    // analizador de URL ya normalizo el `..` dentro de renderer.
+    const res = await handler({ url });
+    assert.notStrictEqual(res.status, 200, `${url} se sirvio`);
+  }
+});
+
+t.check('el panel solo abre http(s) fuera: ni file:, ni javascript:, ni un ejecutable', async () => {
+  const h = await boot();
+  for (const url of ['file:///C:/Windows/System32/calc.exe', 'javascript:alert(1)', 'ms-settings:', '\\\\servidor\\x.exe', 'HTTPS-no://x']) {
+    h.ipc['card:open']({}, url);
+  }
+  assert.deepStrictEqual(h.opened, []);
+  h.ipc['card:open']({}, 'https://claude.ai/settings/usage');
+  assert.deepStrictEqual(h.opened, ['https://claude.ai/settings/usage']);
+});
+
+t.check('la ventana de configuracion solo abre http(s) fuera', async () => {
+  const h = await boot();
+  for (const url of ['file:///C:/x.exe', 'javascript:alert(1)', 'ms-settings:', 42, null]) {
+    const r = await h.handles['settings:open']({}, url);
+    assert.strictEqual(r.ok, false, String(url));
+  }
+  assert.deepStrictEqual(h.opened, []);
+  assert.strictEqual((await h.handles['settings:open']({}, 'https://platform.deepseek.com/api_keys')).ok, true);
+  assert.deepStrictEqual(h.opened, ['https://platform.deepseek.com/api_keys']);
 });
 
 t.finish('OK: el proceso principal hace lo que promete el panel', () => t.removeDir(home));

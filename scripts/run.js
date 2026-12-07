@@ -64,6 +64,34 @@ function signalExitCode(signal) {
   return number ? 128 + number : 1;
 }
 
+/**
+ * Que hacer cuando Electron termina (funcion PURA: la prueba scripts/test-run.js
+ * la importa, en vez de copiar la logica).
+ *
+ * @param {{code: number|null, signal: string|null, oneShot: boolean, gpuFallbackUsed: boolean,
+ *          livedMs: number, restarts: number}} s
+ * @returns {{action: 'gpu-fallback'|'exit-clean'|'exit-error'|'restart'|'give-up', exitCode: number, restarts: number}}
+ */
+function decideExit({ code, signal, oneShot, gpuFallbackUsed, livedMs = 0, restarts = 0 }) {
+  const killedBySignal = code === null;
+  const exitCode = killedBySignal ? signalExitCode(signal) : code;
+  // La GPU no es utilizable en este entorno: se relanza sin GPU, una sola
+  // vez. Aplica tanto a la app de larga vida como a los modos one-shot
+  // (--preview, --settings, --probe), que antes salian con 0x80000003 sin
+  // reintentar porque llegaban aqui despues del if.
+  if (exitCode === GPU_FATAL_CODE && !gpuFallbackUsed) return { action: 'gpu-fallback', exitCode, restarts };
+  // Modos one-shot: salir tras el primer fallo (ya se probo el respaldo de
+  // GPU si tocaba). `code || 0` convertia una muerte por senal (code=null) en
+  // un exit 0, que parece un cierre limpio: con senal se propaga 128+N.
+  if (code === 0 || oneShot) {
+    return { action: code === 0 ? 'exit-clean' : 'exit-error', exitCode: killedBySignal ? exitCode : code || 0, restarts };
+  }
+  // Una vida larga rompe la racha de caidas seguidas.
+  const next = (livedMs > HEALTHY_LIFETIME_MS ? 0 : restarts) + 1;
+  if (next > MAX_RESTARTS) return { action: 'give-up', exitCode: killedBySignal ? exitCode : code || 1, restarts: next };
+  return { action: 'restart', exitCode, restarts: next };
+}
+
 function launch() {
   // Un solo hijo a la vez: si el anterior sigue vivo (evento de salida
   // duplicado, timer repetido), este arranque sobra y se ignora. Asi no se
@@ -93,14 +121,10 @@ function launch() {
     if (child === spawned) child = null;
     if (stopping) return;
 
-    const killedBySignal = code === null;
-    const exitCode = killedBySignal ? signalExitCode(signal) : code;
+    const decision = decideExit({ code, signal, oneShot: ONE_SHOT, gpuFallbackUsed, livedMs, restarts });
+    const { exitCode } = decision;
 
-    // La GPU no es utilizable en este entorno: se relanza sin GPU, una sola
-    // vez. Aplica tanto a la app de larga vida como a los modos one-shot
-    // (--preview, --settings, --probe), que antes salian con 0x80000003 sin
-    // reintentar porque llegaban aqui despues del if.
-    if (exitCode === GPU_FATAL_CODE && !gpuFallbackUsed) {
+    if (decision.action === 'gpu-fallback') {
       gpuFallbackUsed = true;
       gpuFlags = NO_GPU_FLAGS;
       console.warn(
@@ -113,25 +137,17 @@ function launch() {
       return;
     }
 
-    // Modos one-shot: salir tras el primer fallo (ya se probo el respaldo de
-    // GPU si tocaba). Antes de este cambio, el if estaba arriba y los modos
-    // one-shot salian sin pasar por el respaldo de GPU.
-    if (code === 0 || ONE_SHOT) {
+    if (decision.action === 'exit-clean' || decision.action === 'exit-error') {
       if (code !== 0) console.error(`[usagia] Electron termino con codigo ${exitCode} (${signal}).`);
-      // `code || 0` convertia una muerte por senal (code=null) en un exit 0,
-      // que parece un cierre limpio. Con senal se propaga 128+N.
-      process.exit(killedBySignal ? exitCode : code || 0);
+      process.exit(exitCode);
     }
 
-    // Una vida larga rompe la racha de caidas seguidas.
-    if (livedMs > HEALTHY_LIFETIME_MS) restarts = 0;
-
-    restarts += 1;
-    if (restarts > MAX_RESTARTS) {
+    restarts = decision.restarts;
+    if (decision.action === 'give-up') {
       console.error(
         `[usagia] Electron termino con codigo ${exitCode} (${signal}). Abandono tras ${MAX_RESTARTS} reintentos.`
       );
-      process.exit(killedBySignal ? exitCode : code || 1);
+      process.exit(exitCode);
     }
     console.warn(
       `[usagia] Electron termino con codigo ${exitCode} (${signal}). Relanzando (${restarts}/${MAX_RESTARTS})...`
@@ -150,8 +166,6 @@ function launch() {
 
   return spawned;
 }
-
-launch();
 
 // Al cerrar el watchdog, el hijo Electron NO muere solo: se quedaria huerfano
 // en la bandeja (y ademas la instancia unica ocupada, sin poder volver a abrir
@@ -192,5 +206,11 @@ function stop() {
   }
 }
 
-process.on('SIGINT', stop);
-process.on('SIGTERM', stop);
+module.exports = { decideExit, GPU_FATAL_CODE, MAX_RESTARTS, HEALTHY_LIFETIME_MS };
+
+// Solo al ejecutarlo (`npm start`): cargarlo desde una prueba no lanza nada.
+if (require.main === module) {
+  launch();
+  process.on('SIGINT', stop);
+  process.on('SIGTERM', stop);
+}

@@ -119,4 +119,45 @@ t.check('sin --verbose no engancha nada', () => {
   assert.strictEqual((win.handlers['console-message'] || []).length, 0);
 });
 
+t.section('aislamiento de las ventanas (AUD-03 de docs/auditoria-2026-12-07.md)');
+
+const AISLADA = { contextIsolation: true, nodeIntegration: false, sandbox: true };
+const aislamiento = (wp) => ({ contextIsolation: wp.contextIsolation, nodeIntegration: wp.nodeIntegration, sandbox: wp.sandbox });
+
+t.check('el panel: contextIsolation, sandbox y sin nodeIntegration, con su preload', () => {
+  for (const platform of ['win32', 'linux']) {
+    const { win } = createCard({ platform });
+    assert.deepStrictEqual(aislamiento(win.options.webPreferences), AISLADA, platform);
+    assert.strictEqual(win.options.webPreferences.preload, 'preload.js');
+    for (const peligrosa of ['webSecurity', 'allowRunningInsecureContent', 'experimentalFeatures', 'enableBlinkFeatures', 'nodeIntegrationInWorker', 'nodeIntegrationInSubFrames', 'webviewTag']) {
+      const value = win.options.webPreferences[peligrosa];
+      assert.ok(value === undefined || (peligrosa === 'webSecurity' ? value === true : value === false), `${peligrosa}=${value}`);
+    }
+  }
+});
+
+t.check('la ventana de configuracion: contextIsolation, sandbox y sin nodeIntegration', () => {
+  const SETTINGS = path.join(__dirname, '..', 'src', 'main', 'settings.js');
+  const created = [];
+  class BrowserWindow {
+    constructor(options) {
+      this.options = options;
+      this.webContents = { on() {}, setWindowOpenHandler() {} };
+      created.push(this);
+    }
+    isDestroyed() { return false; }
+    removeMenu() {}
+    loadURL(url) { this.url = url; }
+    once() {}
+    on() {}
+  }
+  require.cache.electron.exports = { BrowserWindow, ipcMain: { handle() {}, on() {} }, shell: {} };
+  delete require.cache[SETTINGS];
+  require(SETTINGS).open();
+  const win = created[0];
+  assert.deepStrictEqual(aislamiento(win.options.webPreferences), AISLADA);
+  assert.match(win.options.webPreferences.preload, /settings-preload\.js$/);
+  assert.strictEqual(win.url, 'app://bundle/settings.html', 'se sirve por app://, no por file://');
+});
+
 t.finish('OK: ventana del panel');
