@@ -8,6 +8,7 @@
 
 const { BrowserWindow, screen } = require('electron');
 const logic = require('./panel-logic');
+const crashLog = require('./crash-log');
 
 const CARD_WIDTH = 380;
 
@@ -66,6 +67,8 @@ function create(preloadPath) {
   // que se activaba y lo tapaba).
   applyAlwaysOnTop();
   win.loadURL('app://bundle/card.html');
+  // Renderer caido: se anota en crash.log, sin recargar ni relanzar (AUD-07).
+  crashLog.watch(win, 'panel');
   win.webContents.on('did-finish-load', () => {
     if (process.argv.includes('--preview')) console.log('[usagia] card cargada');
   });

@@ -160,4 +160,56 @@ t.check('la ventana de configuracion: contextIsolation, sandbox y sin nodeIntegr
   assert.strictEqual(win.url, 'app://bundle/settings.html', 'se sirve por app://, no por file://');
 });
 
+t.section('renderer caido: deja rastro y NO relanza nada (AUD-07)');
+
+const fs = require('fs');
+const crashLog = path.join(process.env.APPDATA, 'Usagia', 'crash.log');
+
+t.check('el panel: si su renderer se cae, se anota en crash.log y no se recarga ni se relanza', () => {
+  const { win } = createCard({ platform: 'win32' });
+  let reloads = 0;
+  win.webContents.reload = () => { reloads += 1; };
+  const handlers = win.handlers['render-process-gone'] || [];
+  assert.strictEqual(handlers.length, 1, 'se engancha render-process-gone');
+  const realError = console.error;
+  console.error = () => {};
+  try {
+    handlers[0]({}, { reason: 'crashed', exitCode: 5 });
+  } finally {
+    console.error = realError;
+  }
+  const text = fs.readFileSync(crashLog, 'utf8');
+  assert.match(text, /panel/);
+  assert.match(text, /crashed/);
+  assert.strictEqual(reloads, 0, 'sin recarga automatica: es una decision de producto');
+});
+
+t.check('la ventana de configuracion: lo mismo', () => {
+  const SETTINGS = path.join(__dirname, '..', 'src', 'main', 'settings.js');
+  const handlers = {};
+  class BrowserWindow {
+    constructor(options) {
+      this.options = options;
+      this.webContents = { on: (event, fn) => { handlers[event] = fn; }, setWindowOpenHandler() {} };
+    }
+    isDestroyed() { return false; }
+    removeMenu() {}
+    loadURL() {}
+    once() {}
+    on() {}
+  }
+  require.cache.electron.exports = { BrowserWindow, ipcMain: { handle() {}, on() {} }, shell: {} };
+  delete require.cache[SETTINGS];
+  require(SETTINGS).open();
+  assert.strictEqual(typeof handlers['render-process-gone'], 'function');
+  const realError = console.error;
+  console.error = () => {};
+  try {
+    handlers['render-process-gone']({}, { reason: 'oom', exitCode: 9 });
+  } finally {
+    console.error = realError;
+  }
+  assert.match(fs.readFileSync(crashLog, 'utf8'), /configuracion.*oom/);
+});
+
 t.finish('OK: ventana del panel');

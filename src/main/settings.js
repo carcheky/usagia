@@ -9,6 +9,7 @@ const { BrowserWindow, ipcMain, shell } = require('electron');
 
 const config = require('./config');
 const crypto = require('./crypto');
+const crashLog = require('./crash-log');
 const instances = require('./instances');
 const updates = require('./updates');
 const { byId } = require('./providers');
@@ -87,6 +88,8 @@ function open() {
   });
 
   if (typeof win.removeMenu === 'function') win.removeMenu();
+  // Renderer caido: se anota en crash.log, sin recargar ni relanzar (AUD-07).
+  crashLog.watch(win, 'configuracion');
   win.loadURL('app://bundle/settings.html');
   win.once('ready-to-show', () => {
     win.show();
