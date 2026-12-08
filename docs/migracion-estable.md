@@ -92,8 +92,7 @@ ratón ahora tiene que hacer clic. Va en las notas (§7); no hay ajuste que lo d
   `/S --updated` al cerrar la app. No usa `latest.yml` ni electron-updater: lee la API de
   releases y elige el asset por nombre (`updates.assetFor`).
 - Quien lleve una **beta** con canal `auto` **seguirá en betas**: betas solo avisan de betas y
-  estables solo de estables, así que **no verá la 1.1.0**. Para pasar a la estable, elegir el canal **Estable** en Configuración: al guardar, la app descarga la última estable y pregunta antes de instalarla (si fuera más antigua que su beta sería una **bajada** y la ventana lo dice); o instalarla a mano
-  (ver [releases.md](releases.md)). Hay que decirlo en las notas de la release.
+  estables solo de estables, así que **no verá la 1.1.0**. Para pasar a la estable, elegir el canal **Estable** en Configuración: al guardar, la app descarga la última estable y pregunta antes de instalarla (si fuera más antigua que su beta sería una **bajada** y la ventana lo dice); o instalarla a mano (ver [releases.md](releases.md)). Hay que decirlo en las notas de la release.
 - **Portable**: no se autoactualiza (avisa con enlace a la release). El nombre lleva la
   versión, así que un acceso directo al portable viejo seguirá abriendo el viejo.
 
@@ -274,15 +273,17 @@ Invoke-RestMethod -Method Patch -Headers $h -Uri "$api/releases/tags/v1.1.0" `
   -Body (@{ body = (Get-Content notas.md -Raw) } | ConvertTo-Json)
 ```
 
-**Prueba a mano** (lo que las pruebas no cubren): en una máquina o usuario con v1.0.0
-instalada y cuentas configuradas, ejecutar el Setup 1.1.0 → la app arranca con las mismas
-filas; `config.json` sigue con sus cuentas. Y en una beta instalada con canal `auto`:
-no ofrece la 1.1.0; al elegir el canal `stable` en Configuración, la tarjeta la ofrece y al cerrar se instala.
+**Prueba a mano** (lo que las pruebas no cubren): con la v1.0.0 instalada y cuentas
+configuradas, ejecutar el Setup 1.1.0 → la app arranca con las mismas filas y `config.json`
+sigue con sus cuentas. Y en una beta con canal `auto`: no ofrece la 1.1.0; al elegir el
+canal `stable`, la tarjeta la ofrece y al cerrar se instala.
 
 **Si falla:**
 
 - *`commits`/`verify` en rojo*: no se ha publicado nada. Arreglar en `beta` y repetir el paso 2
-  (otro fast-forward).
+  (otro fast-forward). **Ojo**: al publicar la estable el rango del push es *todo* el
+  historial nuevo y el job ve commits antiguos con la cabecera o el pie largos: se resuelve
+  con un commit `docs:` en `beta` y otro fast-forward. Ver [FINDINGS.md §8](../FINDINGS.md#8-publicar-la-estable-el-job-commits-mira-el-rango-entero-del-push).
 - *`release` creada pero `build-windows` en rojo*: la release existe sin binarios (los
   actualizadores no avisan sin asset). Relanzar solo el job que falló:
   `Invoke-RestMethod -Method Post -Headers $h -Uri "$api/actions/runs/<id>/rerun-failed-jobs"`.

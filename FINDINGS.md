@@ -12,14 +12,15 @@ consume tokens de IA).
 <!-- índice-de-secciones: generado con `node scripts/docs-metrics.js --index <fichero>` -->
 | Sección | Línea |
 |---|---|
-| 1. Convención de semántica (lo que más confunde) | 25 |
-| 2. Endpoints y credenciales | 62 |
-| 3. Valores verificados (2026-11-15 ~14:35) | 132 |
-| 4. Puntos abiertos (para el otro agente) | 360 |
-| 5. Comportamiento de la app | 411 |
-| 6. El paquete (asar): el fallo que no se veía en desarrollo | 773 |
-| 7. Conducir la app instalada desde un guion (2026-12-07) | 830 |
-| 8. Guiones sueltos que ya funcionan | 868 |
+| 1. Convención de semántica (lo que más confunde) | 26 |
+| 2. Endpoints y credenciales | 63 |
+| 3. Valores verificados (2026-11-15 ~14:35) | 133 |
+| 4. Puntos abiertos (para el otro agente) | 361 |
+| 5. Comportamiento de la app | 412 |
+| 6. El paquete (asar): el fallo que no se veía en desarrollo | 774 |
+| 7. Conducir la app instalada desde un guion (2026-12-07) | 831 |
+| 8. Publicar la estable: el job `commits` mira el rango ENTERO del push | 869 |
+| 9. Guiones sueltos que ya funcionan | 902 |
 <!-- fin-índice -->
 
 ## 1. Convención de semántica (lo que más confunde)
@@ -865,7 +866,40 @@ falla con `403 API rate limit exceeded` y el `--dry-run` no enseña el changelog
 token del gestor de credenciales en `$env:GITHUB_TOKEN` va bien. El pipeline no lo
 sufriría (ya trae `GITHUB_TOKEN`), pero el checklist de la fusión, sí.
 
-## 8. Guiones sueltos que ya funcionan
+## 8. Publicar la estable: el job `commits` mira el rango ENTERO del push
+
+**Medido el 2026-12-08 al publicar la v1.1.0.** Al fusionar `beta` en `main` y empujar,
+el job `commits` **falló** y no se publicó nada. La causa no fue el código: el job
+comprueba **el rango del push**, y el push de la estable lleva **todos** los commits
+nuevos de golpe (los 186 que separan `main` del `v1.0.0`), no solo los últimos.
+
+De esos 186, **cinco** tienen mensajes que commitlint no acepta:
+
+| Regla | Nivel | Cuántos | Qué es |
+|---|---|---|---|
+| `header-max-length` (120) | **2 = error** | 2 | Cabeceras de 122 y 135 caracteres |
+| `footer-max-line-length` (120) | 1 = aviso | 3 | Pies de línea larga |
+
+Con un error, `@commitlint/cli@21.3.0` sale con **rc=1** y el job para la cadena: sin
+`commits` no hay `verify`, ni `release`, ni `build-windows`.
+
+**Por qué no se rompen esos commits:** son del historial ya publicado (los beta los
+validaron con rangos pequeños, y el propio `commitlint.yml` dice que pasar el historial
+entero «haría fallar por commits de antes de que la regla existiera»). **No se
+reescribe el historial publicado**, así que el arreglo va por delante:
+
+1. Un commit `docs:` en `beta` (no publica release) que documente el hallazgo.
+2. `git switch main && git merge --ff-only beta && git push origin main`: el `before` de
+   ese push es el `main` anterior, así que **el rango pasa a ser solo ese commit** y el
+   job pasa.
+3. La versión y el changelog **no cambian**: los decide `scripts/release.js` desde
+   `v1.0.0..HEAD` (la release anterior), no desde el rango del push. `base` = 1.1.0 por
+   los `feat:`, tag = `v1.1.0`, 77 cambios.
+
+Ojo con `footer-max-line-length`: es nivel 1 (aviso) y **también** hace salir al CLI con
+rc=1, así que un pie largo basta para tumbar el job.
+
+## 9. Guiones sueltos que ya funcionan
 
 ```bash
 node scripts/antigravity-quota.mjs                       # cuota de Antigravity (JSON + resumen)
