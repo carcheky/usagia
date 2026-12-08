@@ -20,59 +20,67 @@
 <!-- índice-de-secciones: generado con `node scripts/docs-metrics.js --index <fichero>` -->
 | Sección | Línea |
 |---|---|
-| Lo último: la estable v1.1.0 sale de main (2026-12-08) | 70 |
-| Lo último: la ronda de la 0036 pasa entera (2026-12-07) | 93 |
-| Lo último: cierre de la beta 0036 y checklist de la estable (2026-12-07) | 114 |
-| Lo último: la auditoría externa, corregida (2026-12-07) | 138 |
-| Lo último: la ronda 0033 (2026-12-07) | 158 |
-| Lo último: la beta 0032, comprobada (2026-12-07) | 198 |
-| Lo último: la segunda tanda del 2026-12-06 se cierra (2026-12-07) | 214 |
-| Lo último: la ronda del panel se cierra (2026-12-06) | 253 |
-| Lo último: la barra de cada cuota ocupa todo el ancho de la tarjeta (2026-12-06) | 293 |
-| Lo último: en modo debug se comprueban actualizaciones al mostrar el panel (2026-12-06) | 322 |
-| Lo último: los datos que se animan se destacan (2026-12-06) | 333 |
-| Lo último: los tres cambios de la ronda, archivados (2026-12-06) | 355 |
-| Lo último: el botón de instalar solo sale si hay algo listo (2026-12-06) | 363 |
-| Lo último: el hover tiene un solo ajuste (2026-12-06) | 394 |
-| Lo último: el preview de la tarjeta ya enseña los datos (2026-12-06) | 438 |
-| Lo último: la release ya no se crea con los valores por defecto (2026-12-06) | 466 |
-| Lo último: renovar el token caducado de Claude (2026-12-06) | 494 |
-| Lo último: panel de uso: refresco a 30 s, cierre a 6 s, %/h y tooltip (2026-12-06) | 508 |
-| Lo último: refresco y animación al abrir la tarjeta (2026-12-06) | 526 |
-| Lo último: no se avisa de una versión sin binario para el sistema (2026-12-06) | 560 |
-| Lo último: la nota del reparto semanal ya no confunde consumo con cuota (2026-12-06) | 580 |
-| Lo último: botón de refrescar en el pie de la tarjeta (2026-12-06) | 602 |
-| Lo último: enlaces al uso y tokens en la tarjeta (2026-12-06) | 619 |
-| Lo último: Claude sin cuota en el equipo PCCK (2026-12-06) | 657 |
-| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 666 |
-| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 680 |
-| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 708 |
-| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 728 |
-| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 769 |
-| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 808 |
-| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 841 |
-| Resumen en una línea | 863 |
-| Sesiones activas en este repo (2026-11-16 18:45) | 874 |
-| Versiones | 945 |
-| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 977 |
-| Qué funciona (verificado) | 997 |
-| Pendiente / siguiente | 1016 |
-| Puntos abiertos y riesgos conocidos | 1063 |
-| Límites del entorno de DSH al medir (no son fallos de la app) | 1087 |
-| Reparto entre sesiones (acuerdo) | 1114 |
-| Cómo mantener este fichero | 1136 |
-| Decisiones que son del usuario | 1149 |
-| Notas para quien siga | 1156 |
-| Retomar (en 5 minutos) | 1163 |
-| Actualización automática desde la app (2026-11-16 18:45) | 1185 |
+| Lo último: la estable v1.1.0 está publicada (2026-12-08) | 70 |
+| Lo último: la ronda de la 0036 pasa entera (2026-12-07) | 106 |
+| Lo último: cierre de la beta 0036 y checklist de la estable (2026-12-07) | 127 |
+| Lo último: la auditoría externa, corregida (2026-12-07) | 151 |
+| Lo último: la ronda 0033 (2026-12-07) | 171 |
+| Lo último: la beta 0032, comprobada (2026-12-07) | 211 |
+| Lo último: la segunda tanda del 2026-12-06 se cierra (2026-12-07) | 227 |
+| Lo último: la ronda del panel se cierra (2026-12-06) | 266 |
+| Lo último: la barra de cada cuota ocupa todo el ancho de la tarjeta (2026-12-06) | 306 |
+| Lo último: en modo debug se comprueban actualizaciones al mostrar el panel (2026-12-06) | 335 |
+| Lo último: los datos que se animan se destacan (2026-12-06) | 346 |
+| Lo último: los tres cambios de la ronda, archivados (2026-12-06) | 368 |
+| Lo último: el botón de instalar solo sale si hay algo listo (2026-12-06) | 376 |
+| Lo último: el hover tiene un solo ajuste (2026-12-06) | 407 |
+| Lo último: el preview de la tarjeta ya enseña los datos (2026-12-06) | 451 |
+| Lo último: la release ya no se crea con los valores por defecto (2026-12-06) | 479 |
+| Lo último: renovar el token caducado de Claude (2026-12-06) | 507 |
+| Lo último: panel de uso: refresco a 30 s, cierre a 6 s, %/h y tooltip (2026-12-06) | 521 |
+| Lo último: refresco y animación al abrir la tarjeta (2026-12-06) | 539 |
+| Lo último: no se avisa de una versión sin binario para el sistema (2026-12-06) | 573 |
+| Lo último: la nota del reparto semanal ya no confunde consumo con cuota (2026-12-06) | 593 |
+| Lo último: botón de refrescar en el pie de la tarjeta (2026-12-06) | 615 |
+| Lo último: enlaces al uso y tokens en la tarjeta (2026-12-06) | 632 |
+| Lo último: Claude sin cuota en el equipo PCCK (2026-12-06) | 670 |
+| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 679 |
+| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 693 |
+| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 721 |
+| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 741 |
+| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 782 |
+| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 821 |
+| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 854 |
+| Resumen en una línea | 876 |
+| Sesiones activas en este repo (2026-11-16 18:45) | 887 |
+| Versiones | 958 |
+| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 990 |
+| Qué funciona (verificado) | 1010 |
+| Pendiente / siguiente | 1029 |
+| Puntos abiertos y riesgos conocidos | 1076 |
+| Límites del entorno de DSH al medir (no son fallos de la app) | 1100 |
+| Reparto entre sesiones (acuerdo) | 1127 |
+| Cómo mantener este fichero | 1149 |
+| Decisiones que son del usuario | 1162 |
+| Notas para quien siga | 1169 |
+| Retomar (en 5 minutos) | 1176 |
+| Actualización automática desde la app (2026-11-16 18:45) | 1198 |
 <!-- fin-índice -->
 
-## Lo último: la estable v1.1.0 sale de main (2026-12-08)
+## Lo último: la estable v1.1.0 está publicada (2026-12-08)
 
 Sesión propietaria: la del **cierre de la 0036**. La ronda de pruebas a mano de la 0036
-pasó entera (ver la sección de abajo) y la estable se publica desde `main`.
+pasó entera (ver la sección de abajo) y la estable está publicada.
 
-- **La 0036 → 0036 estaba ya instalada y probada**: las 23 comprobaciones de
+- **Publicada**: [`v1.1.0`](https://github.com/carcheky/usagia/releases/tag/v1.1.0) (2026-12-08
+  17:31), `prerelease=false`, apuntando al commit `48a53b5`. **5 assets**: instalador,
+  portable, `.blockmap`, `checksums.txt` y `checksums.txt.sig`. Las notas del cuerpo son las
+  legibles de [docs/migracion-estable.md §7](docs/migracion-estable.md#7-texto-propuesto-para-las-notas-de-la-release),
+  no el changelog automático (que listaba 48 entradas, incluidas ya deshechas).
+- **El manifiesto firmado valida** con el verificador del propio repo
+  (`src/main/update-manifest.js` → «manifiesto firmado y valido») y el SHA-256 del instalador
+  publicado coincide con el del manifiesto (`b1c773cb…`).
+- **La 0036 ya estaba instalada y probada**: las 23 comprobaciones de
   [docs/pruebas-manuales.md](docs/pruebas-manuales.md) pasan, con la evidencia en
   [docs/ronda-0036.md](docs/ronda-0036.md).
 - **El primer push a `main` falló el job `commits`** y no publicó nada. No era el código:
@@ -84,11 +92,16 @@ pasó entera (ver la sección de abajo) y la estable se publica desde `main`.
   no cambian (los decide `release.js` desde `v1.0.0..HEAD`): `v1.1.0` y 77 cambios.
   El detalle y los comandos, en [FINDINGS.md §8](FINDINGS.md#8-publicar-la-estable-el-job-commits-mira-el-rango-entero-del-push)
   y en el checklist de [docs/migracion-estable.md §8](docs/migracion-estable.md#8-checklist-para-quien-fusiona-el-usuario).
+- **Un fallo del checklist, corregido**: el `PATCH` de las notas de la release se hacía por
+  *tag* (`/releases/tags/<tag>`), que solo admite GET y DELETE → **404**. Va por **id**.
 - **Lo que trae la v1.1.0**: el panel como ventana normal (con chincheta, siempre encima),
   el watchdog de la app instalada, la integridad ASAR con la clave embebida, el
   actualizador que solo instala versiones con manifiesto firmado, las claves cifradas con
   la API asíncrona de `safeStorage`, la cuenta atrás de la cabecera, el tooltip por cuenta
   y el orden de las cuentas.
+- **Lo que sigue pendiente**: la 1.0.0 no trae actualizador, así que **quien la tenga tiene
+  que instalarla a mano una vez** (lo dicen las notas). Y las betas no saltan a la estable
+  sola: hay que elegir el canal *Estable* en Configuración.
 
 ## Lo último: la ronda de la 0036 pasa entera (2026-12-07)
 
@@ -947,7 +960,7 @@ El detalle de cada sesión (qué hizo, con qué commits) está en
 | Qué | Valor | Nota |
 |---|---|---|
 | Última release publicada | **v1.1.0-beta.0036** (`2ec15db`) | Pre-release: watchdog en la app instalada, integridad ASAR, actualizaciones firmadas |
-| Última release estable | **v1.1.0** (la publica este push a `main`) | La segunda: 77 cambios sobre la `v1.0.0`. Sale con el panel como ventana normal, el watchdog, la integridad ASAR y el actualizador firmado |
+| Última release estable | **v1.1.0** (2026-12-08 17:31, `48a53b5`) | La segunda: 77 cambios sobre la `v1.0.0`. Con el panel como ventana normal, el watchdog, la integridad ASAR y el actualizador firmado |
 | Rama de trabajo `beta` | `a2b6024` | Igual que `origin/beta`. Último commit: `docs: la ronda de pruebas de la 0036 pasa entera` |
 | Rama `main` | `a2b6024` | Recibe `beta` por fast-forward. Publicó la `v1.0.0` |
 | Rama por defecto en GitHub | `main` | Dependabot abre sus PR contra `main`, pero el PR #1 se creó contra `beta` |

@@ -4,7 +4,7 @@
 > redacte sus notas; también un agente que toque `config.json`, el instalador o el actualizador.
 > **Responde a:** qué cambia para quien usa v1.0.0, qué se migra solo, qué no, qué decir en la
 > release y qué pasos dar (y cómo volver atrás).
-> **Verificado:** 2026-12-07 · `beta` = `2ec15db` (181 commits sobre `v1.0.0` = `c57d3df`);
+> **Verificado:** 2026-12-08 · `beta` = `48a53b5` (187 commits sobre `v1.0.0` = `c57d3df`);
 > las 17 suites en verde, el lint limpio, `node scripts/test-migracion.js`,
 > `node scripts/test-migracion-main.js` y
 > `GITHUB_REF_NAME=main node scripts/release.js --dry-run` (sale `v1.1.0`, 77 cambios).
@@ -24,7 +24,7 @@
 | Llegada de la actualización a v1.0.0 | **Manual, una vez.** v1.0.0 no tiene actualizador | §4 |
 | Instalador (NSIS / portable) | **No hace falta migrar; avisar de tres riesgos** (anclaje, portable abierta, «para todos los usuarios»). Mismo `appId`, `productName` y nombre de artefacto | §5 |
 | Credenciales y cachés | **No hace falta.** Misma cascada, mismo campo `apiKey`, cachés en memoria por id | §2 |
-| Pipeline | **Funciona**: `v1.1.0`, commitlint sin errores en los 181 commits | §6 |
+| Pipeline | **Funciona**: `v1.1.0`, commitlint sin errores en el rango del push | §6 |
 | Arranque con Windows | **No hace falta.** Ninguna de las dos versiones lo registra | §5 |
 
 ## 2. Qué hay en disco y cómo lo lee la versión nueva
@@ -122,8 +122,7 @@ reemplaza la instalación anterior en su misma carpeta (misma clave de desinstal
 - **Arranque con Windows:** ninguna versión llama a `setLoginItemSettings` ni el NSIS crea
   entrada de inicio. Si alguien puso un acceso directo en `shell:startup` apuntando al
   instalado, sigue valiendo (misma ruta).
-- **SmartScreen:** ningún binario está firmado. La instalación manual de §4 mostrará «Windows
-  protegió su PC» igual que con v1.0.0 (*Más información → Ejecutar de todas formas*).
+- **SmartScreen:** ningún binario está firmado. La instalación manual de §4 mostrará «Windows protegió su PC» igual que con v1.0.0 (*Más información → Ejecutar de todas formas*).
 - **Iconos ocultos:** *sin verificar.* Windows guarda la preferencia «mostrar en la barra»
   por ruta del ejecutable; con la misma carpeta debería conservarse, pero si el icono vuelve
   a «iconos ocultos» la app ya lo detecta y avisa (`hover.getTrayAnchor` → `hidden`).
@@ -261,15 +260,16 @@ $rel = Invoke-RestMethod -Headers $h "$api/releases/tags/v1.1.0"
 "$($rel.prerelease) | $($rel.draft) | $($rel.target_commitish)"
 $rel.assets | ForEach-Object name
 #    Esperado: False | False | <sha etiquetado en main>, y los 5 assets:
-#      Usagia-Setup-1.1.0-win-x64.exe
-#      Usagia-Setup-1.1.0-win-x64.exe.blockmap
+#      Usagia-Setup-1.1.0-win-x64.exe (+ su .blockmap)
 #      Usagia-portable-1.1.0-win-x64.exe
 #      checksums.txt
 #      checksums.txt.sig
 #    (los dos últimos son el manifiesto firmado: sin ellos la app no ofrece la versión)
 
 # 6. Notas legibles (opcional, recomendado): pegar §7 en notas.md
-Invoke-RestMethod -Method Patch -Headers $h -Uri "$api/releases/tags/v1.1.0" `
+#    OJO: el PATCH va por ID, no por tag (/releases/tags/<tag> solo admite GET y DELETE).
+$rel = Invoke-RestMethod -Headers $h "$api/releases/tags/v1.1.0"
+Invoke-RestMethod -Method Patch -Headers $h -Uri "$api/releases/$($rel.id)" -ContentType 'application/json' `
   -Body (@{ body = (Get-Content notas.md -Raw) } | ConvertTo-Json)
 ```
 

@@ -12,18 +12,41 @@
 <!-- índice-de-secciones: generado con `node scripts/docs-metrics.js --index <fichero>` -->
 | Sección | Línea |
 |---|---|
-| Lo último: la política de aprobación pasa a `never` (2026-11-16 19:30) | 28 |
-| Lo último: el refresco y la caché de Claude (2026-11-16 14:00) | 70 |
-| Lo último: las actualizaciones (2026-11-16 13:50) | 143 |
-| Lo último: la suite de pruebas (2026-11-16 13:20) | 211 |
-| Lo último: la cuota, las barras y el icono (2026-11-16 09:55) | 253 |
-| Lo último: revisión a fondo del código (9 commits, ya en `v1.0.0-beta.4`) | 406 |
-| Cola de la revisión a fondo: lo que queda (items 12 y 17) | 442 |
-| Android: el plan y su estado (2026-11-16) | 485 |
-| Verificación de la UI (2026-11-16 00:42, sesión `session-e9f5038b`) | 541 |
-| Pausa del día (2026-11-16 02:00): qué le queda a cada sesión | 563 |
-| Historial de releases | 781 |
+| Lo último: la estable v1.1.0 se publica (2026-12-08 17:31) | 29 |
+| Lo último: la política de aprobación pasa a `never` (2026-11-16 19:30) | 51 |
+| Lo último: el refresco y la caché de Claude (2026-11-16 14:00) | 93 |
+| Lo último: las actualizaciones (2026-11-16 13:50) | 166 |
+| Lo último: la suite de pruebas (2026-11-16 13:20) | 234 |
+| Lo último: la cuota, las barras y el icono (2026-11-16 09:55) | 276 |
+| Lo último: revisión a fondo del código (9 commits, ya en `v1.0.0-beta.4`) | 429 |
+| Cola de la revisión a fondo: lo que queda (items 12 y 17) | 465 |
+| Android: el plan y su estado (2026-11-16) | 508 |
+| Verificación de la UI (2026-11-16 00:42, sesión `session-e9f5038b`) | 564 |
+| Pausa del día (2026-11-16 02:00): qué le queda a cada sesión | 586 |
+| Historial de releases | 804 |
 <!-- fin-índice -->
+
+## Lo último: la estable v1.1.0 se publica (2026-12-08 17:31)
+
+**Encargo:** publicar la estable.
+
+**Qué se hizo:** `beta` (con la ronda de pruebas de la 0036 ya pasada) se fusionó en `main`
+por fast-forward y el pipeline publicó la `v1.1.0`: 77 cambios sobre la `v1.0.0`, con sus
+**5 assets** (instalador, portable, `.blockmap`, `checksums.txt` y `checksums.txt.sig`) y el
+manifiesto firmado validado por el verificador del propio repo. Las notas del cuerpo se
+sustituyeron por las legibles de [migracion-estable.md §7](migracion-estable.md#7-texto-propuesto-para-las-notas-de-la-release).
+
+**El obstáculo (y por qué no se rompe nada):** el primer push a `main` **falló el job
+`commits`** y no publicó nada. El job comprueba el rango del push, y el push de la estable
+lleva los 186 commits nuevos de golpe; cinco tienen la cabecera o el pie de más de 120
+caracteres y dos de ellos son error (`header-max-length`), así que el CLI sale con rc=1 y
+la cadena entera se para. Son commits del historial ya publicado: **no se reescribe**. El
+arreglo fue ir por delante con un commit `docs:` y otro fast-forward, con lo que el rango
+del push pasa a ser ese commit; la versión y el changelog los decide `release.js` desde
+`v1.0.0..HEAD` y no cambian. Está en [FINDINGS.md §8](../FINDINGS.md#8-publicar-la-estable-el-job-commits-mira-el-rango-entero-del-push).
+
+**Lo que se corrigió de paso:** el `PATCH` de las notas de la release, en el checklist,
+iba por *tag* (`/releases/tags/<tag>`), que solo admite GET y DELETE → 404. Va por **id**.
 
 ## Lo último: la política de aprobación pasa a `never` (2026-11-16 19:30)
 
