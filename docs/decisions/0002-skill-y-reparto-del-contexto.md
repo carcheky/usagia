@@ -9,7 +9,7 @@
 > **No cubre:** el método en sí, que está en [../METODOLOGIA.md](../METODOLOGIA.md), ni el
 > motivo de que exista `docs/`, que está en [0001](0001-documentacion-para-humanos-y-agentes.md).
 
-- **Estado:** aceptada
+- **Estado:** aceptada; sustituida en parte por [0003](0003-docs-router-y-topes.md) (la skill vive en el repo en `.agents/skills`, y `STATUS.md` pasa a ≤ 250 líneas con el historial en `docs/historial.md`)
 - **Fecha:** 2026-11-16
 - **Decisión de:** sesión de documentación (segunda tanda, tras medir el ahorro real)
 

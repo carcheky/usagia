@@ -2,7 +2,7 @@
 
 > **Para quién:** cualquier persona o agente que trabaje en este repositorio.
 > **Responde a:** dónde se documenta cada cosa, cómo se encuentra, y **qué se carga para cada tarea** (y qué no).
-> **Verificado:** 2026-11-16 · `npm test` (suite `scripts/test-docs.js`) · enlaces e índice comprobados.
+> **Verificado:** 2026-12-12 · `npm test` (suite `scripts/test-docs.js`) · enlaces e índice comprobados.
 > **No cubre:** el estado del proyecto (eso es [STATUS.md](../STATUS.md)) ni la semántica de los endpoints (eso es [FINDINGS.md](../FINDINGS.md)).
 
 ## 1. La regla de oro
@@ -22,7 +22,7 @@ La regla, en cinco puntos:
 4. **Se escribe para que se pueda cargar por partes**: un H1, un resumen de una
    línea, secciones con H2 y tablas; sin rollo introductorio.
 5. **Cargar es una decisión, no un accidente**: primero la receta de la tarea
-   (§4), luego el documento, luego la sección. Nunca "abrir los cinco .md por si acaso".
+   ([recetas.md](recetas.md)), luego el documento, luego la sección. Nunca "abrir los cinco .md por si acaso".
 
 ## 2. Por qué así (lo que dice la evidencia de 2026)
 
@@ -43,7 +43,7 @@ Nada de esto es estética. Cada regla de arriba viene de un resultado medido:
 |---|---|---|---|
 | **T0 · índice** | [docs/README.md](README.md): qué documento responde a qué | ~800 tokens | Siempre que haya que buscar algo. Es barato: se lee entero |
 | **T1 · documento** | Un `.md` de `docs/` o de la raíz | ~1–3 k tokens | Cuando la receta de la tarea lo pide. Se lee entero **solo** si es corto (< 300 líneas) |
-| **T2 · sección** | `grep` del H2 que toca + `read` con `offset`/`limit` | ~200–600 tokens | Documentos largos (`STATUS.md` tiene más de 750 líneas: **nunca se lee entero**) |
+| **T2 · sección** | `grep` del H2 que toca + `read` con `offset`/`limit` | ~200–600 tokens | Documentos largos (`STATUS.md`, `FINDINGS.md`, `historial.md`: **nunca se leen enteros**) |
 
 **Reglas duras de carga:**
 
@@ -58,37 +58,7 @@ Nada de esto es estética. Cada regla de arriba viene de un resultado medido:
 
 ## 4. Recetas: qué cargar según la tarea
 
-Esta es la tabla que evita abrir medio repositorio para un cambio de tres líneas.
-"Leer" es en orden; "no hace falta" es tan importante como el resto.
-
-| Tarea | Leer (en orden) | No hace falta |
-|---|---|---|
-| **Retomar el repo tras otra sesión** | [STATUS.md](../STATUS.md): *Sesiones activas*, *Pendiente / siguiente* y *Decisiones del usuario* (el índice de secciones del principio da la línea de cada una) | README entero, FINDINGS, el código, el historial |
-| **Saber qué hay publicado** | [STATUS.md § Versiones](../STATUS.md) o `git tag --sort=-v:refname` | Todo lo demás |
-| **Ver las ideas pendientes y los hallazgos abiertos** | [ideas-y-hallazgos-2026-12-12.md](ideas-y-hallazgos-2026-12-12.md) | El código, `FINDINGS.md`, el historial |
-| **Bug de cuota o de credenciales de un proveedor** | [FINDINGS.md §1–§2](../FINDINGS.md) + `src/main/providers/<id>.js` + `scripts/test-providers.js` | `src/renderer/`, pipeline, Android |
-| **Añadir o cambiar un proveedor** | [desarrollo § Añadir un proveedor](desarrollo.md#añadir-un-proveedor-nuevo) + [FINDINGS.md §2](../FINDINGS.md) + `src/main/providers/index.js` | `STATUS.md` |
-| **Tocar la tarjeta o la configuración** | [README § Uso diario y § Ajustes](../README.md) + [panel](panel.md) + `src/renderer/` + `scripts/test-renderer.js` | `FINDINGS.md` |
-| **La bandeja y el hover (icono, tooltip, posición)** | [AGENTS.md § Reglas de la app](../AGENTS.md) + `src/main/hover.js` · `src/main/tooltip.js` · `src/main/card.js` + [FINDINGS.md §5](../FINDINGS.md) (comportamiento de la app) | `src/renderer/`, pipeline |
-| **Empaquetado / `asar` / scripts del paquete** | [desarrollo § Notas y límites](desarrollo.md#notas-y-límites) + `package.json` → `build` + `scripts/test-package.js` + [FINDINGS.md §6](../FINDINGS.md) (el fallo del asar) | Todo lo demás |
-| **Instalar con el instalador NSIS (o el portable)** | [README § Instalación](../README.md) + [releases.md § Cómo se actualiza la app](releases.md#cómo-se-actualiza-la-app) + [FINDINGS.md §6](../FINDINGS.md) + el historial de la app instalada en [docs/historial.md](historial.md) | `src/`, proveedores |
-| **Un error al arrancar o una actualización que falla** | `updater/update.log` (el log de la actualización, junto a la configuración) + [releases.md § Cuando la instalación falla](releases.md#cuando-la-instalación-falla) + [README § Problemas frecuentes](../README.md) + [FINDINGS.md §4](../FINDINGS.md) + [docs/historial.md](historial.md) | `src/renderer/`, proveedores |
-| **La configuración guardada (`config.json`)** | [desarrollo § La configuración guardada](desarrollo.md#la-configuración-guardada) (el JSON de ejemplo) + `src/main/config.js` + [FINDINGS.md §5](../FINDINGS.md) | `src/renderer/`, pipeline |
-| **Medir las cuotas de verdad (probe)** | [FINDINGS.md §3](../FINDINGS.md) + `npm run probe` + [FINDINGS.md §9](../FINDINGS.md) (los guiones sueltos) | `src/` |
-| **Resolver una credencial que no aparece** | [FINDINGS.md §2](../FINDINGS.md) (cascada) + [desarrollo § Cómo se autentican los proveedores](desarrollo.md#cómo-se-autentican-los-proveedores) + `src/main/credentials.js` + `scripts/test-credentials.js` | `src/renderer/`, pipeline |
-| **Ramas, releases o pipeline** | [releases.md § Cómo se publica una versión](releases.md#cómo-se-publica-una-versión) + [AGENTS.md § Ramas y Releases](../AGENTS.md) + `scripts/release.js` | `STATUS.md` |
-| **Publicar una estable o migrar desde la anterior** | [docs/migracion-estable.md](migracion-estable.md) (checklist §8) + `scripts/test-migracion.js` + `scripts/fixtures/v1.0.0/` | `src/renderer/`, proveedores |
-| **Actualizaciones (canal, aviso)** | [releases.md](releases.md) + [README § Actualizaciones](../README.md) + `src/main/updates.js` + `scripts/test-updates.js` | El resto de proveedores |
-| **Comprobar una beta nueva a mano** | [pruebas-manuales](pruebas-manuales.md#antes-de-empezar) + si algo no cuadra, [pruebas-manuales § Si algo falla](pruebas-manuales.md#si-algo-falla) | El código, `STATUS.md`, `FINDINGS.md` |
-| **Saber qué se ya comprobó a mano y con qué prueba** | [ronda-0036.md](ronda-0036.md) (la ronda de la 0036) + [pruebas-manuales](pruebas-manuales.md#resumen-para-rellenar) (la tabla) | El código |
-| **Android** | [PLAN-ANDROID.md](../PLAN-ANDROID.md) — es la excepción: el plan **se lee entero** | `src/main/hover.js`, `card.js` |
-| **Revisión de código transversal** | [AGENTS.md § Reglas de la app](../AGENTS.md) + [decisions/0001](decisions/0001-documentacion-para-humanos-y-agentes.md) + el código | `STATUS.md` completo |
-| **Documentar algo nuevo** | [§5](#5-dónde-va-cada-cosa) y [§6](#6-anatomía-de-un-documento) de este documento + [README.md](README.md) | Todo lo demás |
-| **Saber por qué se hizo una decisión ya cerrada** | [docs/historial.md](historial.md) (por secciones, con su índice) | `STATUS.md`, `FINDINGS.md` |
-
-> **La columna de la derecha importa tanto como la de la izquierda.** "No hace falta"
-> es lo que hace que la carga selectiva funcione: sin ella, la receta solo sería una
-> lista de lectura y el ahorro sería pequeño.
+Viven en [recetas.md](recetas.md) (una tabla: tarea, qué leer, qué no hace falta).
 
 ## 5. Dónde va cada cosa
 
@@ -157,11 +127,11 @@ se copia a `docs/`; se decide (ADR) o se documenta el método.
 
 ## 8. Cómo lo usa un agente (DSH)
 
-- **La skill `usagia-docs` es el disparador**: vive en el perfil (`~/.dsh/skills/usagia-docs/`)
+- **La skill `usagia-docs` es el disparador**: vive en el repo (`.agents/skills/usagia-docs/`)
   y su `description` dice **cuándo** activarla ("qué leer", "documentar esto", "qué ficheros
   tocar"). El catálogo de skills solo trae `name` + `description`, así que una `description`
   vaga equivale a una skill que nunca se activa.
-- **La skill no repite el método**: su cuerpo solo apunta al índice y a la receta (§4). El
+- **La skill no repite el método**: su cuerpo solo apunta al índice y a [recetas.md](recetas.md). El
   contenido vive aquí, en un solo sitio.
 - **`AGENTS.md` es el puntero de arranque**, no el contenido: dice dónde está el
   índice y las reglas que no se pueden deducir del código.

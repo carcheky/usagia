@@ -82,7 +82,7 @@ caracteres y dos de ellos son error (`header-max-length`), así que el CLI sale 
 la cadena entera se para. Son commits del historial ya publicado: **no se reescribe**. El
 arreglo fue ir por delante con un commit `docs:` y otro fast-forward, con lo que el rango
 del push pasa a ser ese commit; la versión y el changelog los decide `release.js` desde
-`v1.0.0..HEAD` y no cambian. Está en [FINDINGS.md §8](../FINDINGS.md#8-publicar-la-estable-el-job-commits-mira-el-rango-entero-del-push).
+`v1.0.0..HEAD` y no cambian. Está en [releases.md · Publicar la estable](releases.md#publicar-la-estable-el-job-commits-mira-el-rango-entero-del-push).
 
 **Lo que se corrigió de paso:** el `PATCH` de las notas de la release, en el checklist,
 iba por *tag* (`/releases/tags/<tag>`), que solo admite GET y DELETE → 404. Va por **id**.
@@ -1067,7 +1067,7 @@ preexistente).
   400–450 ms en frío, sin proceso residente. Con chincheta también sube si lo tapa otra ventana
   «siempre encima» (`moveTop` mantiene topmost). Sin chincheta y tapado por una ventana siempre
   encima, el clic lo sube un instante y se vuelve a tapar: **decisión del usuario, se queda así**.
-  Medidas en [FINDINGS.md](../FINDINGS.md#z-order-del-panel-y-detector-de-tapado-lo-medido-en-windows-2026-12-06).
+  Medidas en [panel.md](panel.md#z-order-del-panel-y-detector-de-tapado-lo-medido-en-windows-2026-12-06).
 - **Canales de actualización.** `auto` sigue el tipo de la versión instalada (beta → betas,
   estable → estables); `stable`/`beta` son explícitos; `sameCode` eliminado. Cambiar de canal
   descarga la última de ese canal (aunque sea una **bajada**) y pregunta antes de instalar. La
@@ -1158,7 +1158,7 @@ ventana tiene tope de altura y hace scroll si no cabe.
 - **OpenSpec:** [2026-12-06-barras-estrechas-durante-la-actualizacion](../openspec/changes/archive/2026-12-06-barras-estrechas-durante-la-actualizacion/proposal.md),
   archivado (spec `panel-uso`).
 - **A mano:** el ancho completo, bien (2026-12-07). **Sin verificar:** el scroll con muchas métricas (3.2).
-- Por qué la insignia competía con la barra: [FINDINGS.md §5](../FINDINGS.md#la-barra-no-debe-ser-lo-único-elástico-de-la-fila-2026-12-06).
+- Por qué la insignia competía con la barra: [panel.md](panel.md#la-barra-no-debe-ser-lo-único-elástico-de-la-fila-2026-12-06).
 
 ## Lo último: en modo debug se comprueban actualizaciones al mostrar el panel (2026-12-06)
 
@@ -1191,7 +1191,7 @@ spec `ajustes-actualizaciones`.
 - **Lo que queda (sin verificar):** la comprobación **visual** (tarea 3.1 del cambio) está **sin
   hacer**: `npm run preview` pinta **una sola vez** y no anima, así que hace falta la app real en
   marcha y esperar datos nuevos. Detalle en
-  [FINDINGS.md §5](../FINDINGS.md#el-preview-no-anima-nada-2026-12-06).
+  [panel.md](panel.md#el-preview-no-anima-nada-2026-12-06).
 
 ## Lo último: los tres cambios de la ronda, archivados (2026-12-06)
 
@@ -1616,7 +1616,7 @@ para la media global en las IAs que consumen así; lo demás son extras"*.
 
 **Lo que pasaba:** el "100 %" era **real**, no un bug. La respuesta cruda del
 endpoint de Claude (medida el 2026-11-16 18:45, en
-[FINDINGS.md §3](../FINDINGS.md#3-valores-verificados-2026-11-15-1435)) trae tres
+[FINDINGS.md §3](../FINDINGS.md#3-valores-verificados-mediciones-fechadas-la-primera-2026-11-15-1435)) trae tres
 límites: `session` (5 h) al 20 %, `weekly_all` al 61 % y **`weekly_scoped` al
 100 %**, que es el **tope semanal del modelo "Fable"** (`is_active: true`,
 `severity: critical`). Ese tope es un **extra**: solo afecta a ese modelo, y

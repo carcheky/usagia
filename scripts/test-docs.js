@@ -122,9 +122,9 @@ function indiceDe(fichero) {
   return filas;
 }
 
-/** Las filas de la tabla de recetas de METODOLOGIA.md. */
+/** Las filas de la tabla de recetas (docs/recetas.md). */
 function tablaDeRecetas(texto) {
-  const seccion = texto.split(/^##\s+4\.\s/m)[1] || '';
+  const seccion = texto;
   const filas = [];
   for (const linea of seccion.split(/\r?\n/)) {
     if (!linea.startsWith('|')) continue;
@@ -142,7 +142,7 @@ function tablaDeRecetas(texto) {
 
 /**
  * Las secciones del README que describen una TAREA (no una referencia). Cada una
- * tiene que tener su fila en la tabla de recetas de METODOLOGIA.md.
+ * tiene que tener su fila en la tabla de recetas (docs/recetas.md).
  *
  * `claves` son alternativas: basta con que una aparezca en el titulo de la fila.
  */
@@ -163,8 +163,8 @@ const SECCIONES_NO_TAREA = ['Para desarrolladores'];
 
 /** Las filas de la tabla de recetas, con su titulo en minusculas. */
 function recetas() {
-  const metodo = fs.readFileSync(path.join(docs, 'METODOLOGIA.md'), 'utf8');
-  return tablaDeRecetas(metodo).map((f) => ({ ...f, tituloLower: f.titulo.toLowerCase() }));
+  const texto = fs.readFileSync(path.join(docs, 'recetas.md'), 'utf8');
+  return tablaDeRecetas(texto).map((f) => ({ ...f, tituloLower: f.titulo.toLowerCase() }));
 }
 
 /** Los H2 del README. */

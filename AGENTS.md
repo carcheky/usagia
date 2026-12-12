@@ -129,7 +129,7 @@ en cada tarea, dónde va cada cosa) está en [docs/METODOLOGIA.md](docs/METODOLO
   regla de trabajo → este fichero; uso de la app → `README.md`; decisión durable →
   `docs/decisions/`; método → `docs/`. No se copia lo que ya dice otro documento: se enlaza.
 - **Carga selectiva**: antes de abrir nada, la receta de la tarea
-  ([§4](docs/METODOLOGIA.md#4-recetas-qué-cargar-según-la-tarea)). `STATUS.md`,
+  ([docs/recetas.md](docs/recetas.md)). `STATUS.md`,
   `FINDINGS.md` y `docs/historial.md` se leen **por secciones** (tabla de secciones al
   principio; se regenera con `node scripts/docs-metrics.js --fix <fichero>`). Nunca enteros.
 - **Cada documento dice para quién es, a qué responde y cuándo se verificó**
