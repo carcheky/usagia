@@ -65,6 +65,7 @@ Esta es la tabla que evita abrir medio repositorio para un cambio de tres línea
 |---|---|---|
 | **Retomar el repo tras otra sesión** | [STATUS.md](../STATUS.md): *Sesiones activas*, *Pendiente / siguiente* y *Decisiones del usuario* (el índice de secciones del principio da la línea de cada una) | README entero, FINDINGS, el código, el historial |
 | **Saber qué hay publicado** | [STATUS.md § Versiones](../STATUS.md) o `git tag --sort=-v:refname` | Todo lo demás |
+| **Ver las ideas pendientes y los hallazgos abiertos** | [ideas-y-hallazgos-2026-12-12.md](ideas-y-hallazgos-2026-12-12.md) | El código, `FINDINGS.md`, el historial |
 | **Bug de cuota o de credenciales de un proveedor** | [FINDINGS.md §1–§2](../FINDINGS.md) + `src/main/providers/<id>.js` + `scripts/test-providers.js` | `src/renderer/`, pipeline, Android |
 | **Añadir o cambiar un proveedor** | [desarrollo § Añadir un proveedor](desarrollo.md#añadir-un-proveedor-nuevo) + [FINDINGS.md §2](../FINDINGS.md) + `src/main/providers/index.js` | `STATUS.md` |
 | **Tocar la tarjeta o la configuración** | [README § Uso diario y § Ajustes](../README.md) + [panel](panel.md) + `src/renderer/` + `scripts/test-renderer.js` | `FINDINGS.md` |

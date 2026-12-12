@@ -1,9 +1,12 @@
 # Estado de Usagia
 
-> **Última actualización:** 2026-12-07 (Europe/Madrid).
+> **Última actualización:** 2026-12-12 (Europe/Madrid).
 > **Quién escribe este fichero ahora mismo:** la sesión del **cierre de la beta 0036** y del
 > checklist de la estable (rama `beta`). La sesión de la auditoría externa
 > (`session-auditoria`) queda **parada**: no escribe ni toca nada.
+> **Añadido el 2026-12-12** (sesión `session-ideas`): una sección con ideas de features y
+> hallazgos de calidad **pendientes de viabilidad**, sin tocar código. Está al principio,
+> justo encima de la de la v1.1.0.
 > Ver [Lo último: cierre de la beta 0036 y checklist de la estable](#lo-último-cierre-de-la-beta-0036-y-checklist-de-la-estable-2026-12-07).
 > **Ojo: hay otra sesión activa** en este repo (la del *onboarding* de cuentas, con su
 > propuesta en `openspec/changes/2026-11-16-onboarding-cuentas/`): **no se ha tocado nada
@@ -20,52 +23,115 @@
 <!-- índice-de-secciones: generado con `node scripts/docs-metrics.js --index <fichero>` -->
 | Sección | Línea |
 |---|---|
-| Lo último: la estable v1.1.0 está publicada (2026-12-08) | 70 |
-| Lo último: la ronda de la 0036 pasa entera (2026-12-07) | 106 |
-| Lo último: cierre de la beta 0036 y checklist de la estable (2026-12-07) | 127 |
-| Lo último: la auditoría externa, corregida (2026-12-07) | 151 |
-| Lo último: la ronda 0033 (2026-12-07) | 171 |
-| Lo último: la beta 0032, comprobada (2026-12-07) | 211 |
-| Lo último: la segunda tanda del 2026-12-06 se cierra (2026-12-07) | 227 |
-| Lo último: la ronda del panel se cierra (2026-12-06) | 266 |
-| Lo último: la barra de cada cuota ocupa todo el ancho de la tarjeta (2026-12-06) | 306 |
-| Lo último: en modo debug se comprueban actualizaciones al mostrar el panel (2026-12-06) | 335 |
-| Lo último: los datos que se animan se destacan (2026-12-06) | 346 |
-| Lo último: los tres cambios de la ronda, archivados (2026-12-06) | 368 |
-| Lo último: el botón de instalar solo sale si hay algo listo (2026-12-06) | 376 |
-| Lo último: el hover tiene un solo ajuste (2026-12-06) | 407 |
-| Lo último: el preview de la tarjeta ya enseña los datos (2026-12-06) | 451 |
-| Lo último: la release ya no se crea con los valores por defecto (2026-12-06) | 479 |
-| Lo último: renovar el token caducado de Claude (2026-12-06) | 507 |
-| Lo último: panel de uso: refresco a 30 s, cierre a 6 s, %/h y tooltip (2026-12-06) | 521 |
-| Lo último: refresco y animación al abrir la tarjeta (2026-12-06) | 539 |
-| Lo último: no se avisa de una versión sin binario para el sistema (2026-12-06) | 573 |
-| Lo último: la nota del reparto semanal ya no confunde consumo con cuota (2026-12-06) | 593 |
-| Lo último: botón de refrescar en el pie de la tarjeta (2026-12-06) | 615 |
-| Lo último: enlaces al uso y tokens en la tarjeta (2026-12-06) | 632 |
-| Lo último: Claude sin cuota en el equipo PCCK (2026-12-06) | 670 |
-| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 679 |
-| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 693 |
-| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 721 |
-| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 741 |
-| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 782 |
-| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 821 |
-| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 854 |
-| Resumen en una línea | 876 |
-| Sesiones activas en este repo (2026-11-16 18:45) | 887 |
-| Versiones | 958 |
-| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 990 |
-| Qué funciona (verificado) | 1010 |
-| Pendiente / siguiente | 1029 |
-| Puntos abiertos y riesgos conocidos | 1076 |
-| Límites del entorno de DSH al medir (no son fallos de la app) | 1100 |
-| Reparto entre sesiones (acuerdo) | 1127 |
-| Cómo mantener este fichero | 1149 |
-| Decisiones que son del usuario | 1162 |
-| Notas para quien siga | 1169 |
-| Retomar (en 5 minutos) | 1176 |
-| Actualización automática desde la app (2026-11-16 18:45) | 1198 |
+| Lo último: ideas y hallazgos pendientes de viabilidad (2026-12-12) | 74 |
+| Lo último: la estable v1.1.0 está publicada (2026-12-08) | 136 |
+| Lo último: la ronda de la 0036 pasa entera (2026-12-07) | 172 |
+| Lo último: cierre de la beta 0036 y checklist de la estable (2026-12-07) | 193 |
+| Lo último: la auditoría externa, corregida (2026-12-07) | 217 |
+| Lo último: la ronda 0033 (2026-12-07) | 237 |
+| Lo último: la beta 0032, comprobada (2026-12-07) | 277 |
+| Lo último: la segunda tanda del 2026-12-06 se cierra (2026-12-07) | 293 |
+| Lo último: la ronda del panel se cierra (2026-12-06) | 332 |
+| Lo último: la barra de cada cuota ocupa todo el ancho de la tarjeta (2026-12-06) | 372 |
+| Lo último: en modo debug se comprueban actualizaciones al mostrar el panel (2026-12-06) | 401 |
+| Lo último: los datos que se animan se destacan (2026-12-06) | 412 |
+| Lo último: los tres cambios de la ronda, archivados (2026-12-06) | 434 |
+| Lo último: el botón de instalar solo sale si hay algo listo (2026-12-06) | 442 |
+| Lo último: el hover tiene un solo ajuste (2026-12-06) | 473 |
+| Lo último: el preview de la tarjeta ya enseña los datos (2026-12-06) | 517 |
+| Lo último: la release ya no se crea con los valores por defecto (2026-12-06) | 545 |
+| Lo último: renovar el token caducado de Claude (2026-12-06) | 573 |
+| Lo último: panel de uso: refresco a 30 s, cierre a 6 s, %/h y tooltip (2026-12-06) | 587 |
+| Lo último: refresco y animación al abrir la tarjeta (2026-12-06) | 605 |
+| Lo último: no se avisa de una versión sin binario para el sistema (2026-12-06) | 639 |
+| Lo último: la nota del reparto semanal ya no confunde consumo con cuota (2026-12-06) | 659 |
+| Lo último: botón de refrescar en el pie de la tarjeta (2026-12-06) | 681 |
+| Lo último: enlaces al uso y tokens en la tarjeta (2026-12-06) | 698 |
+| Lo último: Claude sin cuota en el equipo PCCK (2026-12-06) | 736 |
+| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 745 |
+| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 759 |
+| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 787 |
+| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 807 |
+| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 848 |
+| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 887 |
+| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 920 |
+| Resumen en una línea | 942 |
+| Sesiones activas en este repo (2026-11-16 18:45) | 953 |
+| Versiones | 1025 |
+| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 1057 |
+| Qué funciona (verificado) | 1077 |
+| Pendiente / siguiente | 1096 |
+| Puntos abiertos y riesgos conocidos | 1143 |
+| Límites del entorno de DSH al medir (no son fallos de la app) | 1167 |
+| Reparto entre sesiones (acuerdo) | 1194 |
+| Cómo mantener este fichero | 1216 |
+| Decisiones que son del usuario | 1229 |
+| Notas para quien siga | 1236 |
+| Retomar (en 5 minutos) | 1243 |
+| Actualización automática desde la app (2026-11-16 18:45) | 1265 |
 <!-- fin-índice -->
+
+## Lo último: ideas y hallazgos pendientes de viabilidad (2026-12-12)
+
+Ronda de lectura (solo lectura, sin tocar código): `npm test` con 17 suites en verde y
+lint limpio. **Nada de esto está decidido**: es la lista para decidir con calma. El
+detalle (riesgos, evidencia y pruebas en rojo propuestas) está en
+[docs/ideas-y-hallazgos-2026-12-12.md](docs/ideas-y-hallazgos-2026-12-12.md).
+
+### Ideas (todas con viabilidad «por revisar»)
+
+| id | Idea | Esfuerzo | Viabilidad | Riesgos / dependencias |
+|---|---|---|---|---|
+| S1 | Avisos de umbral y de reposición (notificación nativa) | S–M | por revisar | Estado por `instance.id`, histéresis, no avisar al arrancar con cuota baja, límite de frecuencia. Hoy solo hay una `Notification`, la de actualización (`main.js:614`), que excluye Linux (`:617`) |
+| S2 | Predicción de agotamiento («te quedas sin cuota antes del reinicio») | M | por revisar | Muestra mínima, suavizado y detectar reinicios de ventana; **depende de S3**. Hoy el %/h es del renderer contra una base en memoria |
+| S3 | Historial local de consumo en JSONL, con poda de 30–90 días y sparkline | M | por revisar | Privacidad: el README promete «todo se queda en tu equipo» (documentar + botón de borrar); tamaño con refresco de 30 s; `max-height` de la tarjeta; reutilizar la escritura atómica (M-2) |
+| S4 | Nuevos proveedores: OpenRouter, GitHub Copilot, OpenAI/Codex, Z.ai/GLM y Kimi | M cada uno | por revisar | Endpoints **sin medir**: hay que medirlos con GET reales antes; cachear por `ctx.instance.id`; escalar con `pct100()`; documentar en `FINDINGS.md`. Google AI Studio descartado (FINDINGS §4.6) |
+| S5 | Exportar CSV/JSON y «Copiar resumen» en el menú del icono | S | por revisar | Depende de S3; `summary.js` |
+| S6 | Iniciar con el sistema (`setLoginItemSettings`) | S | por revisar | El AppImage cambia de ruta; el portable de Windows no debe registrarse; por defecto desactivado |
+| S7 | Umbrales y política de color configurables (`THRESHOLDS` 20 %/50 % de `availability.js`) | S | por revisar | Más superficie de pruebas; mantener la migración de `config.json` |
+| S8 | Atajo global de teclado y accesibilidad (`aria-progressbar`, foco en el pie, color no única señal) | S–M | por revisar | Choque de atajos; el foco real y el lector de pantalla solo se ven con la app en marcha |
+| S9 | Sondeo adaptativo (`powerMonitor`) y botón de pausar | S | por revisar | No dejar datos obsoletos al abrir el panel |
+| S10 | Vista compacta y ocultar cuentas del panel | S | por revisar | Mantener el orden único (panel, tooltip, menú) |
+| S11 | Botón «Copiar informe de errores» con credenciales redactadas | S | por revisar | La redacción debe tener prueba (`sk-…`, `ya29…`) |
+| S12 | Paridad en Linux (notificaciones y hover) | M | por revisar | Necesita máquina Linux real; ver también M-5 |
+
+### Orden recomendado
+
+1. **Calidad antes que features**: A-1 y M-2 primero (cortos, afectan a datos y a la
+   caché), luego M-1 y M-3, y después la documentación (M-5, B-10, B-11).
+2. **Features**: S1, S3 y S2, en ese orden (S3 es la base de S2, de S5 y de las gráficas:
+   lo que no se guarda no se reconstruye).
+3. **Proveedores (S4) después**: cada uno exige medir sus endpoints primero.
+
+### Hallazgos de calidad
+
+`[V]` verificado · `[S]` sospechado. El detalle de cada uno está en
+[docs/ideas-y-hallazgos-2026-12-12.md §3](docs/ideas-y-hallazgos-2026-12-12.md#3-hallazgos-de-calidad).
+
+| id | Gravedad | Fichero:línea | Arreglo en una frase |
+|---|---|---|---|
+| A-1 | alta | `settings.js:245-246` + `providers/claude.js:57-59` | «Probar» de Claude usa `id: 'test'` y el proveedor cachea por `instance.id`: id único por llamada (o `noCache`) |
+| M-1 | media | `main.js:1419`, `:177`, `:147` | Guardar con un refresco en curso lo reutiliza, y además lee la config vieja: `refreshQueued` y relanzar en el `finally` |
+| M-2 | alta | `config.js:359` | `config.json` se escribe sin escritura atómica: `.tmp` + `renameSync`, y avisar si el JSON ilegible |
+| M-3 | alta | `main.js:1548-1555`, `watchdog.js:184-185` | Un fallo al arrancar deja el proceso vivo e invisible con el bloqueo de instancia: `try/catch` + `crashLog.note` + `app.exit(1)` |
+| M-4 | media | `update-install.js:196-296`, `main.js:441` | La descarga del actualizador no tiene tiempo de espera: temporizador de inactividad de 60 s con `abort` |
+| M-5 | media | `README.md:25`, `:123` · `release.yml:284` | Linux se anuncia pero `build-linux` está en `if: false` desde el 2026-12-06: documentar «sin binario publicado» |
+| B-1 | baja | `update-install.js:391-392` | `renameSync` cruza sistemas de ficheros (EXDEV): copiar + desenlazar |
+| B-2 | baja | `release.yml:276`, `updates.js:264` | Se puede ver la release lista antes de subir `checksums.txt`/`.sig` |
+| B-3 | baja | `watchdog.js:156-158` | Tras el tope de relanzamientos sigue el `uncaughtException`: registrar y salir limpio |
+| B-4 | baja | `card.js:404` | `startDrag` no valida `Number.isFinite`; una excepción en un manejador IPC acaba en relanzamiento |
+| B-5 | baja | `watchdog.js:69-71` | Con 3 renderers caídos y el tope alcanzado, la ventana queda en blanco 15 min sin aviso |
+| B-6 | baja | `watchdog.js:107` vs `:153` | El guardián relanza con `--relanzada` y pierde los argumentos |
+| B-7 | baja | `update-install.js:380` | `installWindows` deja `usagia-update-<ts>.cmd` en `%TEMP%` |
+| B-8 | baja | `update-install.js:124` | Un fallo transitorio deja `failed-<versión>` y no se reintenta nunca |
+| B-9 | baja | `local/claude-cli.js:46` | `execFile('claude')` no resuelve `claude.cmd` en Windows |
+| B-10 | baja | `AGENTS.md` | La suite `scripts/test-upload-assets.js` no está en la tabla de suites |
+| B-11 | baja | `providers/antigravity.js:89` | Antigravity cachea por `refresh_token`, no por `instance.id`: alinear con `AGENTS.md` |
+
+Lo que **no** tiene prueba (huecos de cobertura): la caché de `settings.test` (A-1), la
+carrera guardar/refresco (M-1), la escritura interrumpida de `config.json` (M-2), los
+fallos de arranque en `whenReady` (M-3), la descarga atascada (M-4) y el script del
+guardián en PowerShell real.
 
 ## Lo último: la estable v1.1.0 está publicada (2026-12-08)
 
@@ -911,6 +977,7 @@ ficheros aquí y fusiona en lugar de pisar.
 | `session-cierre-openspec` (**esta**) | Cierre de OpenSpec de la ronda: archiva los tres cambios del 2026-12-06 y deja la documentación al día (ver *Lo último*). Solo documentación, no toca `src/` | `openspec/` · `STATUS.md` · `FINDINGS.md` · `AGENTS.md` |
 | `session-archivar-destacar` (**esta**) | Archiva el cambio de OpenSpec del destaque de los datos y deja STATUS y FINDINGS al día (ver *Lo último*). Solo documentación, no toca `src/` | `openspec/` · `STATUS.md` · `FINDINGS.md` |
 | `session-doc-barras` (**esta**) | Deja la documentación al día con la ronda del 2026-12-06: los dos fallos de las barras con sus cifras y el modo debug (ver *Lo último*). Solo documentación, no toca `src/` | `STATUS.md` · `FINDINGS.md` · `openspec/README.md` |
+| `session-ideas` | **terminada**, 2026-12-12; solo documentación | Apunta las ideas de features y los hallazgos de calidad de la ronda de lectura, para decidir su viabilidad más adelante (ver *Lo último*) | `STATUS.md` · `docs/ideas-y-hallazgos-2026-12-12.md` · `docs/README.md` · `docs/METODOLOGIA.md` |
 | `session-auditoria` (**terminada**, 2026-12-07; ficheros liberados) | Corrige los hallazgos AUD-01..14 de [docs/auditoria-2026-12-07.md](docs/auditoria-2026-12-07.md), uno por commit y con su prueba | `src/main/*` · `src/renderer/settings.*` · `scripts/test-*.js` · `package.json` · `package-lock.json` · `.github/` · `docs/auditoria-*.md` · `docs/README.md` · `AGENTS.md` · `FINDINGS.md` (§5) · `STATUS.md` |
 
 ### Buzón entre sesiones (2026-12-06)
