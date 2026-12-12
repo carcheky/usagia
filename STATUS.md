@@ -146,7 +146,7 @@ Releases: <https://github.com/carcheky/usagia/releases>
 
 Los items 1-9 (todos cerrados) están archivados en [docs/historial.md](docs/historial.md#pendiente--siguiente-items-1-9-cerrados).
 
-10. **Sin comprobar a mano** (lo demás, en [Lo último](#lo-último-la-beta-0032-comprobada-2026-12-07)):
+10. **Sin comprobar a mano** (lo demás, en [Lo último](docs/historial.md#lo-último-la-beta-0032-comprobada-2026-12-07)):
     - Bajada de versión por cambio de canal (`canal-auto-mismo-tipo` 3.6). Se recomendó no probarla:
       hoy la única estable es la 1.0.0.
     - Barra de tareas (Alt+Tab ya comprobado) y `refreshAnchor` lento (`panel-ventana-normal` 5.2 y 5.4).
@@ -158,7 +158,7 @@ Los items 1-9 (todos cerrados) están archivados en [docs/historial.md](docs/his
     - El destaque durante la animación (`destacar-durante-la-animacion` 3.1) y que Windows quite un
       tooltip ya pintado (`panel-refresco-intensidad` 4.3).
 11. **Sin arreglar:** las claves en claro heredadas de la 1.0.0 (ver
-    [Lo último](#lo-último-la-beta-0032-comprobada-2026-12-07)).
+    [Lo último](docs/historial.md#lo-último-la-beta-0032-comprobada-2026-12-07)).
 
 ## Puntos abiertos y riesgos conocidos
 

@@ -95,7 +95,7 @@
 - **SIN verificar:** que **Windows quite de pantalla un tooltip ya pintado** al
   vaciar el texto, y el modo `tooltip` con ratón real. Hace falta Windows con sesión
   gráfica y puntero real; las pruebas de Node y Xvfb no lo cubren. Si Windows no lo
-  quita, el plan de `design.md` es retrasar 150 ms la aparición del panel o cerrar el
+  quita, el plan de `openspec/changes/archive/2026-12-06-panel-refresco-intensidad/design.md` es retrasar 150 ms la aparición del panel o cerrar el
   tooltip moviendo el puntero. Hasta que se mire, no darlo por hecho.
 
 ### El ancla del icono en Windows 11 (UI Automation) (2026-12-06)

@@ -33,7 +33,35 @@ const EXENCIONES = [
 
 // Documentos largos de la raiz que deben llevar indice de secciones (H2 -> linea),
 // para poder cargarlos por fragmentos.
-const CON_INDICE = ['STATUS.md', 'FINDINGS.md'];
+// `historial.md` y `PLAN-ANDROID.md` son largos (se consultan por secciones).
+const CON_INDICE = ['STATUS.md', 'FINDINGS.md', 'docs/historial.md', 'PLAN-ANDROID.md'];
+
+// Topes de lineas por fichero (ADR docs/decisions/0003). Los AGENTS.md locales
+// (cualquier `**/AGENTS.md` salvo la raiz) comparten el tope LOCAL.
+const TOPE_AGENTS_RAIZ = 150;
+const TOPE_AGENTS_LOCAL = 80;
+const TOPES = [
+  { fichero: 'STATUS.md', tope: 250 },
+  { fichero: '.agents/skills/usagia-docs/SKILL.md', tope: 100 },
+  { fichero: 'README.md', tope: 300 },
+];
+
+// Frescura: `Verificado:` no puede ir mas de 30 dias por detras del ultimo
+// commit que toco el fichero (si se edita el contenido, hay que reverificarlo).
+const MAX_DIAS_DESFASE = 30;
+// Documentos de docs/ que hoy incumplen y NO se han podido reverificar; salen de
+// la comprobacion hasta que alguien confirme su contenido (ver T5, Preguntas abiertas).
+const SIN_FRESCURA = [];
+
+// Rutas entre backticks que NO existen a proposito (futuro, ejemplo, generadas):
+// se compara el texto exacto citado (tras quitar `:linea`/`#ancla`).
+const RUTAS_PERMITIDAS = new Set([
+  'src/main/alerts.js', // ideas-y-hallazgos: modulo PROPUESTO (S1), aun no existe
+  'docs/historial/2026-11-16.md', // ADR 0002: alternativa DESCARTADA, nunca existio
+]);
+// Documentos que no se revisan en busca de rutas muertas: son historia (describen
+// el repo como estaba) o planes de futuro.
+const SIN_RUTAS = ['docs/historial.md', 'PLAN-ANDROID.md'];
 
 const MARCA_INI = '<!-- índice-de-secciones: generado con `node scripts/docs-metrics.js --index <fichero>` -->';
 const MARCA_FIN = '<!-- fin-índice -->';
@@ -79,9 +107,11 @@ function ancla(titulo) {
   return titulo
     .trim()
     .toLowerCase()
-    .replace(/[`*_~]/g, '')
-    .replace(/[^\p{L}\p{N}\s-]/gu, '')
-    .replace(/\s+/g, '-');
+    .replace(/[`*~]/g, '')
+    // GitHub conserva el guion bajo y las letras con tilde, y quita el resto de signos.
+    .replace(/[^\p{L}\p{N}_\s-]/gu, '')
+    // Cada espacio es un guion (no se colapsan: "A / B" -> "a--b", como en GitHub).
+    .replace(/\s/g, '-');
 }
 
 /** Anclas que ofrece un fichero: sus titulos. */
@@ -173,7 +203,8 @@ function titulosReadme() {
   return [...texto.matchAll(/^##\s+(.*)$/gm)].map((m) => m[1].trim());
 }
 
-const enDocs = (fichero) => fichero.startsWith(docs + path.sep);
+const rel = (fichero) => path.relative(repo, fichero).split(path.sep).join('/');
+const esOpenspec = (fichero) => /^openspec\/|^\.agents\/skills\/openspec-/.test(rel(fichero));
 const ficheros = markdowns(repo);
 const indice = path.join(docs, 'README.md');
 
@@ -196,16 +227,17 @@ t.check('todo enlace relativo apunta a un fichero que existe', () => {
   t.assert.deepStrictEqual(rotos, [], `enlaces rotos:\n  ${rotos.join('\n  ')}`);
 });
 
-t.check('las anclas de docs/ existen en su documento', () => {
+t.check('las anclas de todo enlace a un .md existen en su documento', () => {
   const malas = [];
-  for (const fichero of ficheros.filter(enDocs)) {
+  // OpenSpec (cambios archivados y specs) queda fuera: es un arbol aparte con su propia herramienta.
+  for (const fichero of ficheros.filter((f) => !esOpenspec(f))) {
     for (const { destino, linea } of enlaces(fs.readFileSync(fichero, 'utf8'))) {
+      if (/^(https?:|mailto:)/.test(destino)) continue;
       const [ruta, anclaDestino] = destino.split('#');
       if (!anclaDestino) continue;
-      // Solo se comprueban las anclas internas y las de otros documentos de docs/:
-      // en STATUS.md y FINDINGS.md hay enlaces historicos a secciones.
-      const destinoAbs = path.resolve(path.dirname(fichero), ruta || path.basename(fichero));
-      if (!enDocs(destinoAbs) || !fs.existsSync(destinoAbs)) continue;
+      const destinoAbs = path.resolve(path.dirname(fichero), ruta ? decodeURIComponent(ruta) : path.basename(fichero));
+      // Un destino que no es .md (codigo, imagen) no tiene titulos; el que no existe lo cuenta la comprobacion de enlaces.
+      if (!destinoAbs.endsWith('.md') || !fs.existsSync(destinoAbs)) continue;
       if (!anclas(destinoAbs).has(anclaDestino)) {
         malas.push(`${path.relative(repo, fichero)}:${linea} -> #${anclaDestino}`);
       }
@@ -350,7 +382,117 @@ t.check('las recetas dicen tambien que NO hace falta leer', () => {
 t.check('docs-metrics (modo medicion) termina sin error: sus secciones existen donde las busca', () => {
   const { spawnSync } = require('child_process');
   const r = spawnSync(process.execPath, [path.join(repo, 'scripts', 'docs-metrics.js')], { encoding: 'utf8' });
-  if (r.status !== 0) throw new Error('docs-metrics fallo: ' + (r.stderr || '').split('\n').find((l) => /Error/.test(l)));
+  if (r.status !== 0) throw new Error('docs-metrics fallo: ' + (r.stderr || '').split('\n').find((l) => /^\w*Error: /.test(l)));
+});
+
+/* ------------------------------------- 7) topes de lineas por fichero */
+
+// Lineas como las cuenta `wc -l` (el salto final no abre una linea mas).
+const lineasDe = (f) => fs.readFileSync(f, 'utf8').replace(/\r?\n$/, '').split(/\r?\n/).length;
+
+t.section('documentacion: topes de tamano');
+t.check('AGENTS.md y demas ficheros de arranque respetan su tope de lineas', () => {
+  const largos = [];
+  const mira = (f, tope) => {
+    const n = lineasDe(f);
+    if (n > tope) largos.push(`${rel(f)}: ${n} lineas, tope ${tope}`);
+  };
+  mira(path.join(repo, 'AGENTS.md'), TOPE_AGENTS_RAIZ);
+  for (const f of ficheros) {
+    if (path.basename(f) === 'AGENTS.md' && rel(f) !== 'AGENTS.md') mira(f, TOPE_AGENTS_LOCAL);
+  }
+  for (const { fichero, tope } of TOPES) {
+    const f = path.join(repo, fichero);
+    if (!fs.existsSync(f)) largos.push(`${fichero}: no existe (tope ${tope})`);
+    else mira(f, tope);
+  }
+  t.assert.deepStrictEqual(largos, [], `ficheros por encima de su tope (hay que recortarlos o moverlos a docs/):\n  ${largos.join('\n  ')}`);
+});
+
+/* ------------------------------------------ 8) rutas citadas existen */
+
+t.section('documentacion: rutas citadas');
+t.check('toda ruta de fichero citada entre backticks existe', () => {
+  // `src/...`, `scripts/...`, `docs/...`, `.github/...` o un `*.md` suelto.
+  const re = /`((?:src|scripts|docs|\.github)\/[^`\s]*|[A-Za-z0-9_.-]+\.md)`/g;
+  const muertas = [];
+  for (const fichero of ficheros) {
+    if (esOpenspec(fichero) || SIN_RUTAS.includes(rel(fichero))) continue;
+    const texto = sinBloques(fs.readFileSync(fichero, 'utf8'));
+    texto.split(/\r?\n/).forEach((linea, i) => {
+      for (const m of linea.matchAll(re)) {
+        const ruta = m[1].replace(/#.*$/, '').replace(/:\d[\d,-]*$/, '').replace(/[.,;:)]+$/, '');
+        // Plantillas y comodines (`<id>`, `*`, `{a,b}`) no son rutas concretas.
+        if (!ruta || /[*<>{}…]/.test(ruta) || RUTAS_PERMITIDAS.has(ruta)) continue;
+        const bases = [repo, path.dirname(fichero), docs];
+        if (!bases.some((b) => fs.existsSync(path.resolve(b, ruta)))) {
+          muertas.push(`${rel(fichero)}:${i + 1} -> ${ruta}`);
+        }
+      }
+    });
+  }
+  t.assert.deepStrictEqual(muertas, [], `rutas citadas que no existen (corrigelas o anadelas a RUTAS_PERMITIDAS con su motivo):\n  ${muertas.join('\n  ')}`);
+});
+
+/* ------------------------------------------------- 9) frescura (git) */
+
+t.section('documentacion: frescura');
+t.check('Verificado no va mas de 30 dias por detras del ultimo commit del fichero', () => {
+  const { spawnSync } = require('child_process');
+  const git = (args) => spawnSync('git', args, { cwd: repo, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const sup = git(['rev-parse', '--is-shallow-repository']);
+  if (sup.status !== 0 || sup.stdout.trim() !== 'false') {
+    console.log('  AVISO: sin git o repo superficial (shallow): se salta la comprobacion de frescura');
+    return;
+  }
+  // Un solo `git log`: fecha del ultimo commit que toco cada fichero (el primero que aparece).
+  const log = git(['log', '--format=@%cs', '--name-only', '--', '*.md']);
+  if (log.status !== 0) {
+    console.log('  AVISO: `git log` fallo: se salta la comprobacion de frescura');
+    return;
+  }
+  const ultimo = new Map();
+  let fecha = null;
+  for (const l of log.stdout.split(/\r?\n/)) {
+    if (l.startsWith('@')) fecha = l.slice(1);
+    else if (l && !ultimo.has(l)) ultimo.set(l, fecha);
+  }
+  const dia = 86400000;
+  const viejos = [];
+  const candidatos = [...markdowns(docs), ...['README.md', 'STATUS.md', 'FINDINGS.md'].map((f) => path.join(repo, f))];
+  for (const f of candidatos) {
+    const r = rel(f);
+    if (SIN_FRESCURA.includes(r) || !ultimo.has(r)) continue; // sin commit: fichero nuevo, sin referencia
+    const cab = fs.readFileSync(f, 'utf8').split(/\r?\n/).slice(0, 12);
+    const i = cab.findIndex((l) => l.includes('Verificado'));
+    if (i < 0) continue; // README/STATUS pueden no llevar cabecera
+    // La fecha puede caer en la linea siguiente (FINDINGS parte el parrafo).
+    const linea = cab.slice(i, i + 2).join(' ');
+    const fechas = [...linea.matchAll(/\d{4}-\d{2}-\d{2}/g)].map((m) => m[0]).sort();
+    if (!fechas.length) {
+      viejos.push(`${r}: la cabecera Verificado no lleva fecha AAAA-MM-DD`);
+      continue;
+    }
+    const desfase = (Date.parse(ultimo.get(r)) - Date.parse(fechas[fechas.length - 1])) / dia;
+    if (desfase > MAX_DIAS_DESFASE) {
+      viejos.push(`${r}: Verificado ${fechas[fechas.length - 1]}, ultimo commit ${ultimo.get(r)} (${Math.round(desfase)} dias de desfase)`);
+    }
+  }
+  t.assert.deepStrictEqual(viejos, [], `documentos editados sin reverificar (revisa el contenido y actualiza Verificado):\n  ${viejos.join('\n  ')}`);
+});
+
+/* ------------------------------------ 10) cobertura de suites en AGENTS */
+
+t.section('documentacion: cobertura de suites');
+t.check('toda scripts/test-*.js aparece en la tabla de suites de scripts/AGENTS.md', () => {
+  const tabla = fs.readFileSync(path.join(repo, 'scripts', 'AGENTS.md'), 'utf8');
+  // test-lib.js son utilidades, no una suite.
+  const sin = fs
+    .readdirSync(path.join(repo, 'scripts'))
+    .filter((n) => /^test-.*\.js$/.test(n) && n !== 'test-lib.js')
+    .filter((n) => !tabla.includes(n))
+    .map((n) => `scripts/${n}`);
+  t.assert.deepStrictEqual(sin, [], `suites que scripts/AGENTS.md no nombra:\n  ${sin.join('\n  ')}`);
 });
 
 t.finish(`OK: la documentacion esta enlazada, indizada y al dia (${ficheros.length} .md)`);
