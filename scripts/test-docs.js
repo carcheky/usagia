@@ -95,13 +95,15 @@ function anclas(fichero) {
 }
 
 /** Las secciones H2 de un fichero, con su linea. */
+const CON_H3 = ['FINDINGS.md']; // su indice lista tambien los H3 (con `### ` delante)
 function seccionesH2(fichero) {
   const out = [];
+  const re = CON_H3.includes(path.basename(fichero)) ? /^(###?)\s+(.*)$/ : /^(##)\s+(.*)$/;
   fs.readFileSync(fichero, 'utf8')
     .split(/\r?\n/)
     .forEach((linea, i) => {
-      const m = /^##\s+(.*)$/.exec(linea);
-      if (m) out.push({ titulo: m[1].trim(), linea: i + 1 });
+      const m = re.exec(linea);
+      if (m) out.push({ titulo: (m[1] === '###' ? '### ' : '') + m[2].trim(), linea: i + 1 });
     });
   return out;
 }
@@ -352,3 +354,4 @@ t.check('docs-metrics (modo medicion) termina sin error: sus secciones existen d
 });
 
 t.finish(`OK: la documentacion esta enlazada, indizada y al dia (${ficheros.length} .md)`);
+

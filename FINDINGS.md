@@ -1,9 +1,12 @@
 # Hallazgos verificados (fuente única de verdad)
 
 Este documento es la referencia compartida entre la app **Usagia** y cualquier
-otro agente que trabaje sobre las mismas cuotas. Todo lo de aquí está
-**verificado con llamadas reales** el 2026-11-15 (solo GET de metadatos: no
-consume tokens de IA).
+otro agente que trabaje sobre las mismas cuotas. Solo trata de **proveedores y cuotas**
+(semántica de endpoints, credenciales, mediciones); lo de la app y el pipeline vive en
+[docs/panel.md](docs/panel.md), [docs/releases.md](docs/releases.md), [docs/desarrollo.md](docs/desarrollo.md) y
+[docs/app-instalada.md](docs/app-instalada.md). **Verificado con llamadas reales** (solo GET de
+metadatos: no consume tokens de IA), pero **no todo el mismo día**: §1-§2 el 2026-11-15; cada
+medición de §3 lleva su propia fecha; §4 y §5, la suya (en el título o en el texto).
 
 > **Se lee por secciones**: la tabla de abajo dice en qué línea empieza cada una, para
 > poder leer solo el trozo que hace falta (`read` con `offset`/`limit`). El índice se
@@ -12,15 +15,38 @@ consume tokens de IA).
 <!-- índice-de-secciones: generado con `node scripts/docs-metrics.js --index <fichero>` -->
 | Sección | Línea |
 |---|---|
-| 1. Convención de semántica (lo que más confunde) | 26 |
-| 2. Endpoints y credenciales | 63 |
-| 3. Valores verificados (2026-11-15 ~14:35) | 133 |
-| 4. Puntos abiertos (para el otro agente) | 361 |
-| 5. Comportamiento de la app | 412 |
-| 6. El paquete (asar): el fallo que no se veía en desarrollo | 774 |
-| 7. Conducir la app instalada desde un guion (2026-12-07) | 831 |
-| 8. Publicar la estable: el job `commits` mira el rango ENTERO del push | 869 |
-| 9. Guiones sueltos que ya funcionan | 902 |
+| 1. Convención de semántica (lo que más confunde) | 52 |
+| 2. Endpoints y credenciales | 89 |
+| 3. Valores verificados: mediciones fechadas (la primera, 2026-11-15 ~14:35) | 159 |
+| ### Medición del 2026-11-16 02:30 (desde una sesión de DSH, fuera del sandbox) | 194 |
+| ### Medición del 2026-11-16 18:45: el tope con ámbito de Claude, a pelo | 206 |
+| ### Medición del 2026-12-06 06:50: `percent` es consumo, `percent_of_limit` es cuota | 244 |
+| ### Por qué Claude no salía (y cómo se arregla) | 272 |
+| ### Lo que se midió y lo que no, y por qué (no es un fallo de la app): | 306 |
+| ### El sandbox ya no estorba (2026-11-16 19:30, `danger-full-access` + `approval: never`) | 346 |
+| ### Medición del 2026-11-16 19:30 (ya sin sandbox) | 376 |
+| 4. Puntos abiertos (para el otro agente) | 387 |
+| 5. Comportamiento de la app | 438 |
+| ### DeepSeek NO es una cuota por ventanas (es saldo prepaid) | 441 |
+| ### El color del icono de la bandeja (la cuenta global) | 478 |
+| ### Los EXTRAS: el tope con ámbito de un modelo (Claude) | 525 |
+| ### El reinicio de cada ventana, junto a su barra | 556 |
+| ### El orden de las ventanas (una regla para todos) | 560 |
+| ### Cómo se leen las barras (regla de la casa) | 564 |
+| ### Cuentas (varias del mismo proveedor) | 568 |
+| ### El tooltip nativo de la bandeja y el panel (2026-12-06) | 587 |
+| ### `softprops/action-gh-release` CREA la release si no la encuentra (2026-12-06) | 591 |
+| ### El preview no anima nada (2026-12-06) | 595 |
+| ### La barra no debe ser lo único elástico de la fila (2026-12-06) | 599 |
+| ### El `target_commitish` de las releases publicadas (2026-12-06) | 603 |
+| ### El ancla del icono en Windows 11 (UI Automation) (2026-12-06) | 607 |
+| ### `config.json` ilegible se respalda antes de escribir (2026-12-06) | 611 |
+| ### Z-order del panel y detector de «tapado»: lo medido en Windows (2026-12-06) | 615 |
+| ### Actualizador: la plantilla NSIS no bloquea bajadas (2026-12-06) | 619 |
+| 6. El paquete (asar): el fallo que no se veía en desarrollo | 623 |
+| 7. Conducir la app instalada desde un guion (2026-12-07) | 627 |
+| 8. Publicar la estable: el job `commits` mira el rango ENTERO del push | 631 |
+| 9. Guiones sueltos que ya funcionan | 635 |
 <!-- fin-índice -->
 
 ## 1. Convención de semántica (lo que más confunde)
@@ -130,7 +156,7 @@ Además, DeepSeek expone `/api/v0/usage/amount?month&year` (tokens por modelo) y
 `/api/v0/usage/cost?month&year` (coste). Si algún día hay una API key `sk-` de
 DeepSeek, el endpoint público es `GET https://api.deepseek.com/user/balance`.
 
-## 3. Valores verificados (2026-11-15 ~14:35)
+## 3. Valores verificados: mediciones fechadas (la primera, 2026-11-15 ~14:35)
 
 | Proveedor | Ventana | Lo que queda | Lo usado |
 |---|---|---|---|
@@ -411,52 +437,7 @@ Salida de `npm run probe`, los cuatro proveedores en `ok`:
 
 ## 5. Comportamiento de la app
 
-- **Hover** sobre el icono → solo el tooltip nativo del sistema (con los datos
-  al día): el hover **no** abre el panel (`src/main/main.js`, `handlePointer`).
-- **Clic** en el icono → abre o cierra el panel; si está abierto pero otra
-  ventana lo tapa, lo sube al frente (`panelLogic.accionAlClicar`). Hay
-  antirrebote de 400 ms porque un doble clic genera dos eventos. Fijarlo es la
-  chincheta 📌 del panel; sin ella, se oculta solo a los 10 s sin el ratón encima.
-- La tarjeta se dimensiona sola al contenido y se sirve por un protocolo
-  propio `app://` (con `file://` la CSP no admite `'self'` y el CSS no carga).
-- **Watchdog**: en `npm start`, `scripts/run.js`; en la app instalada,
-  `src/main/watchdog.js`. Recarga la ventana cuyo renderer se cae y relanza la app si
-  el proceso principal falla o muere, con un tope de 3 relanzamientos en 15 min y
-  con rastro en `crash.log` (AUD-07 de [docs/auditoria-2026-12-07.md](docs/auditoria-2026-12-07.md)).
-- El panel es una **ventana normal** (ya no hay click-through): recibe sus
-  clics desde el primer momento. Las posiciones que el renderer manda al
-  proceso principal van en DIP, y el ratón de Windows usa coordenadas
-  lógicas: con escalado 200 % hay que dividir por 2 para colocar el puntero.
-- En Windows el tooltip del sistema está limitado a ~127 caracteres: ahí cabe
-  el resumen corto de las cuatro IAs; la tarjeta es la vista completa.
-- **El botón de instalar de la ventana de configuración solo sale si hay algo
-  listo.** El estado de la actualización vive en el proceso principal
-  (`updateState` en `src/main/main.js`: `idle` | `available` | `downloading` |
-  `ready` | `installing` | `error`) y la ventana lo recibe en su `snapshot()`
-  (`settings.register({ updateState })`). Con `ready` el botón sale activo; con
-  `downloading` sale desactivado y con el progreso; en los demás casos no sale y
-  se dice qué pasa (la versión disponible o el motivo del fallo). Ojo: si el
-  binario **no se puede actualizar solo** (portable, `.deb` o desarrollo) el
-  botón sale pero deshabilitado; en ese caso la fase `ready` no llega a darse,
-  porque la descarga solo arranca si `autoUpdateSupport().ok`.
-- **El tooltip nativo de Windows se pinta ENCIMA de la tarjeta** (lo vio el
-  usuario en su captura del 2026-12-06: tapaba el botón de refrescar, el de
-  configuración y el aviso de actualización). Por eso, con la tarjeta a la
-  vista, el tooltip se deja **vacío** (`tooltip.visibleText(text, panelVisible)`
-  en `src/main/tooltip.js`) y vuelve con los datos actuales al cerrarse: es lo
-  que hace `updateTooltip()` en `src/main/main.js`, que llama a esa función y
-  refresca el texto cada vez que la tarjeta se muestra o se esconde. Con el
-  ajuste `hoverMode: "tooltip"` la tarjeta no se abre con el ratón (la abre un
-  clic, y queda fija), así que el tooltip del sistema se ve sin que tape nada.
-- **Una actualización solo se instala si su manifiesto viene firmado** (AUD-02).
-  Medido el 2026-12-07 en el `updater\update.log` de este equipo: con la **0035**
-  (que aún no tenía el arreglo `9e9c7b1`), cambiar el canal a «Estable» **bajó el
-  instalador de la v1.0.0** sin comprobar nada («canal stable: bajada
-  1.1.0-beta.0032 -> 1.0.0» y luego «bajando Usagia-Setup-1.0.0-win-x64.exe»), y la
-  v1.0.0 no lleva `checksums.txt`. Desde la **0036**, el cambio de canal **no ofrece**
-  una versión sin manifiesto firmado: se validan `checksums.txt` y su `.sig` con la
-  clave fijada antes de ofrecer, y si no valen no se descarga nada.
-
+Movido: [hover, clic, ventana y watchdog](docs/panel.md#comportamiento-general-de-la-app-hover-clic-ventana-watchdog) y [botón de instalar y firma del manifiesto](docs/releases.md#el-botón-de-instalar-de-configuración-y-la-firma-del-manifiesto).
 ### DeepSeek NO es una cuota por ventanas (es saldo prepaid)
 
 **El API de DeepSeek no tiene ventanas de tiempo.** Lo devuelve su propia
@@ -574,74 +555,15 @@ se sabe).
 
 ### El reinicio de cada ventana, junto a su barra
 
-El reinicio va **en la métrica que le corresponde**, no en una nota global
-sola: así se ve junto a la barra y no hay que repetir el nombre de la
-ventana cuatro veces. Se abrevia en la etiqueta (`Gemini Models` →
-`Gemini`, `Claude and GPT models` → `Claude/GPT`; el nombre completo se
-queda en el tooltip) y el reinicio va en la misma línea que el valor, con
-un `↻`.
-
-La nota final **envuelve** en varias líneas: antes era una línea con
-`text-overflow: ellipsis` y con las notas largas (los reinicios de cuatro
-ventanas) se perdía el final con un `...`, que era justo el dato que
-explicaba.
+Movido a [docs/panel.md#el-reinicio-de-cada-ventana-junto-a-su-barra](docs/panel.md#el-reinicio-de-cada-ventana-junto-a-su-barra).
 
 ### El orden de las ventanas (una regla para todos)
 
-Cada API devuelve sus ventanas en **su propio orden** y no coinciden: la 5 h
-iba primera en Minimax y en Claude, pero **segunda** en Antigravity (que la
-devuelve tras la semanal). Con la tarjeta era imposible comparar de un vistazo.
-
-**Regla única:** la ventana **más corta primero** (la que se acaba antes), y
-de más larga a más larga:
-
-| `window` | Ventana | Posición |
-|---|---|---|
-| `5h` | 5 horas | 1.ª |
-| `daily` | diaria | 2.ª |
-| `weekly` | semanal | 3.ª |
-| `weekly_scoped` | tope con ámbito (otro modelo) | 4.ª |
-| `monthly` | mensual | 5.ª |
-
-Implementado en `http.sortMetrics()` (`src/main/http.js`), con el orden
-**estable** y respetuoso con los **grupos**: Antigravity separa sus cuotas
-por familia de modelos y sus bloques no se separan al ordenar (Gemini
-Models 5 h, Gemini Models semanal, Claude and GPT models 5 h, …). Lo que no
-sea una ventana de cuota (el saldo de DeepSeek, los tokens) queda al final:
-no compite por el sitio.
+Movido a [docs/panel.md#el-orden-de-las-ventanas-una-regla-para-todos](docs/panel.md#el-orden-de-las-ventanas-una-regla-para-todos).
 
 ### Cómo se leen las barras (regla de la casa)
 
-La barra de cada métrica **mide lo CONSUMIDO**, igual que los paneles de cada
-proveedor: **barra llena = cuota agotada**, y el color avisa antes de que
-llegue:
-
-| Lo que queda | Color | Lectura |
-|---|---|---|
-| > 30 % | verde | de sobra |
-| 10-30 % | amarillo | ojo, se acaba |
-| ≤ 10 % | **rojo** | casi agotada |
-
-Con el **punto** de la fila pasa lo mismo: refleja la **cuota**, no el estado
-de la consulta. Una cuota al 100 % se pinta en rojo aunque la consulta haya
-ido bien.
-
-Reglas que se aplican:
-
-- **Una métrica SIN PORCENTAJE no lleva barra.** Antes se pintaba una barra
-  apagada al 100 % de ancho, que parecía "cuota agotada" cuando en realidad no
-  había porcentaje (saldo, tokens, peticiones). Ahora solo sale el valor.
-- **La etiqueta va solo con el nombre** de la ventana. Antes llevaba también
-  "queda 43 %", que no cabía en los 122 px de la columna y se cortaba a
-  medias. Lo que queda se ve en el **tooltip** (ratón encima de la barra o del
-  valor).
-- **El porcentaje va DELANTE en la cabecera** de la fila ("100 % usado ·
-  ventana 5 h"): la columna se recorta por el final, así que lo que no puede
-  perderse es cuanto se ha gastado.
-- **Sin cuota remota NO es "todo correcto"**: el estado es `warning` (punto
-  amarillo, texto en amarillo) y la nota explica por qué. Antes la fila
-  salía en verde con datos que NO eran la cuota (transcripciones locales), que
-  es justo la confusión de "no sé si he gastado la cuota".
+Movido a [docs/panel.md#cómo-se-leen-las-barras-regla-de-la-casa](docs/panel.md#cómo-se-leen-las-barras-regla-de-la-casa).
 
 ### Cuentas (varias del mismo proveedor)
 
@@ -664,252 +586,53 @@ la tarjeta o *Configuración…* en el menú del icono) donde se gestionan las
 
 ### El tooltip nativo de la bandeja y el panel (2026-12-06)
 
-- **Problema:** `tray.setToolTip(text)` lo pinta Windows encima del panel y tapa sus
-  botones (`↻`, `⚙` y el aviso de actualización).
-- **Qué hace la app ahora:** `updateTooltip()` calcula el texto siempre, pero
-  `applyTooltip()` solo se lo da al tray si el panel está oculto
-  (`tooltip.visibleText(text, panelVisible)`); `card.onVisibilityChange` lo reaplica al
-  abrir y al cerrar. Ajuste `hoverMode`: `panel` (defecto) o `tooltip` (el hover solo
-  enseña el tooltip y el panel se abre con clic).
-- **Verificado (WSL + Xvfb, Electron en Linux, arnés temporal):** con el panel abierto
-  `setToolTip` recibe `""` (también si llega un refresco con el panel abierto) y al
-  cerrarlo recibe de nuevo el texto con las líneas por proveedor.
-- **SIN verificar:** que **Windows quite de pantalla un tooltip ya pintado** al
-  vaciar el texto, y el modo `tooltip` con ratón real. Hace falta Windows con sesión
-  gráfica y puntero real; las pruebas de Node y Xvfb no lo cubren. Si Windows no lo
-  quita, el plan de `design.md` es retrasar 150 ms la aparición del panel o cerrar el
-  tooltip moviendo el puntero. Hasta que se mire, no darlo por hecho.
+Movido a [docs/panel.md#el-tooltip-nativo-de-la-bandeja-y-el-panel-2026-12-06](docs/panel.md#el-tooltip-nativo-de-la-bandeja-y-el-panel-2026-12-06).
 
 ### `softprops/action-gh-release` CREA la release si no la encuentra (2026-12-06)
 
-- Si la release del tag no existe cuando la acción adjunta los binarios, **la crea con sus
-  valores por defecto** (`prerelease: false`, `target_commitish` sin poner), pisando lo que había
-  puesto `scripts/release.js`. Por eso la `v1.0.0-beta.0023` salió como estable.
-- Por eso los assets se suben con la API (`scripts/upload-assets.js`), que falla si la release
-  no existe, es borrador, o su `prerelease`/`target` no cuadran. Detalle en
-  [docs/historial.md](docs/historial.md#lo-último-la-release-ya-no-se-crea-con-los-valores-por-defecto-2026-12-06).
+Movido a [docs/releases.md#softpropsaction-gh-release-crea-la-release-si-no-la-encuentra-2026-12-06](docs/releases.md#softpropsaction-gh-release-crea-la-release-si-no-la-encuentra-2026-12-06).
 
 ### El preview no anima nada (2026-12-06)
 
-- **`npm run preview` pinta una sola vez y no anima nunca.** El modo `--preview`
-  (`src/main/main.js`) hace **un** refresco, muestra la tarjeta, espera 2,5 s, guarda
-  `preview-card.png` y sale. Como el renderer no tiene datos previos con los que comparar, **no hay
-  animación** de números ni de barras, y por tanto tampoco se ve el **destaque** (`actualizando`) de
-  lo que se está moviendo.
-- **Para ver la animación hay que lanzar la app real** (`npm start` o el binario publicado) y
-  esperar a que lleguen datos nuevos: la tarjeta se abre con los datos de la última visualización y
-  un segundo después (o en cuanto llega el refresco) se anima hasta los datos actuales. Ahí es
-  cuando se ve la clase `actualizando` en los valores que se mueven y en los ritmos `+N %/h` y
-  `+N/min`.
-- **Consecuencia:** lo visual de la tarjeta **no se puede dar por comprobado con el preview**. El
-  preview sirve para el *contenido* (qué datos salen, si hay scroll, cuánto mide), no para el
-  *movimiento*: lo que se mueve hay que verlo con la app en marcha.
+Movido a [docs/panel.md#el-preview-no-anima-nada-2026-12-06](docs/panel.md#el-preview-no-anima-nada-2026-12-06).
 
 ### La barra no debe ser lo único elástico de la fila (2026-12-06)
 
-- **Medido (Electron real bajo xvfb):** con la barra como único elemento `flex: 1` de la fila, al
-  aparecer la insignia de ritmo (`+23 %/h`, ~47 px) la barra pasó de **132 px a 84,7 px**: todo lo
-  que aparece en una fila flex se lo quita al único elemento elástico. Por eso solo se veía **al
-  actualizarse** y no al reabrir el panel.
-- **El suelo del 2 % engaña:** un relleno de 1,7 px sobre una pista `rgba(255,255,255,0.08)` no se
-  ve; una cuota que viene de cero parece desaparecer. Ahora arranca en el 10 % (`rate.startPct`).
-- **Un texto en negrita mide más** que en normal: `100 % usado` en negrita son 78,9 px; con
-  `width: 80px` y `overflow: hidden` queda a 1,1 px del recorte. Se usa `min-width`.
-- **Regla:** la barra va en su propia línea a ancho completo (350 px); lo que aparece con datos
-  nuevos va junto al valor. Estado y cifras: [docs/historial.md](docs/historial.md#lo-último-la-barra-de-cada-cuota-ocupa-todo-el-ancho-de-la-tarjeta-2026-12-06).
+Movido a [docs/panel.md#la-barra-no-debe-ser-lo-único-elástico-de-la-fila-2026-12-06](docs/panel.md#la-barra-no-debe-ser-lo-único-elástico-de-la-fila-2026-12-06).
 
 ### El `target_commitish` de las releases publicadas (2026-12-06)
 
-- Medido en la API de GitHub: las releases que crea `scripts/release.js` llevan
-  `target_commitish` = el **SHA de 40 hex** del commit etiquetado (la regla `sameCode`, que lo
-  usaba para comparar el código de la estable con el de las betas, se eliminó: el canal `auto` ya
-  sigue el tipo de la versión instalada). Las betas históricas `v1.0.0-beta.0001..0010` **no** lo
-  traen: se publicaron con el nombre de la rama. Contexto: [docs/releases.md](docs/releases.md#canales).
+Movido a [docs/releases.md#el-target_commitish-de-las-releases-publicadas-2026-12-06](docs/releases.md#el-target_commitish-de-las-releases-publicadas-2026-12-06).
 
 ### El ancla del icono en Windows 11 (UI Automation) (2026-12-06)
 
-- Con la app **anclada** a la barra de tareas, el botón de la tarea
-  (`Taskbar.TaskListButtonAutomationPeer`, nombre «Usagia: …») sale **antes** que los botones de la
-  bandeja en el volcado de UI Automation; por eso antes se cogía ese y el panel se colocaba, y medía
-  el hover, sobre el botón anclado en vez de sobre el icono.
-- El icono de la bandeja es `SystemTray.NormalButton` con **el tooltip como nombre** (y ese nombre
-  queda **vacío** con el panel abierto, porque la app vacía el tooltip). La elección la hace
-  `hover.pickTrayIcon`, que solo admite botones de clase `SystemTray.*`; probada en
-  `scripts/test-local.js` con el volcado real.
+Movido a [docs/panel.md#el-ancla-del-icono-en-windows-11-ui-automation-2026-12-06](docs/panel.md#el-ancla-del-icono-en-windows-11-ui-automation-2026-12-06).
 
 ### `config.json` ilegible se respalda antes de escribir (2026-12-06)
 
-- Si el `config.json` de disco no se puede leer (JSON cortado a media escritura, o algo que no es un
-  objeto), la app arranca con los valores por defecto y, **antes de escribir encima**, lo copia a
-  `config.ilegible-<fecha>.json` (con sufijo `-2`, `-3`… si ya existe). Un fichero vacío o
-  inexistente no se copia. Antes de esto, la chincheta y el arrastre (que ahora guardan) podían
-  pisar un fichero roto con las cuentas y sus credenciales sin aviso.
+Movido a [docs/desarrollo.md#configjson-ilegible-se-respalda-antes-de-escribir-2026-12-06](docs/desarrollo.md#configjson-ilegible-se-respalda-antes-de-escribir-2026-12-06).
 
 ### Z-order del panel y detector de «tapado»: lo medido en Windows (2026-12-06)
 
-Medido con el Electron de Windows y una ventana real delante (WinForms, `notepad.exe`). Cómo se usa:
-[docs/panel.md](docs/panel.md); estado: [STATUS.md](STATUS.md).
-
-- **Una ventana `focusable:false` subida sin activar no se deja tapar** (2026-12-07, beta.0031): la
-  ventana del usuario sigue siendo la activa y Windows no reordena una ventana ya activa al hacer clic
-  en ella. Por eso el panel es ahora una ventana normal que se activa ([docs/panel.md](docs/panel.md));
-  las dos medidas siguientes son del modelo anterior, sin activar.
-- **`moveTop()` y `showInactive()` no pasan por delante de la ventana en primer plano de otra app.**
-  Lo que sí funciona sin chincheta es subir a topmost un instante, `moveTop` y soltar (`raiseOnce`).
-- **Con chincheta (topmost), `moveTop()` basta** para subir sobre otra ventana topmost.
-- **Una ventana lanzada como hijo de Electron no obtiene el primer plano**: las pruebas de z-order
-  deben lanzar la «otra app» desde la shell, no desde el proceso de Electron.
-- **PowerShell con `Add-Type` tarda ~430 ms en frío** (detector de tapado: 400-450 ms por clic).
-- **Contar procesos con un `-Command` que contiene el patrón se cuenta a sí mismo**: hay que excluir
-  `$PID`.
-- **`Get-Process notepad | Stop-Process` cierra TODOS los Bloc de notas** del usuario: no usarlo en
-  pruebas.
+Movido a [docs/panel.md#z-order-del-panel-y-detector-de-tapado-lo-medido-en-windows-2026-12-06](docs/panel.md#z-order-del-panel-y-detector-de-tapado-lo-medido-en-windows-2026-12-06).
 
 ### Actualizador: la plantilla NSIS no bloquea bajadas (2026-12-06)
 
-- La plantilla NSIS de **electron-builder 26.18.1** (leída, **no ejecutada**) no impide instalar una
-  versión inferior sobre una superior, así que «cambiar de canal y bajar» no necesita parche. Una
-  bajada real con el instalador está **sin verificar** (ver STATUS).
+Movido a [docs/releases.md#actualizador-la-plantilla-nsis-no-bloquea-bajadas-2026-12-06](docs/releases.md#actualizador-la-plantilla-nsis-no-bloquea-bajadas-2026-12-06).
 
 ## 6. El paquete (asar): el fallo que no se veía en desarrollo
 
-**Medido el 2026-11-15 en la v1.0.0-beta.2 publicada.** La app instalada
-**no mostraba la tarjeta** al pasar el ratón, y el exe seemed funcionar
-(arrancaba, tenía icono, la ventana de configuración abría). En desarrollo
-todo iba bien, porque `npm start` no empaqueta nada.
-
-Causa: `build.files` solo incluía `src/**` y `assets/**`. **La carpeta
-`scripts/` no viajaba en el paquete**, así que en la app instalada faltaban
-los tres scripts de PowerShell que la app ejecuta en tiempo de ejecución:
-
-| Script | Para qué | Sin él |
-|---|---|---|
-| `find-tray-icon.ps1` | localizar el icono de la bandeja | **la tarjeta nunca sale** (no hay ancla) |
-| `cred-read.ps1` | leer el Administrador de credenciales | Antigravity ponía *"sin credencial"* |
-| `get-claude-usage.ps1` | cuota real de Claude | Claude solo enseñaba las transcripciones locales |
-
-Arreglo (tres cosas, las tres hacen falta):
-
-1. `build.files` incluye `scripts/**/*`.
-2. `build.asarUnpack` incluye `scripts/**/*`: dentro de `app.asar` (que es un
-   *archivo* con sistema de ficheros virtual) PowerShell no puede ejecutar un
-   `.ps1`.
-3. `src/main/local/script-path.js` traduce la ruta `app.asar\...` a
-   `app.asar.unpacked\...` antes de pasársela a PowerShell. **Cuidado al
-   trocear la cadena**: el separador va después de `app.asar`, si no sale
-   `app.asar.unpackedscripts\...` y la comprobación de existencia falla en
-   silencio.
-
-Lo blinda `scripts/test-package.js`, que ejecuta el job `verify` del pipeline.
-
-**Trucos de pruebas que casi costan un diagnóstico falso:**
-
-- `ELECTRON_RUN_AS_NODE=1` estaba en el entorno del shell: Electron se
-  ejecutaba como Node y **no abría ninguna ventana**. El síntoma (proceso
-  vivo, sin ventanas) es el de "la app no pinta nada". Se ve enseguida en la
-  salida: `bad option: --preview` (lo dice Node, no Electron).
-- Las coordenadas del ratón de Windows son **lógicas**, y UI Automation
-  devuelve **físicas**. Con escalado 200 % hay que dividir entre 2, o el
-  puntero se va a la esquina de la pantalla.
-- Los scripts de PowerShell necesitan **PowerShell 7** (`pwsh`), no el 5.1.
-
-**La integridad del asar (medido el 2026-12-07 con la 0036 instalada).** El fusible
-`EnableEmbeddedAsarIntegrityValidation` está activo en el binario publicado
-(`scripts/check-fuses.js` lo comprueba) y el `app.asar` lleva su manifiesto de
-integridad en la cabecera (el JSON con los `sha256` de cada fichero). Dos detalles
-que no se ven y que hay que saber:
-
-- **La firma cubre la CABECERA del asar, no todo el fichero.** `app-builder-lib`
-  hashea solo la cabecera (`asar/integrity.js` → `hashHeader`). Cambiar un byte del
-  *contenido* (los assets) **no** rompe nada; cambiar la cabecera **sí**:
-  Electron aborta con `FATAL: Integrity check failed for asar archive entry '<header>'`.
-  Para probarlo de verdad hay que tocar la cabecera, no un asset.
-- El hash va incrustado en el `.exe`, **no** en el `app.asar`: es el SHA-256 de la
-  cabecera, así que no aparece al hashear el asar entero (el `sha256` del fichero
-  completo no está en ninguna parte del ejecutable).
+Movido a [docs/app-instalada.md#el-paquete-asar-el-fallo-que-no-se-veía-en-desarrollo](docs/app-instalada.md#el-paquete-asar-el-fallo-que-no-se-veía-en-desarrollo).
 
 ## 7. Conducir la app instalada desde un guion (2026-12-07)
 
-Para comprobar la app **instalada** en marcha hace falta mover el ratón y el teclado de
-verdad. Lo que funcionó, con la app en `%LOCALAPPDATA%\Programs\Usagia`:
-
-- **Ratón y teclado:** `SetCursorPos` + `mouse_event` (y `keybd_event` para escribir).
-  La sesión tiene que ser la interactiva (aquí la 1): en la 0 no hay escritorio.
-- **Capturas:** `.NET Graphics.CopyFromScreen` de la pantalla virtual. Lo que se ve en
-  la banda de iconos o en el panel se lee de la captura; el **texto flotante** no (lo
-  dibuja el shell por encima), pero **UI Automation** lo devuelve como nombre
-  accesible del botón de la bandeja.
-- **Ventanas de la app:** `EnumWindows` filtrando por PID; hay que distinguir la
-  ventana del panel (`titulo == 'Usagia'`) de la de Configuración y de las de Chromium
-  (`Chrome_WidgetWin_0`), que también cuelgan del mismo proceso.
-
-**Tres trampas que hacen perder tiempo:**
-
-- **El icono de la bandeja se mueve** cuando otro icono desaparece (cerrar una app):
-  hay que releer `scripts\find-tray-icon.ps1` antes de cada clic.
-- **Con el panel abierto, el nombre del icono de la bandeja sale VACÍO.** Es por
-  diseño (`main.js`: el tooltip nativo se vacía para no tapar los botones del panel),
-  así que entonces el icono se reconoce por su posición, no por su nombre.
-- **El detector de «panel tapado» (`scripts\panel-covered.ps1`) necesita la ventana por
-  delante en el z-order**, no solo encima: una ventana *siempre encima* tapa al panel
-  aunque la app lo suba.
-
-**El watchdog deja rastro en `crash.log`** y `watchdog.running` **se queda a propósito**
-tras una muerte brusca (es lo que le dice al guardián que no hubo cierre ordenado).
-Al arrancar a mano, la cuenta se reinicia y queda la línea «la sesion anterior termino
-sin cerrarse (y no se relanzo)».
-
-**`scripts/release.js` llama a la API de GitHub y solo se autentica si tiene
-`GITHUB_TOKEN`** (`release.js`: `const TOKEN = process.env.GITHUB_TOKEN || ...`). Sin la
-variable, la llamada sale **sin autenticar** y desde una IP compartida se come el cupo:
-falla con `403 API rate limit exceeded` y el `--dry-run` no enseña el changelog. Con el
-token del gestor de credenciales en `$env:GITHUB_TOKEN` va bien. El pipeline no lo
-sufriría (ya trae `GITHUB_TOKEN`), pero el checklist de la fusión, sí.
+Movido a [docs/app-instalada.md#conducir-la-app-instalada-desde-un-guion-2026-12-07](docs/app-instalada.md#conducir-la-app-instalada-desde-un-guion-2026-12-07).
 
 ## 8. Publicar la estable: el job `commits` mira el rango ENTERO del push
 
-**Medido el 2026-12-08 al publicar la v1.1.0.** Al fusionar `beta` en `main` y empujar,
-el job `commits` **falló** y no se publicó nada. La causa no fue el código: el job
-comprueba **el rango del push**, y el push de la estable lleva **todos** los commits
-nuevos de golpe (los 186 que separan `main` del `v1.0.0`), no solo los últimos.
-
-De esos 186, **cinco** tienen mensajes que commitlint no acepta:
-
-| Regla | Nivel | Cuántos | Qué es |
-|---|---|---|---|
-| `header-max-length` (120) | **2 = error** | 2 | Cabeceras de 122 y 135 caracteres |
-| `footer-max-line-length` (120) | 1 = aviso | 3 | Pies de línea larga |
-
-Con un error, `@commitlint/cli@21.3.0` sale con **rc=1** y el job para la cadena: sin
-`commits` no hay `verify`, ni `release`, ni `build-windows`.
-
-**Por qué no se rompen esos commits:** son del historial ya publicado (los beta los
-validaron con rangos pequeños, y el propio `commitlint.yml` dice que pasar el historial
-entero «haría fallar por commits de antes de que la regla existiera»). **No se
-reescribe el historial publicado**, así que el arreglo va por delante:
-
-1. Un commit `docs:` en `beta` (no publica release) que documente el hallazgo.
-2. `git switch main && git merge --ff-only beta && git push origin main`: el `before` de
-   ese push es el `main` anterior, así que **el rango pasa a ser solo ese commit** y el
-   job pasa.
-3. La versión y el changelog **no cambian**: los decide `scripts/release.js` desde
-   `v1.0.0..HEAD` (la release anterior), no desde el rango del push. `base` = 1.1.0 por
-   los `feat:`, tag = `v1.1.0`, 77 cambios.
-
-Ojo con `footer-max-line-length`: es nivel 1 (aviso) y **también** hace salir al CLI con
-rc=1, así que un pie largo basta para tumbar el job.
+Movido a [docs/releases.md#publicar-la-estable-el-job-commits-mira-el-rango-entero-del-push](docs/releases.md#publicar-la-estable-el-job-commits-mira-el-rango-entero-del-push).
 
 ## 9. Guiones sueltos que ya funcionan
 
-```bash
-node scripts/antigravity-quota.mjs                       # cuota de Antigravity (JSON + resumen)
-pwsh -File scripts/Get-AntigravityQuota.ps1               # lo mismo en PowerShell
-pwsh -File scripts/get-claude-usage.ps1 -Json             # cuota de Claude
-pwsh -File scripts/get-deepseek-balance.ps1 -Json         # saldo y gasto de DeepSeek
-node scripts/check-antigravity-inference.js               # comprueba que Antigravity NO genera (429/403)
-npm run probe                                             # los cuatro proveedores desde la app
-node scripts/test-accounts.js                             # pruebas del modelo de cuentas
-node scripts/test-package.js                              # pruebas del paquete (scripts desempaquetados)
-npm run preview:settings                                  # captura de la ventana de configuración
-```
+Movido a [docs/app-instalada.md#guiones-sueltos-que-ya-funcionan](docs/app-instalada.md#guiones-sueltos-que-ya-funcionan).
 

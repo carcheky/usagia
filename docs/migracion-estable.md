@@ -283,7 +283,7 @@ canal `stable`, la tarjeta la ofrece y al cerrar se instala.
 - *`commits`/`verify` en rojo*: no se ha publicado nada. Arreglar en `beta` y repetir el paso 2
   (otro fast-forward). **Ojo**: al publicar la estable el rango del push es *todo* el
   historial nuevo y el job ve commits antiguos con la cabecera o el pie largos: se resuelve
-  con un commit `docs:` en `beta` y otro fast-forward. Ver [FINDINGS.md §8](../FINDINGS.md#8-publicar-la-estable-el-job-commits-mira-el-rango-entero-del-push).
+  con un commit `docs:` en `beta` y otro fast-forward. Ver [releases.md § Publicar la estable](releases.md#publicar-la-estable-el-job-commits-mira-el-rango-entero-del-push).
 - *`release` creada pero `build-windows` en rojo*: la release existe sin binarios (los
   actualizadores no avisan sin asset). Relanzar solo el job que falló:
   `Invoke-RestMethod -Method Post -Headers $h -Uri "$api/actions/runs/<id>/rerun-failed-jobs"`.

@@ -32,6 +32,7 @@
 | [desarrollo.md](desarrollo.md) | Arrancar desde el código, cascada de credenciales, esquema de `config.json`, cómo añadir un proveedor, estructura, empaquetado | Al tocar el código de la app o un proveedor | ~3 k · corto |
 | [panel.md](panel.md) | Detalles finos del panel: abrir/cerrar, subirlo si está tapado, chincheta, animación, recolocación | Al tocar el comportamiento del panel | ~1 k · corto |
 | [releases.md](releases.md) | Cómo se publican las versiones (pipeline), qué binario se actualiza solo, qué pasa si la instalación falla, canales | Al tocar el pipeline o depurar una actualización | ~1,5 k · corto |
+| [app-instalada.md](app-instalada.md) | El paquete (asar, fusibles, scripts desempaquetados), cómo conducir la app instalada desde un guion y guiones sueltos | Al tocar el empaquetado o comprobar la app instalada | ~2 k · corto |
 | [sesiones-y-modelos.md](sesiones-y-modelos.md) | Cómo se coordinan varias sesiones en el repo, cuándo y cómo se traspasa, cómo se comprueba la cuota y qué modelo usar para cada tarea | Al trabajar con otra sesión a la vez, al traspasar o al delegar en subagentes | ~1,5 k · corto |
 | [scripts/AGENTS.md](../scripts/AGENTS.md) | Qué fija cada suite `scripts/test-*.js`, cuándo tocarla y cómo añadir una; PowerShell y borrado; reglas de `scripts/release.js` | Al añadir, tocar o buscar una prueba, o al tocar scripts o el pipeline | ~2 k · corto |
 | [AGENTS.md](../AGENTS.md) | Reglas de trabajo: ramas, releases, pruebas, coordinación entre sesiones | Antes de commitear, tocar el pipeline o compartir ficheros | ~3 k |

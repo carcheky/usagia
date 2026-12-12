@@ -263,3 +263,15 @@ scripts/             scripts de PowerShell/Node auxiliares
   `watchdog.json`. Cerrar a propósito no relanza nada. Todo queda en `crash.log`
   con el motivo y el intento. Semántica fina: [FINDINGS.md](../FINDINGS.md); origen: AUD-07
   de [auditoria-2026-12-07.md](auditoria-2026-12-07.md).
+
+## Hallazgos de la configuración guardada
+
+> Movido desde `FINDINGS.md` §5.
+
+### `config.json` ilegible se respalda antes de escribir (2026-12-06)
+
+- Si el `config.json` de disco no se puede leer (JSON cortado a media escritura, o algo que no es un
+  objeto), la app arranca con los valores por defecto y, **antes de escribir encima**, lo copia a
+  `config.ilegible-<fecha>.json` (con sufijo `-2`, `-3`… si ya existe). Un fichero vacío o
+  inexistente no se copia. Antes de esto, la chincheta y el arrastre (que ahora guardan) podían
+  pisar un fichero roto con las cuentas y sus credenciales sin aviso.

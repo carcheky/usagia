@@ -32,14 +32,19 @@ const leer = (p) => fs.readFileSync(p, 'utf8').replace(/\r\n/g, '\n');
 /** Ruta relativa al repo, con barras hacia adelante. */
 const rel = (p) => path.relative(repo, p).split(path.sep).join('/');
 
-/** Secciones H2 de un fichero, con su linea. */
+/** Ficheros cuyo indice lista tambien los H3 (el titulo lleva ###  delante). */
+const CON_H3 = ['FINDINGS.md'];
+const conH3 = (fichero) => CON_H3.includes(path.basename(fichero));
+
+/** Secciones H2 (y H3 si el fichero lo pide) de un fichero, con su linea. */
 function secciones(fichero) {
   const out = [];
+  const re = conH3(fichero) ? /^(###?)\s+(.*)$/ : /^(##)\s+(.*)$/;
   leer(fichero)
     .split(/\r?\n/)
     .forEach((l, i) => {
-      const m = /^##\s+(.*)$/.exec(l);
-      if (m) out.push({ titulo: m[1].trim(), linea: i + 1 });
+      const m = re.exec(l);
+      if (m) out.push({ titulo: (m[1] === '###' ? '### ' : '') + m[2].trim(), linea: i + 1 });
     });
   return out;
 }
@@ -92,7 +97,7 @@ if (argIndex > -1 || argFix > -1) {
       const ini = texto.indexOf(MARCA_INI);
       const fin = texto.indexOf(MARCA_FIN) + MARCA_FIN.length;
       const nuevo = texto.slice(0, ini) + tabla + texto.slice(fin);
-      const nuevaTabla = tablaIndiceTemporal(nuevo);
+      const nuevaTabla = tablaIndiceTemporal(nuevo, abs);
       if (nuevaTabla === tabla) {
         texto = nuevo;
         break;
@@ -109,11 +114,12 @@ if (argIndex > -1 || argFix > -1) {
 }
 
 /** La tabla de indice que tendra un texto dado (para iterar hasta cuadrar). */
-function tablaIndiceTemporal(texto) {
+function tablaIndiceTemporal(texto, fichero) {
   const filas = [];
+  const re = conH3(fichero) ? /^(###?)\s+(.*)$/ : /^(##)\s+(.*)$/;
   texto.split(/\r?\n/).forEach((l, i) => {
-    const m = /^##\s+(.*)$/.exec(l);
-    if (m) filas.push(`| ${m[1].trim()} | ${i + 1} |`);
+    const m = re.exec(l);
+    if (m) filas.push(`| ${m[1] === '###' ? '### ' : ''}${m[2].trim()} | ${i + 1} |`);
   });
   return [MARCA_INI, '| Sección | Línea |', '|---|---|', ...filas, MARCA_FIN].join('\n');
 }
@@ -191,3 +197,4 @@ console.log(`  PEOR caso: ${Math.min(...CASOS.map(([, b, c]) => ((b - c) / b) * 
 
 // ------------------------------------------------------------------ exportado
 module.exports = { secciones, tablaIndice, indiceDe, tok, MARCA_INI, MARCA_FIN };
+

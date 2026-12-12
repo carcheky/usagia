@@ -108,7 +108,7 @@ pasó entera (ver la sección de abajo) y la estable está publicada.
   reescribe el historial publicado: el arreglo es ir por delante con un commit `docs:` y
   otro fast-forward, con lo que el rango pasa a ser ese commit. La versión y el changelog
   no cambian (los decide `release.js` desde `v1.0.0..HEAD`): `v1.1.0` y 77 cambios.
-  El detalle y los comandos, en [FINDINGS.md §8](FINDINGS.md#8-publicar-la-estable-el-job-commits-mira-el-rango-entero-del-push)
+  El detalle y los comandos, en [releases.md § Publicar la estable](docs/releases.md#publicar-la-estable-el-job-commits-mira-el-rango-entero-del-push)
   y en el checklist de [docs/migracion-estable.md §8](docs/migracion-estable.md#8-checklist-para-quien-fusiona-el-usuario).
 - **Un fallo del checklist, corregido**: el `PATCH` de las notas de la release se hacía por
   *tag* (`/releases/tags/<tag>`), que solo admite GET y DELETE → **404**. Va por **id**.

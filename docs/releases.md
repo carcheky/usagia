@@ -1,7 +1,7 @@
 # Releases y actualizaciones
 
 > **Para quién:** quien toca el pipeline, publica versiones o depura una actualización que no se instala.
-> **Responde a:** cómo se numeran y publican las versiones, qué binario se actualiza solo y cómo, y qué hace la app cuando la instalación falla.
+> **Responde a:** cómo se numeran y publican las versiones, qué binario se actualiza solo y cómo, y qué hace la app cuando la instalación falla, más lo medido del pipeline y de las releases.
 > **Verificado:** 2026-12-07 · integridad de la actualización (manifiesto firmado y clave fijada, AUD-02) probada en `test-updates.js`, `test-main.js` y `test-release.js`.
 > **No cubre:** las reglas de ramas y commits (están en [AGENTS.md](../AGENTS.md)) ni el uso de la app (en el [README](../README.md)).
 
@@ -163,3 +163,86 @@ commit); con el canal por tipo ya no se alcanza y se eliminó.
   electron-builder (`app-builder-lib` 26.18.1, `templates/nsis`) no tiene ninguna
   comprobación de versión: desinstala la anterior e instala encima. Comprobado leyendo
   la plantilla y por pruebas; **no** con un instalador real (ver `STATUS.md`).
+
+## Hallazgos medidos del pipeline y las releases
+
+> Movido desde `FINDINGS.md` (era de pipeline, no de cuotas); fechas propias en cada apartado.
+
+### `softprops/action-gh-release` CREA la release si no la encuentra (2026-12-06)
+
+- Si la release del tag no existe cuando la acción adjunta los binarios, **la crea con sus
+  valores por defecto** (`prerelease: false`, `target_commitish` sin poner), pisando lo que había
+  puesto `scripts/release.js`. Por eso la `v1.0.0-beta.0023` salió como estable.
+- Por eso los assets se suben con la API (`scripts/upload-assets.js`), que falla si la release
+  no existe, es borrador, o su `prerelease`/`target` no cuadran. Detalle en
+  [historial.md](historial.md#lo-último-la-release-ya-no-se-crea-con-los-valores-por-defecto-2026-12-06).
+
+### El `target_commitish` de las releases publicadas (2026-12-06)
+
+- Medido en la API de GitHub: las releases que crea `scripts/release.js` llevan
+  `target_commitish` = el **SHA de 40 hex** del commit etiquetado (la regla `sameCode`, que lo
+  usaba para comparar el código de la estable con el de las betas, se eliminó: el canal `auto` ya
+  sigue el tipo de la versión instalada). Las betas históricas `v1.0.0-beta.0001..0010` **no** lo
+  traen: se publicaron con el nombre de la rama. Contexto: [releases.md](releases.md#canales).
+
+### Actualizador: la plantilla NSIS no bloquea bajadas (2026-12-06)
+
+- La plantilla NSIS de **electron-builder 26.18.1** (leída, **no ejecutada**) no impide instalar una
+  versión inferior sobre una superior, así que «cambiar de canal y bajar» no necesita parche. Una
+  bajada real con el instalador está **sin verificar** (ver STATUS).
+
+### Publicar la estable: el job `commits` mira el rango ENTERO del push
+
+**Medido el 2026-12-08 al publicar la v1.1.0.** Al fusionar `beta` en `main` y empujar,
+el job `commits` **falló** y no se publicó nada. La causa no fue el código: el job
+comprueba **el rango del push**, y el push de la estable lleva **todos** los commits
+nuevos de golpe (los 186 que separan `main` del `v1.0.0`), no solo los últimos.
+
+De esos 186, **cinco** tienen mensajes que commitlint no acepta:
+
+| Regla | Nivel | Cuántos | Qué es |
+|---|---|---|---|
+| `header-max-length` (120) | **2 = error** | 2 | Cabeceras de 122 y 135 caracteres |
+| `footer-max-line-length` (120) | 1 = aviso | 3 | Pies de línea larga |
+
+Con un error, `@commitlint/cli@21.3.0` sale con **rc=1** y el job para la cadena: sin
+`commits` no hay `verify`, ni `release`, ni `build-windows`.
+
+**Por qué no se rompen esos commits:** son del historial ya publicado (los beta los
+validaron con rangos pequeños, y el propio `commitlint.yml` dice que pasar el historial
+entero «haría fallar por commits de antes de que la regla existiera»). **No se
+reescribe el historial publicado**, así que el arreglo va por delante:
+
+1. Un commit `docs:` en `beta` (no publica release) que documente el hallazgo.
+2. `git switch main && git merge --ff-only beta && git push origin main`: el `before` de
+   ese push es el `main` anterior, así que **el rango pasa a ser solo ese commit** y el
+   job pasa.
+3. La versión y el changelog **no cambian**: los decide `scripts/release.js` desde
+   `v1.0.0..HEAD` (la release anterior), no desde el rango del push. `base` = 1.1.0 por
+   los `feat:`, tag = `v1.1.0`, 77 cambios.
+
+Ojo con `footer-max-line-length`: es nivel 1 (aviso) y **también** hace salir al CLI con
+rc=1, así que un pie largo basta para tumbar el job.
+
+### El botón de instalar de Configuración y la firma del manifiesto
+
+> Movido desde `FINDINGS.md` §5.
+
+- **El botón de instalar de la ventana de configuración solo sale si hay algo
+  listo.** El estado de la actualización vive en el proceso principal
+  (`updateState` en `src/main/main.js`: `idle` | `available` | `downloading` |
+  `ready` | `installing` | `error`) y la ventana lo recibe en su `snapshot()`
+  (`settings.register({ updateState })`). Con `ready` el botón sale activo; con
+  `downloading` sale desactivado y con el progreso; en los demás casos no sale y
+  se dice qué pasa (la versión disponible o el motivo del fallo). Ojo: si el
+  binario **no se puede actualizar solo** (portable, `.deb` o desarrollo) el
+  botón sale pero deshabilitado; en ese caso la fase `ready` no llega a darse,
+  porque la descarga solo arranca si `autoUpdateSupport().ok`.
+- **Una actualización solo se instala si su manifiesto viene firmado** (AUD-02).
+  Medido el 2026-12-07 en el `updater\update.log` de este equipo: con la **0035**
+  (que aún no tenía el arreglo `9e9c7b1`), cambiar el canal a «Estable» **bajó el
+  instalador de la v1.0.0** sin comprobar nada («canal stable: bajada
+  1.1.0-beta.0032 -> 1.0.0» y luego «bajando Usagia-Setup-1.0.0-win-x64.exe»), y la
+  v1.0.0 no lleva `checksums.txt`. Desde la **0036**, el cambio de canal **no ofrece**
+  una versión sin manifiesto firmado: se validan `checksums.txt` y su `.sig` con la
+  clave fijada antes de ofrecer, y si no valen no se descarga nada.
