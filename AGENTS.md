@@ -86,7 +86,7 @@ soporte de código sigue). Detalle en [docs/releases.md](docs/releases.md).
 - **La app no debe morir en silencio**: hay dos watchdogs (`scripts/run.js` en
   desarrollo, `src/main/watchdog.js` en la app instalada; recargan el renderer
   caído y relanzan como mucho 3 veces en 15 min, todo en `crash.log`). Detalle y
-  motivo: AUD-07 de [docs/auditoria-2026-12-07.md](docs/auditoria-2026-12-07.md).
+  motivo: [docs/desarrollo.md](docs/desarrollo.md#notas-y-límites) y AUD-07 de [docs/auditoria-2026-12-07.md](docs/auditoria-2026-12-07.md).
 - **Scripts de PowerShell (también los de pruebas): `$ErrorActionPreference='Stop'`**, y
   nunca se borra a partir de una variable sin comprobar antes que no está vacía y que
   apunta dentro de la carpeta temporal propia. (El 2026-12-07 un
@@ -114,7 +114,7 @@ soporte de código sigue). Detalle en [docs/releases.md](docs/releases.md).
 > el commit.
 
 `npm test` es lo que ejecuta el job `verify`: **nada se publica si una suite falla**.
-Tabla de suites y cómo añadir una: docs/tabla-suites.md ([enlace](docs/tabla-suites.md)).
+Tabla de suites y cómo añadir una: [scripts/AGENTS.md](scripts/AGENTS.md).
 No cubre colocación de ventana, sondeo del icono por UI Automation, `.ps1` ni el
 arranque real de Electron: si los tocas, `npm run preview` y una pasada a mano.
 
@@ -147,4 +147,4 @@ Traspaso, cuota, subagentes baratos y modelos: [docs/sesiones-y-modelos.md](docs
 
 - Índice y método de documentación: [docs/README.md](docs/README.md) · Pipeline y canales: [docs/releases.md](docs/releases.md)
 - Sesiones, traspasos y modelos: [docs/sesiones-y-modelos.md](docs/sesiones-y-modelos.md)
-- Tabla de suites y cómo añadir una: [docs/tabla-suites.md](docs/tabla-suites.md)
+- Reglas por carpeta (la tabla de suites está en `scripts/AGENTS.md`): [src/main/AGENTS.md](src/main/AGENTS.md) · [scripts/AGENTS.md](scripts/AGENTS.md) · [src/renderer/AGENTS.md](src/renderer/AGENTS.md)

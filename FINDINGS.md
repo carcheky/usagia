@@ -687,7 +687,7 @@ la tarjeta o *Configuración…* en el menú del icono) donde se gestionan las
   puesto `scripts/release.js`. Por eso la `v1.0.0-beta.0023` salió como estable.
 - Por eso los assets se suben con la API (`scripts/upload-assets.js`), que falla si la release
   no existe, es borrador, o su `prerelease`/`target` no cuadran. Detalle en
-  [STATUS.md](STATUS.md#lo-último-la-release-ya-no-se-crea-con-los-valores-por-defecto-2026-12-06).
+  [docs/historial.md](docs/historial.md#lo-último-la-release-ya-no-se-crea-con-los-valores-por-defecto-2026-12-06).
 
 ### El preview no anima nada (2026-12-06)
 
@@ -716,7 +716,7 @@ la tarjeta o *Configuración…* en el menú del icono) donde se gestionan las
 - **Un texto en negrita mide más** que en normal: `100 % usado` en negrita son 78,9 px; con
   `width: 80px` y `overflow: hidden` queda a 1,1 px del recorte. Se usa `min-width`.
 - **Regla:** la barra va en su propia línea a ancho completo (350 px); lo que aparece con datos
-  nuevos va junto al valor. Estado y cifras: [STATUS.md](STATUS.md#lo-último-la-barra-de-cada-cuota-ocupa-todo-el-ancho-de-la-tarjeta-2026-12-06).
+  nuevos va junto al valor. Estado y cifras: [docs/historial.md](docs/historial.md#lo-último-la-barra-de-cada-cuota-ocupa-todo-el-ancho-de-la-tarjeta-2026-12-06).
 
 ### El `target_commitish` de las releases publicadas (2026-12-06)
 

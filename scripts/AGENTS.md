@@ -49,4 +49,4 @@ Pruebas, pipeline de releases y utilidades. Las reglas generales están en el AG
 
 ## Sin cobertura automática
 
-Los `.ps1`, el lanzamiento real de Electron desde `run.js` y `card.position` se comprueban con la app en marcha (`npm run preview`).
+Los `.ps1`, el lanzamiento real de Electron desde `run.js`, `card.position` y el sondeo del icono por UI Automation en Windows real (su **elección** sí está probada: `hover.pickTrayIcon`) se comprueban con la app en marcha (`npm run preview`).

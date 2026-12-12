@@ -255,3 +255,11 @@ scripts/             scripts de PowerShell/Node auxiliares
   `src/main/local/script-path.js`. Sin eso, la app instalada arranca pero no
   localiza el icono (el panel no se coloca junto a él). Lo comprueba
   `npm run test:package`, que corre en el job `verify` del pipeline.
+- **Watchdogs** (que la app no muera en silencio): en desarrollo, `scripts/run.js`
+  (el lanzador de `npm start`, que no se empaqueta); en la app instalada,
+  `src/main/watchdog.js`. Si se cae el renderer de una ventana, la recargan; si el
+  proceso principal falla o muere, relanzan la app (un guardián de PowerShell oculto
+  cubre la muerte de golpe). Como mucho **3 relanzamientos en 15 min**, contados en
+  `watchdog.json`. Cerrar a propósito no relanza nada. Todo queda en `crash.log`
+  con el motivo y el intento. Semántica fina: [FINDINGS.md](../FINDINGS.md); origen: AUD-07
+  de [auditoria-2026-12-07.md](auditoria-2026-12-07.md).
