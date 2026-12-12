@@ -50,7 +50,8 @@ Todo ocurre en `.github/workflows/release.yml`:
 `commits` (commitlint) → `verify` (lint + humo + tests) → `release`
 (`scripts/release.js`: numera, redacta el changelog y crea la release) →
 `build-windows` + `build-linux` (electron-builder y adjuntar los binarios a
-la release)
+la release; `build-linux` está con `if: false`: **sin binario Linux publicado**,
+decisión del 2026-12-06, el soporte de código sigue)
 
 El linter (`npm run lint`) se ejecuta **antes** de las pruebas: si hay
 errores de ESLint, el pipeline falla sin llegar a ejecutar los tests.
@@ -75,8 +76,10 @@ git switch main && git merge --ff-only beta && git push origin main   # -> Relea
   proveedor + un nombre + su credencial + su interruptor, y puede haber
   **varias del mismo proveedor** (una por cuenta de IA). El id de la cuenta es
   la clave de los resultados y de las cachés: si añades un proveedor que
-  cachea (Claude, Antigravity), **cachea por `ctx.instance.id`**, o la
-  respuesta de una cuenta se le servirá a otra.
+  cachea (Claude, Antigravity), **cachea por `ctx.instance.id`** (Claude) o por
+  algo que sea único de cada cuenta (Antigravity cachea el `access_token` por
+  `refresh_token`, `antigravity.js:89`, igual de seguro), o la respuesta de una
+  cuenta se le servirá a otra.
 - **La cuota de Claude solo se consulta con un token OAuth** (`sk-ant-oat…`).
   Una clave API (`sk-ant-api…`) no vale: la app la descarta y lo avisa en la
   nota de la tarjeta, para que no tapee la sesión local.
@@ -150,6 +153,7 @@ ver `scripts/test-lib.js`). Tarda un segundo. Es lo que ejecuta el job
 | `test-migracion.js` + `test-migracion-main.js` | La migración desde la estable v1.0.0: leen y convierten `config.json` **reales** de la v1.0.0 (`scripts/fixtures/v1.0.0/`), incluido un `config.json` ilegible que se respalda en `config.ilegible-*.json` antes de escribir | Al tocar `config.js` (migración), el esquema de `config.json` o al publicar una estable |
 | `test-renderer.js` | `src/renderer/card.js` con un DOM mínimo: sin barra sin porcentaje, barra llena con lo consumido (saldo al revés), reinicio junto a su barra, punto con el tono de la cuota, `+N más`, `max-height`, pie | Al tocar la tarjeta |
 | `test-release.js` | `scripts/release.js`: clasificación de commits, qué publica, versión base, numeración `beta.NNNN`, changelog | Al tocar el pipeline de releases |
+| `test-upload-assets.js` | `scripts/upload-assets.js` (adjuntar artefactos a la release que **ya existe**, con `fetch` simulado): la release debe conservar `prerelease` y apuntar al commit etiquetado (no a `main`, lo que rompió la beta.0023), no se comprueba el target si el commit no se sabe, sube los assets que casan con los patrones (`*` y `?`), falla sin artefactos o sin token/tag, y si el asset ya estaba lo borra y lo vuelve a subir. No crea releases: si la del tag no existe, falla | Al tocar `scripts/upload-assets.js` o el paso de subida del pipeline |
 | `test-updates.js` | `src/main/updates.js`: parseo y comparación de versiones (semver y betas), canales `auto`/`stable`/`beta`, qué es "más nueva", el canal por tipo (`auto` sigue a la instalada) y el cambio de canal con bajada (`checkChannelSwitch`), búsqueda con `fetch` simulado y errores de red | Al tocar la búsqueda de actualizaciones o los canales |
 | `test-package.js` | `build.files`/`asarUnpack`: los `.ps1` viajan desempaquetados, el renderer va en el paquete | Al tocar `package.json` → `build` |
 | `test-docs.js` | Documentación: enlaces relativos vivos, todo documento de `docs/` enlazado desde `docs/README.md`, cabecera (`Para quién`/`Responde a`/`Verificado`), tope de 300 líneas (el historial exento), índice de secciones al día en `STATUS.md`/`FINDINGS.md` y **cobertura de recetas** (toda tarea del README tiene fila) | Al añadir o mover documentos, al cambiar un título enlazado desde otro sitio, o al añadir una sección al README |

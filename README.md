@@ -22,7 +22,8 @@ Funciona en **Windows** y **Linux**.
 2. Descarga el instalador de tu sistema:
    - **Windows**: el que se llama `Usagia-Setup-…-win-x64.exe`. Hay también una
      versión *portable* que no se instala, pero esa no se actualiza sola.
-   - **Linux**: el `.AppImage` (se actualiza solo) o el `.deb`.
+   - **Linux**: sin binario publicado (decisión del 2026-12-06); el soporte sigue en
+     el código y se puede compilar desde las fuentes.
 3. Ábrelo. La primera vez la app aparece directamente en la bandeja.
 
 **¿Estable o beta?** Las versiones marcadas como *Pre-release* son betas: traen
@@ -120,8 +121,8 @@ Si dejas un campo vacío, se queda el valor que tenía.
 
 ## Actualizaciones
 
-Con el instalador de Windows o el AppImage de Linux, **Usagia se actualiza
-sola**: baja la versión nueva en segundo plano y la instala al cerrarla. Si no
+Con el instalador de Windows (o el AppImage de Linux, hoy sin binario publicado:
+decisión del 2026-12-06), **Usagia se actualiza sola**: baja la versión nueva en segundo plano y la instala al cerrarla. Si no
 quieres esperar, el aviso del panel tiene un botón para instalarla ya.
 
 - **Betas solo avisan de betas; estables solo de estables.** En *Automático*,
