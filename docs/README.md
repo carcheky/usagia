@@ -32,6 +32,8 @@
 | [desarrollo.md](desarrollo.md) | Arrancar desde el código, cascada de credenciales, esquema de `config.json`, cómo añadir un proveedor, estructura, empaquetado | Al tocar el código de la app o un proveedor | ~3 k · corto |
 | [panel.md](panel.md) | Detalles finos del panel: abrir/cerrar, subirlo si está tapado, chincheta, animación, recolocación | Al tocar el comportamiento del panel | ~1 k · corto |
 | [releases.md](releases.md) | Cómo se publican las versiones (pipeline), qué binario se actualiza solo, qué pasa si la instalación falla, canales | Al tocar el pipeline o depurar una actualización | ~1,5 k · corto |
+| [sesiones-y-modelos.md](sesiones-y-modelos.md) | Cómo se coordinan varias sesiones en el repo, cuándo y cómo se traspasa, cómo se comprueba la cuota y qué modelo usar para cada tarea | Al trabajar con otra sesión a la vez, al traspasar o al delegar en subagentes | ~1,5 k · corto |
+| [tabla-suites.md](tabla-suites.md) | Qué fija cada suite scripts/test-*.js, cuándo tocarla y cómo añadir una *(provisional: pasará a scripts/AGENTS.md)* | Al añadir, tocar o buscar una prueba | ~2 k · corto |
 | [AGENTS.md](../AGENTS.md) | Reglas de trabajo: ramas, releases, pruebas, coordinación entre sesiones | Antes de commitear, tocar el pipeline o compartir ficheros | ~3 k |
 | [STATUS.md](../STATUS.md) | Qué está publicado, qué está a medias, qué toca después *(caduca: mirar la fecha)* | Al retomar el repo o antes de tocar algo reservado | ~8 k · **por secciones** |
 | [FINDINGS.md](../FINDINGS.md) | Endpoints, credenciales y semántica de cada proveedor; cifras medidas *(fuente única de verdad)* | Al tocar un proveedor, una cuota o una credencial | ~7,4 k · por secciones |
