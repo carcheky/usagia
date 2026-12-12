@@ -55,7 +55,7 @@ ha comprobado con la app en marcha.
 | M-2 | alta | [V] | `src/main/config.js:359` | `config.json` se escribe sin escritura atómica: escribir a `.tmp` y renombrar, y avisar si al leer el JSON resulta ilegible |
 | M-3 | alta | [V] | `src/main/main.js:1548-1555`, `src/main/watchdog.js:184-185` | Si `startWatchdog`/`createCard`/`createTray`/`startTimers` lanzan, el proceso queda vivo, invisible y con el bloqueo de instancia única: `try/catch` con `crashLog.note` y `app.exit(1)` |
 | M-4 | media | [V] | `src/main/update-install.js:196-296`, `src/main/main.js:441` | La descarga del actualizador no tiene tiempo de espera: temporizador de inactividad de 60 s con `abort` y fallo |
-| M-5 | media | [V] | `README.md:25`, `:123` · `.github/workflows/release.yml:284` | Linux se sigue anunciando pero `build-linux` está en `if: false` desde el 2026-12-06: documentar «sin binario publicado (decisión del 2026-12-06)» |
+| M-5 | media | [V] · **resuelto** `55fcbc5` | `README.md:25`, `:123` · `.github/workflows/release.yml:284` | Linux se sigue anunciando pero `build-linux` está en `if: false` desde el 2026-12-06: documentar «sin binario publicado (decisión del 2026-12-06)» |
 | B-1 | baja | [S] | `src/main/update-install.js:391-392` | `installAppImage` cruza sistemas de ficheros con `renameSync` (EXDEV): caer a copiar + desenlazar |
 | B-2 | baja | [V] | `.github/workflows/release.yml:276`, `src/main/updates.js:264` | Un cliente puede ver la release «lista» antes de que se suban `checksums.txt` y `.sig`: la comprobación de assets no espera al manifiesto firmado |
 | B-3 | baja | [V] | `src/main/watchdog.js:156-158` | Tras el tope de relanzamientos sigue instalado el `uncaughtException`: registrar y salir limpio |
@@ -65,8 +65,8 @@ ha comprobado con la app en marcha.
 | B-7 | baja | [V] | `src/main/update-install.js:380` | `installWindows` deja `usagia-update-<ts>.cmd` en `%TEMP%`: borrarlo al terminar |
 | B-8 | baja | [V] | `src/main/update-install.js:124` | Un fallo transitorio del instalador (código 2) deja `failed-<versión>` y no se reintenta nunca: permitir reintento |
 | B-9 | baja | [S] | `src/main/local/claude-cli.js:46` | `execFile('claude')` no resuelve `claude.cmd` en Windows: probar también el `.cmd` |
-| B-10 | baja | [V] | `AGENTS.md` (tabla de suites) | La suite `scripts/test-upload-assets.js` existe y no está en la tabla de suites de `AGENTS.md` |
-| B-11 | baja | [V] | `src/main/providers/antigravity.js:89` | Antigravity cachea por `refresh_token`, no por `instance.id`: alinear con la regla de `AGENTS.md` |
+| B-10 | baja | [V] · **resuelto** `55fcbc5` | `AGENTS.md` (tabla de suites) | La suite `scripts/test-upload-assets.js` existe y no está en la tabla de suites de `AGENTS.md` |
+| B-11 | baja | [V] · **resuelto** `55fcbc5` | `src/main/providers/antigravity.js:89` | Antigravity cachea por `refresh_token`, no por `instance.id`: alinear con la regla de `AGENTS.md` |
 
 ### 3.2 Los de gravedad alta y media, en detalle
 

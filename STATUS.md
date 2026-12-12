@@ -24,51 +24,51 @@
 | Sección | Línea |
 |---|---|
 | Lo último: ideas y hallazgos pendientes de viabilidad (2026-12-12) | 74 |
-| Lo último: la estable v1.1.0 está publicada (2026-12-08) | 136 |
-| Lo último: la ronda de la 0036 pasa entera (2026-12-07) | 172 |
-| Lo último: cierre de la beta 0036 y checklist de la estable (2026-12-07) | 193 |
-| Lo último: la auditoría externa, corregida (2026-12-07) | 217 |
-| Lo último: la ronda 0033 (2026-12-07) | 237 |
-| Lo último: la beta 0032, comprobada (2026-12-07) | 277 |
-| Lo último: la segunda tanda del 2026-12-06 se cierra (2026-12-07) | 293 |
-| Lo último: la ronda del panel se cierra (2026-12-06) | 332 |
-| Lo último: la barra de cada cuota ocupa todo el ancho de la tarjeta (2026-12-06) | 372 |
-| Lo último: en modo debug se comprueban actualizaciones al mostrar el panel (2026-12-06) | 401 |
-| Lo último: los datos que se animan se destacan (2026-12-06) | 412 |
-| Lo último: los tres cambios de la ronda, archivados (2026-12-06) | 434 |
-| Lo último: el botón de instalar solo sale si hay algo listo (2026-12-06) | 442 |
-| Lo último: el hover tiene un solo ajuste (2026-12-06) | 473 |
-| Lo último: el preview de la tarjeta ya enseña los datos (2026-12-06) | 517 |
-| Lo último: la release ya no se crea con los valores por defecto (2026-12-06) | 545 |
-| Lo último: renovar el token caducado de Claude (2026-12-06) | 573 |
-| Lo último: panel de uso: refresco a 30 s, cierre a 6 s, %/h y tooltip (2026-12-06) | 587 |
-| Lo último: refresco y animación al abrir la tarjeta (2026-12-06) | 605 |
-| Lo último: no se avisa de una versión sin binario para el sistema (2026-12-06) | 639 |
-| Lo último: la nota del reparto semanal ya no confunde consumo con cuota (2026-12-06) | 659 |
-| Lo último: botón de refrescar en el pie de la tarjeta (2026-12-06) | 681 |
-| Lo último: enlaces al uso y tokens en la tarjeta (2026-12-06) | 698 |
-| Lo último: Claude sin cuota en el equipo PCCK (2026-12-06) | 736 |
-| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 745 |
-| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 759 |
-| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 787 |
-| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 807 |
-| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 848 |
-| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 887 |
-| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 920 |
-| Resumen en una línea | 942 |
-| Sesiones activas en este repo (2026-11-16 18:45) | 953 |
-| Versiones | 1025 |
-| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 1057 |
-| Qué funciona (verificado) | 1077 |
-| Pendiente / siguiente | 1096 |
-| Puntos abiertos y riesgos conocidos | 1143 |
-| Límites del entorno de DSH al medir (no son fallos de la app) | 1167 |
-| Reparto entre sesiones (acuerdo) | 1194 |
-| Cómo mantener este fichero | 1216 |
-| Decisiones que son del usuario | 1229 |
-| Notas para quien siga | 1236 |
-| Retomar (en 5 minutos) | 1243 |
-| Actualización automática desde la app (2026-11-16 18:45) | 1265 |
+| Lo último: la estable v1.1.0 está publicada (2026-12-08) | 138 |
+| Lo último: la ronda de la 0036 pasa entera (2026-12-07) | 174 |
+| Lo último: cierre de la beta 0036 y checklist de la estable (2026-12-07) | 195 |
+| Lo último: la auditoría externa, corregida (2026-12-07) | 219 |
+| Lo último: la ronda 0033 (2026-12-07) | 239 |
+| Lo último: la beta 0032, comprobada (2026-12-07) | 279 |
+| Lo último: la segunda tanda del 2026-12-06 se cierra (2026-12-07) | 295 |
+| Lo último: la ronda del panel se cierra (2026-12-06) | 334 |
+| Lo último: la barra de cada cuota ocupa todo el ancho de la tarjeta (2026-12-06) | 374 |
+| Lo último: en modo debug se comprueban actualizaciones al mostrar el panel (2026-12-06) | 403 |
+| Lo último: los datos que se animan se destacan (2026-12-06) | 414 |
+| Lo último: los tres cambios de la ronda, archivados (2026-12-06) | 436 |
+| Lo último: el botón de instalar solo sale si hay algo listo (2026-12-06) | 444 |
+| Lo último: el hover tiene un solo ajuste (2026-12-06) | 475 |
+| Lo último: el preview de la tarjeta ya enseña los datos (2026-12-06) | 519 |
+| Lo último: la release ya no se crea con los valores por defecto (2026-12-06) | 547 |
+| Lo último: renovar el token caducado de Claude (2026-12-06) | 575 |
+| Lo último: panel de uso: refresco a 30 s, cierre a 6 s, %/h y tooltip (2026-12-06) | 589 |
+| Lo último: refresco y animación al abrir la tarjeta (2026-12-06) | 607 |
+| Lo último: no se avisa de una versión sin binario para el sistema (2026-12-06) | 641 |
+| Lo último: la nota del reparto semanal ya no confunde consumo con cuota (2026-12-06) | 661 |
+| Lo último: botón de refrescar en el pie de la tarjeta (2026-12-06) | 683 |
+| Lo último: enlaces al uso y tokens en la tarjeta (2026-12-06) | 700 |
+| Lo último: Claude sin cuota en el equipo PCCK (2026-12-06) | 738 |
+| Lo último: compatibilidad del instalador y auto-actualización (2026-11-16 22:00) | 747 |
+| Lo último: items 12 y 17 completados (2026-11-16 20:50) | 761 |
+| Lo último: respaldo de GPU en modos one-shot (2026-11-16 20:22) | 789 |
+| Lo último: el sandbox ya no manda (2026-11-16 19:30) | 809 |
+| Lo último: los extras no cuentan (Claude) (2026-11-16 19:05) | 850 |
+| Lo último: documentación para humanos y agentes (2026-11-16 18:50) | 889 |
+| Lo último: el ⚙ baja al pie de la tarjeta (2026-11-16 18:55) | 922 |
+| Resumen en una línea | 944 |
+| Sesiones activas en este repo (2026-11-16 18:45) | 955 |
+| Versiones | 1027 |
+| Cola de la revisión a fondo: completada (2026-11-16 20:50) | 1059 |
+| Qué funciona (verificado) | 1079 |
+| Pendiente / siguiente | 1098 |
+| Puntos abiertos y riesgos conocidos | 1145 |
+| Límites del entorno de DSH al medir (no son fallos de la app) | 1169 |
+| Reparto entre sesiones (acuerdo) | 1196 |
+| Cómo mantener este fichero | 1218 |
+| Decisiones que son del usuario | 1231 |
+| Notas para quien siga | 1238 |
+| Retomar (en 5 minutos) | 1245 |
+| Actualización automática desde la app (2026-11-16 18:45) | 1267 |
 <!-- fin-índice -->
 
 ## Lo último: ideas y hallazgos pendientes de viabilidad (2026-12-12)
@@ -115,7 +115,7 @@ detalle (riesgos, evidencia y pruebas en rojo propuestas) está en
 | M-2 | alta | `config.js:359` | `config.json` se escribe sin escritura atómica: `.tmp` + `renameSync`, y avisar si el JSON ilegible |
 | M-3 | alta | `main.js:1548-1555`, `watchdog.js:184-185` | Un fallo al arrancar deja el proceso vivo e invisible con el bloqueo de instancia: `try/catch` + `crashLog.note` + `app.exit(1)` |
 | M-4 | media | `update-install.js:196-296`, `main.js:441` | La descarga del actualizador no tiene tiempo de espera: temporizador de inactividad de 60 s con `abort` |
-| M-5 | media | `README.md:25`, `:123` · `release.yml:284` | Linux se anuncia pero `build-linux` está en `if: false` desde el 2026-12-06: documentar «sin binario publicado» |
+| M-5 | media | `README.md:25`, `:123` · `release.yml:284` | **Resuelto** (`55fcbc5`): README y AGENTS dicen «sin binario publicado (decisión del 2026-12-06)» |
 | B-1 | baja | `update-install.js:391-392` | `renameSync` cruza sistemas de ficheros (EXDEV): copiar + desenlazar |
 | B-2 | baja | `release.yml:276`, `updates.js:264` | Se puede ver la release lista antes de subir `checksums.txt`/`.sig` |
 | B-3 | baja | `watchdog.js:156-158` | Tras el tope de relanzamientos sigue el `uncaughtException`: registrar y salir limpio |
@@ -125,8 +125,10 @@ detalle (riesgos, evidencia y pruebas en rojo propuestas) está en
 | B-7 | baja | `update-install.js:380` | `installWindows` deja `usagia-update-<ts>.cmd` en `%TEMP%` |
 | B-8 | baja | `update-install.js:124` | Un fallo transitorio deja `failed-<versión>` y no se reintenta nunca |
 | B-9 | baja | `local/claude-cli.js:46` | `execFile('claude')` no resuelve `claude.cmd` en Windows |
-| B-10 | baja | `AGENTS.md` | La suite `scripts/test-upload-assets.js` no está en la tabla de suites |
-| B-11 | baja | `providers/antigravity.js:89` | Antigravity cachea por `refresh_token`, no por `instance.id`: alinear con `AGENTS.md` |
+| B-10 | baja | `AGENTS.md` | **Resuelto** (`55fcbc5`): la suite `test-upload-assets.js` ya está en la tabla |
+| B-11 | baja | `providers/antigravity.js:89` | **Resuelto** (`55fcbc5`): `AGENTS.md` admite la caché por `refresh_token` de Antigravity |
+
+También corregido (`ee41b34`): `node scripts/docs-metrics.js` fallaba por secciones que ya no viven en el README; ahora apunta a `docs/` y lo cubre `test-docs.js`.
 
 Lo que **no** tiene prueba (huecos de cobertura): la caché de `settings.test` (A-1), la
 carrera guardar/refresco (M-1), la escritura interrumpida de `config.json` (M-2), los
@@ -964,7 +966,7 @@ ficheros aquí y fusiona en lugar de pisar.
 | `session-dab004c1` | Monitor de IAs. **Pausa**: verificado el binario publicado de `beta.4` y `beta.6` (portable, con el ratón real). Le queda el instalador NSIS, el cuelgue de `preview:settings` y cuatro apuntes de revisión | (repositorio: sus cambios ya están dentro) |
 | `session-onboarding` | **Activa**: propuesta de conectar cuentas en [openspec/changes/2026-11-16-onboarding-cuentas/](openspec/changes/2026-11-16-onboarding-cuentas/proposal.md). Además, instalación de actualizaciones en curso | `src/main/update-install.js` · `src/main/updates.js` · `src/preload/*` · `src/renderer/card.*` · `src/renderer/settings.*` · `scripts/test-updates.js` |
 | `session-docs` (**esta**) | Documentación: `docs/` con índice y carga selectiva, `STATUS.md` partido en estado + historial, skill `usagia-docs`, `scripts/test-docs.js` y `scripts/docs-metrics.js` | `docs/` · `scripts/test-docs.js` · `scripts/docs-metrics.js` · `STATUS.md` · `FINDINGS.md` (solo el índice) · `AGENTS.md` · `.agents/skills/usagia-docs/` |
-| `session-lead` | **Activa**: el ⚙ de la tarjeta baja al pie, al lado de la pista (ver *Lo último*), y la documentación del entorno tras el cambio de política de aprobación | `src/renderer/card.html` · `src/renderer/card.css` · `src/renderer/card.js` · `scripts/test-renderer.js` · `README.md` (interacción) · `STATUS.md` · `FINDINGS.md` (sección de entorno) |
+| `session-lead` | **Caducada** (2026-11-16, ya no hay sesión; reserva liberada): el ⚙ de la tarjeta bajó al pie, al lado de la pista (ver *Lo último*) | (liberados) |
 | `session-cuota` (**esta**) | Cuota y extras: el tope con ámbito de Claude no cuenta para la media, la cabecera ni el icono | `src/main/availability.js` · `src/main/summary.js` · `src/main/tooltip.js` · `src/main/providers/claude.js` · `scripts/test-parsers.js` · `scripts/test-local.js` · `FINDINGS.md` (semántica del extra) · `STATUS.md` |
 | `session-enlaces` (**esta**) | Enlaces al uso en la tarjeta y a crear token en Configuración; tokens 24 h de Claude | `src/renderer/card.*` · `src/renderer/settings.js` · `src/main/providers/{minimax,deepseek,claude}.js` · `src/main/{instances,main,settings}.js` · `src/preload/settings-preload.js` · `scripts/test-{renderer,accounts,providers}.js` · `README.md` · `STATUS.md` |
 | `session-refresh` (**esta**) | Botón `↻` de refrescar en el pie de la tarjeta, al lado del `⚙` (ver *Lo último*) | `src/renderer/card.html` · `src/renderer/card.css` · `src/renderer/card.js` · `scripts/test-renderer.js` · `README.md` (interacción) · `STATUS.md` |
