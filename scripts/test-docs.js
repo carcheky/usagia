@@ -345,4 +345,10 @@ t.check('las recetas dicen tambien que NO hace falta leer', () => {
   );
 });
 
+t.check('docs-metrics (modo medicion) termina sin error: sus secciones existen donde las busca', () => {
+  const { spawnSync } = require('child_process');
+  const r = spawnSync(process.execPath, [path.join(repo, 'scripts', 'docs-metrics.js')], { encoding: 'utf8' });
+  if (r.status !== 0) throw new Error('docs-metrics fallo: ' + (r.stderr || '').split('\n').find((l) => /Error/.test(l)));
+});
+
 t.finish(`OK: la documentacion esta enlazada, indizada y al dia (${ficheros.length} .md)`);
