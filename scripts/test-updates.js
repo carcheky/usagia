@@ -910,6 +910,60 @@ t.check('un HTTP que no es 200 se rechaza sin escribir nada', async () => {
   );
 });
 
+/** Relojes de mentira: guardan el temporizador pendiente para dispararlo a mano. */
+function fakeTimers() {
+  const timers = { pending: null, cleared: 0 };
+  timers.setTimeout = (fn, ms) => {
+    timers.pending = { fn, ms };
+    return timers.pending;
+  };
+  timers.clearTimeout = (handle) => {
+    timers.cleared++;
+    if (timers.pending === handle) timers.pending = null;
+  };
+  return timers;
+}
+
+t.check('M-4: una descarga que se cuelga sin error ni fin se aborta por inactividad', async () => {
+  const fsImpl = fakeFs();
+  const timers = fakeTimers();
+  let aborted = false;
+  // Un `net` que acepta la peticion y no vuelve a decir nada: ni respuesta, ni error, ni fin.
+  const netColgado = {
+    request() {
+      const req = new EventEmitter();
+      req.end = () => {};
+      req.abort = () => {
+        aborted = true;
+      };
+      return req;
+    },
+  };
+  const promesa = updateInstall.download('https://ejemplo/x.exe', path.join(home, 'u', 'colgada.exe'), {
+    net: netColgado,
+    fsImpl,
+    timers,
+    idleTimeoutMs: 60000,
+  });
+  assert.ok(timers.pending, 'hay un temporizador de inactividad armado');
+  assert.strictEqual(timers.pending.ms, 60000);
+  timers.pending.fn(); // pasan los 60 s sin un solo byte
+  await assert.rejects(() => promesa, /sin recibir datos/);
+  assert.ok(aborted, 'se aborta la peticion');
+  assert.ok(fsImpl.writes.includes('UNLINK'), 'se borra el .part');
+});
+
+t.check('M-4: cada trozo recibido rearma el temporizador y al terminar se limpia', async () => {
+  const fsImpl = fakeFs();
+  const timers = fakeTimers();
+  await updateInstall.download('https://ejemplo/x.exe', path.join(home, 'u', 'viva.exe'), {
+    net: fakeNet(['hola', ' mundo']),
+    fsImpl,
+    timers,
+  });
+  assert.strictEqual(timers.pending, null, 'no queda ningun temporizador vivo');
+  assert.ok(timers.cleared >= 3, `se rearmo con cada evento (${timers.cleared})`);
+});
 /* ------------------------------------- integridad del binario (AUD-02) */
 
 t.section('integridad del instalador (AUD-02 de docs/auditoria-2026-12-07.md):');

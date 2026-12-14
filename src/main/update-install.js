@@ -194,7 +194,7 @@ function runDetached(file, _args = [], spawnImpl = spawn) {
  * @returns {Promise<{file: string, bytes: number}>}
  */
 function download(url, dest, opts = {}) {
-  const { onProgress, expectedSize = 0, fsImpl = fs } = opts;
+  const { onProgress, expectedSize = 0, fsImpl = fs, idleTimeoutMs = 60000, timers = { setTimeout, clearTimeout } } = opts;
   // SHA-256 que publica GitHub para el asset (AUD-02). Si se da y no cuadra,
   // la descarga se rechaza y el .part se borra: no se instala nada.
   const expectedSha256 = String(opts.expectedSha256 || '').toLowerCase();
@@ -210,10 +210,35 @@ function download(url, dest, opts = {}) {
     let received = 0;
     let total = expectedSize > 0 ? expectedSize : 0;
     let settled = false;
+    let request = null;
+    let idle = null;
+
+    // Temporizador de inactividad: si la conexion se cuelga sin `error` ni
+    // `end`, la promesa no terminaria nunca y el actualizador quedaria bloqueado
+    // hasta reiniciar la app (M-4). Cada evento de red lo rearma.
+    const clearIdle = () => {
+      if (idle) timers.clearTimeout(idle);
+      idle = null;
+    };
+    const armIdle = () => {
+      clearIdle();
+      if (settled || !(idleTimeoutMs > 0)) return;
+      idle = timers.setTimeout(() => {
+        idle = null;
+        try {
+          if (request && typeof request.abort === 'function') request.abort();
+        } catch {
+          /* ya estaba cerrada */
+        }
+        fail(new Error('la descarga se estanco: sin recibir datos durante ' + Math.round(idleTimeoutMs / 1000) + ' s'));
+      }, idleTimeoutMs);
+      if (idle && typeof idle.unref === 'function') idle.unref();
+    };
 
     const fail = (err) => {
       if (settled) return;
       settled = true;
+      clearIdle();
       try {
         out.destroy();
       } catch {
@@ -232,9 +257,10 @@ function download(url, dest, opts = {}) {
     // la prueba contra un instalador de verdad, no la suite.
     out.on('error', fail);
 
-    const request = electronNet.request({ url, redirect: 'follow' });
+    request = electronNet.request({ url, redirect: 'follow' });
     request.on('error', fail);
     request.on('response', (response) => {
+      armIdle();
       const status = Number(response.statusCode) || 0;
       if (status !== 200) {
         fail(new Error(`la descarga respondio HTTP ${status}`));
@@ -243,6 +269,7 @@ function download(url, dest, opts = {}) {
       if (!total) total = Number(response.headers['content-length']) || 0;
 
       response.on('data', (chunk) => {
+        armIdle();
         received += chunk.length;
         hash.update(chunk);
         // Contrapresión: si el disco no da abasto, se para de leer hasta que
@@ -258,6 +285,7 @@ function download(url, dest, opts = {}) {
       });
       response.on('error', fail);
       response.on('end', () => {
+        clearIdle();
         out.end(() => {
           if (settled) return;
           // Integridad barata: el tamaño que anuncia GitHub tiene que cuadrar.
@@ -287,10 +315,12 @@ function download(url, dest, opts = {}) {
             return;
           }
           settled = true;
+          clearIdle();
           resolve({ file: dest, bytes: received, sha256 });
         });
       });
     });
+    armIdle();
     request.end();
   });
 }
