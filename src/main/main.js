@@ -695,6 +695,17 @@ function updateTrayIcon() {
   tray.setImage(iconFor(globalTone()));
 }
 
+// B-5: el watchdog se rindio con un renderer caido; el panel puede estar en blanco.
+// Mientras dura, el tooltip y el menu lo dicen. Se limpia al volver a cargar el panel.
+let panelBroken = false;
+const PANEL_BROKEN_TEXT = 'Usagia no puede mostrar el panel (se cay\u00f3 varias veces). Rein\u00edciala desde el men\u00fa.';
+
+function setPanelBroken(value) {
+  if (panelBroken === value) return;
+  panelBroken = value;
+  updateTooltip();
+}
+
 function updateTooltip() {
   if (!tray) return;
   // El tooltip lleva una linea por cuenta, EN EL ORDEN de Configuracion, y
@@ -709,13 +720,14 @@ function updateTooltip() {
       tooltipWindow: instance.tooltipWindow,
     })),
     MARKER,
-    TOOLTIP_MAX
+    TOOLTIP_MAX,
+    panelBroken ? PANEL_BROKEN_TEXT : ''
   );
 
   // Con la tarjeta a la vista el tooltip nativo va VACIO: Windows lo pinta
   // encima de la tarjeta y le tapa sus botones (spec "Tooltip nativo y
   // panel"). Al cerrarse vuelve con los datos actuales.
-  const visible = tooltip.visibleText(text, card.isVisible());
+  const visible = tooltip.visibleText(text, card.isVisible() && !panelBroken);
   tray.setToolTip(visible);
   if (process.argv.includes('--verbose')) {
     console.log(`[usagia] tooltip (${visible.length} car.): ${JSON.stringify(visible)}`);
@@ -782,6 +794,15 @@ function buildMenu() {
   items.push({ label: `Versión ${version}`, enabled: false });
 
   items.push({ type: 'separator' });
+  if (panelBroken) {
+    items.push({
+      label: 'Reiniciar Usagia',
+      click: () => {
+        app.relaunch();
+        app.quit();
+      },
+    });
+  }
   items.push({ label: 'Salir', click: () => app.quit() });
   return Menu.buildFromTemplate(items);
 }
@@ -1118,6 +1139,7 @@ function createCard() {
   card.setPinned(cfg.pinned);
   card.setSavedPosition(cfg.panelPosition);
   card.onTrace(panelTrace);
+  card.onLoaded(() => setPanelBroken(false));
   // Un arrastre deja el panel en otro sitio: se guarda para reabrirlo ahi
   // (tambien tras reiniciar), con chincheta o sin ella.
   card.onMoved((pos) => {
@@ -1610,6 +1632,7 @@ function startWatchdog() {
     relaunch: (args) => app.relaunch({ args }),
     exit: (code) => app.exit(code),
     dropHandlers: removeProcessHandlers,
+    onUnrecoverable: () => setPanelBroken(true),
   });
   const { armed, relaunched } = watchdogRuntime.start();
   if (!app.isPackaged) return;

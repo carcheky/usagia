@@ -139,7 +139,7 @@ function spawnGuardianProcess(env, { dir, spawnImpl = require('child_process').s
  * le pasan falsos). main.js lo crea con las de Electron.
  */
 function createRuntime(deps) {
-  const { userDataDir, execPath, pid, argv = [], platform, packaged, now = Date.now, log, spawnGuardian, relaunch, exit, dropHandlers, fsImpl = fs } = deps;
+  const { userDataDir, execPath, pid, argv = [], platform, packaged, now = Date.now, log, spawnGuardian, relaunch, exit, dropHandlers, onUnrecoverable, fsImpl = fs } = deps;
   const stateFile = path.join(userDataDir, 'watchdog.json');
   const marker = path.join(userDataDir, 'watchdog.running');
   const recreations = new Map();
@@ -243,6 +243,8 @@ function createRuntime(deps) {
         return 'reload';
       }
       doRelaunch(why, decision);
+      // B-5: sin recargas ni relanzamientos, la ventana queda en blanco y la app viva: que se vea.
+      if (decision.action === 'give-up' && typeof onUnrecoverable === 'function') onUnrecoverable(name);
       return decision.action;
     },
 

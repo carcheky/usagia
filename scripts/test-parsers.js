@@ -898,5 +898,13 @@ check('buildTooltip usa la ventana de cada cuenta y «ambos» no rompe el presup
   for (const linea of muchos.split('\n').slice(1)) assert.ok(/ 5 h · \d+% sem$/.test(linea), `linea partida: ${linea}`);
 });
 
+check('tooltip: con un aviso, su linea va primero, empieza por el marcador y cabe en el presupuesto (B-5)', () => {
+  const aviso = 'Usagia no puede mostrar el panel (se cay\u00f3 varias veces). Rein\u00edciala desde el men\u00fa.';
+  const prov = [{ label: 'Aaa', result: { status: 'ok', metrics: [{ label: 'semanal', pct: 0.5 }] }, tone: 'ok' }];
+  const texto = tooltip.buildTooltip(prov, tooltip.MARKER, 127, aviso);
+  assert.strictEqual(texto.split('\n')[0], aviso);
+  assert.ok(texto.length <= 127, String(texto.length));
+});
+
 console.log(failures ? `\nFALLO: ${failures} prueba(s) fallida(s)` : '\nOK: todos los parsers pasan');
 process.exit(failures ? 1 : 0);

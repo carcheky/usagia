@@ -73,6 +73,7 @@ function create(preloadPath) {
   // Ni navegacion ni ventanas nuevas: los enlaces van por IPC (AUD-14).
   guard.lockDown(win);
   win.webContents.on('did-finish-load', () => {
+    if (loadedHandler) loadedHandler();
     if (process.argv.includes('--preview')) console.log('[usagia] card cargada');
   });
   if (process.argv.includes('--verbose')) {
@@ -87,6 +88,12 @@ function create(preloadPath) {
     win = null;
   });
   return win;
+}
+
+/** Quien se entera de que el panel termino de cargar (main.js limpia el aviso de B-5). */
+let loadedHandler = null;
+function onLoaded(fn) {
+  loadedHandler = typeof fn === 'function' ? fn : null;
 }
 
 function get() {
@@ -479,6 +486,7 @@ function bounds() {
 
 module.exports = {
   create,
+  onLoaded,
   get,
   position,
   resize,

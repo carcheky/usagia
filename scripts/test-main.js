@@ -1803,6 +1803,33 @@ t.check('instalada: con el tope de relanzamientos alcanzado, una excepcion anota
     sinManejadoresDeProceso();
   }
 });
+t.check('instalada: con los renderers caidos y el tope de recreaciones agotado, la bandeja avisa y ofrece Reiniciar y Salir (B-5)', async () => {
+  try {
+    const h = await boot({ packaged: true });
+    const panel = h.windows[0];
+    const gone = panel.wcHandlers['render-process-gone'][0];
+    const tray = h.trays[0];
+    const ts = Array.from({ length: 3 }, (_, i) => now - i * 1000);
+    fs.writeFileSync(path.join(userData, 'watchdog.json'), JSON.stringify({ relaunches: ts }));
+    for (let i = 0; i < 3; i += 1) gone({}, { reason: 'crashed', exitCode: 3 });
+    assert.ok(!/no puede mostrar el panel/.test(tray.tip), 'mientras se recarga no hay aviso');
+    gone({}, { reason: 'crashed', exitCode: 3 });
+    assert.deepStrictEqual(h.relaunches, []);
+    assert.ok(tray.tip.startsWith('Usagia'), 'el tooltip sigue empezando por el marcador: ' + tray.tip);
+    assert.match(tray.tip.split('\n')[0], /no puede mostrar el panel.*Rein/);
+    assert.ok(tray.tip.length <= 127, 'cabe en el presupuesto de Windows');
+    tray.handlers['right-click']();
+    const labels = tray.lastMenu.map((i) => i.label);
+    assert.ok(labels.includes('Reiniciar Usagia') && labels.includes('Salir'), labels.join(' | '));
+    // Volver a pintar el panel limpia el aviso.
+    for (const fn of panel.wcHandlers['did-finish-load'] || []) fn();
+    assert.ok(!/no puede mostrar el panel/.test(tray.tip), 'aviso limpiado: ' + tray.tip);
+    tray.handlers['right-click']();
+    assert.ok(!tray.lastMenu.some((i) => i.label === 'Reiniciar Usagia'));
+  } finally {
+    sinManejadoresDeProceso();
+  }
+});
 t.section('refresco: guardar mientras hay uno en curso (M-1):');
 
 t.check('guardar con un refresco en vuelo lanza otro despues, con la config nueva', async () => {

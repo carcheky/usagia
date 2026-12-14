@@ -1229,7 +1229,7 @@ function watchdogRuntime({ argv = [], platform = 'win32', packaged = true, now =
   const wd = require(path.join(root, 'watchdog'));
   const dir = fs.mkdtempSync(path.join(home, 'wd-'));
   if (state) wd.writeState(path.join(dir, 'watchdog.json'), state);
-  const did = { relaunch: [], exit: [], guardians: [], logs: [], reloads: 0 };
+  const did = { relaunch: [], exit: [], guardians: [], logs: [], reloads: 0, unrecoverable: [] };
   const rt = wd.createRuntime({
     userDataDir: dir,
     execPath: 'C:\\Program Files\\Usagia\\Usagia.exe',
@@ -1242,6 +1242,7 @@ function watchdogRuntime({ argv = [], platform = 'win32', packaged = true, now =
     spawnGuardian: (env) => did.guardians.push(env),
     relaunch: (args) => did.relaunch.push(args),
     exit: (code) => did.exit.push(code),
+    onUnrecoverable: (name) => did.unrecoverable.push(name),
   });
   return { wd, rt, did, dir };
 }
@@ -1329,6 +1330,18 @@ t.check('runtime: el renderer del panel se cae -> recarga esa ventana; a la cuar
   assert.strictEqual(did.reloads, 3);
   assert.deepStrictEqual(did.relaunch, [['--relanzada']]);
   assert.ok(did.logs.some((l) => /panel/.test(l) && /recarga/.test(l) && /1\/3/.test(l)), did.logs.join('\n'));
+});
+
+t.check('runtime: renderer caido con recreaciones y relanzamientos agotados -> avisa (onUnrecoverable) y no sale (B-5)', () => {
+  const { rt, did } = watchdogRuntime({ argv: ['--relanzada'], state: { relaunches: [100 * MIN - 3000, 100 * MIN - 2000, 100 * MIN - 1000] } });
+  rt.start();
+  const win = { webContents: { reload: () => { did.reloads += 1; } }, isDestroyed: () => false };
+  for (let i = 0; i < 3; i += 1) rt.onRendererGone('panel', { reason: 'crashed', exitCode: 5 }, win);
+  assert.deepStrictEqual(did.unrecoverable, [], 'mientras recarga no avisa');
+  assert.strictEqual(rt.onRendererGone('panel', { reason: 'crashed', exitCode: 5 }, win), 'give-up');
+  assert.deepStrictEqual(did.unrecoverable, ['panel']);
+  assert.deepStrictEqual(did.relaunch, []);
+  assert.deepStrictEqual(did.exit, []);
 });
 
 t.check('runtime: sin empaquetar (npm start) no hace nada: ahi manda scripts/run.js', () => {
