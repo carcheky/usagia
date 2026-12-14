@@ -3,6 +3,7 @@
 const rowsEl = document.getElementById('rows');
 const updatedEl = document.getElementById('updated');
 const hintEl = document.getElementById('hint');
+const statusEl = document.getElementById('status');
 const gearEl = document.getElementById('gear');
 const refreshEl = document.getElementById('refresh');
 const releasesEl = document.getElementById('releases');
@@ -612,6 +613,23 @@ function deltaBadge(rate) {
   return badge;
 }
 
+/** Escribe el texto solo si cambia: en una region aria-live, reescribir lo mismo hace hablar al lector. */
+function setTextIfChanged(node, text) {
+  if (node && node.textContent !== text) node.textContent = text;
+}
+
+const TONE_NAMES = { ok: 'correcto', warning: 'aviso', critical: 'crítico', neutral: 'sin estado' };
+
+/** Estado de los datos para la region viva del pie; NO lleva la cuenta atras (cambia cada segundo). */
+function dataStatusText(state) {
+  if (!Number(state.updatedAt)) return 'Sin datos';
+  const updatedAt = Number(state.updatedAt);
+  const staleMs = Math.max(MIN_STALE_MS, 2000 * (Number(state.refreshEverySeconds) || 0));
+  if (state.refreshFailed) return 'Datos obsoletos: el último intento falló';
+  if (Date.now() - updatedAt > staleMs) return 'Datos obsoletos';
+  return 'Datos al día';
+}
+
 /**
  * Franja de la actualización. Texto y botón según la fase que manda el
  * proceso principal (`updateState.phase`):
@@ -686,7 +704,12 @@ function render(payload, previous) {
     const row = el('div', `row ${provider.status}`);
 
     const head = el('div', 'row-head');
-    head.appendChild(el('span', `dot ${providerTone(provider)}`));
+    const tone = providerTone(provider);
+    const dot = el('span', `dot ${tone}`);
+    // El color no es la unica señal: el punto es decorativo y el estado va en texto solo para lectores.
+    dot.setAttribute('aria-hidden', 'true');
+    head.appendChild(dot);
+    head.appendChild(el('span', 'sr-only', `Estado: ${TONE_NAMES[tone] || TONE_NAMES.neutral}`));
     // El nombre es el boton que lleva a la pagina de uso del proveedor en su
     // web.
     if (provider.url) {
@@ -758,6 +781,22 @@ function render(payload, previous) {
             if (metric.remaining) parts.push(metric.remaining);
             if (metric.reset) parts.push(`reinicia ${metric.reset}`);
             bar.title = `${metric.fullLabel || metric.label}: ${parts.join(' · ')}`;
+          }
+          // Accesibilidad: la barra es un progressbar con el valor FINAL (la
+          // animacion solo mueve el relleno visible).
+          if (Number.isFinite(metric.pct)) {
+            const now = Math.round(metric.pct * 100);
+            bar.setAttribute('role', 'progressbar');
+            bar.setAttribute('aria-valuemin', '0');
+            bar.setAttribute('aria-valuemax', '100');
+            bar.setAttribute('aria-valuenow', String(now));
+            bar.setAttribute('aria-label', `${provider.label} · ${metric.fullLabel || metric.label}`);
+            bar.setAttribute(
+              'aria-valuetext',
+              metric.kind === 'balance'
+                ? `saldo: ${now} % del total puesto`
+                : [`${now} % usado`, metric.remaining, metric.reset ? `reinicia ${metric.reset}` : ''].filter(Boolean).join(' · ')
+            );
           }
           bar.appendChild(fill);
           item.appendChild(bar);
@@ -876,10 +915,12 @@ function renderChrome(payload) {
     // Sin chincheta el panel se oculta solo a los N s sin el raton encima;
     // con ella solo lo cierra un clic en el icono.
     const autoHide = Number(payload.autoHideSeconds) || 10;
-    hintEl.textContent = payload.pinned
+    setTextIfChanged(hintEl, payload.pinned
       ? 'Fijado · siempre encima · clic en el icono para cerrar'
-      : `Se oculta solo a los ${autoHide} s · 📌 para fijarlo`;
+      : `Se oculta solo a los ${autoHide} s · 📌 para fijarlo`);
   }
+  // Region viva: solo cambia (y el lector solo habla) cuando cambia el estado de los datos.
+  setTextIfChanged(statusEl, dataStatusText(payload));
   if (pinEl) {
     const on = Boolean(payload.pinned);
     const autoHide = Number(payload.autoHideSeconds) || 10;

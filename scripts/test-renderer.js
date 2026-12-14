@@ -137,7 +137,7 @@ function loadCard({ noRaf = false, clock = false } = {}) {
   body.appendChild(card);
   const byId = {};
   const buttons = ['updateLink', 'gear', 'refresh', 'releases', 'pin'];
-  for (const id of ['rows', 'updated', 'hint', 'gear', 'refresh', 'releases', 'pin', 'updateBanner', 'updateText', 'updateLink']) {
+  for (const id of ['rows', 'updated', 'hint', 'status', 'gear', 'refresh', 'releases', 'pin', 'updateBanner', 'updateText', 'updateLink']) {
     const el = new FakeElement(buttons.includes(id) ? 'button' : 'div');
     el.id = id;
     byId[id] = el;
@@ -1981,6 +1981,165 @@ t.check('refresco fallido o datos obsoletos: la antiguedad se sigue viendo, marc
   none.world.render(none.state({ updatedAt: none.world.now() }));
   assert.strictEqual(none.header.textContent, 'en 25 s');
   assert.ok(!none.header.classList.contains('stale'));
+});
+
+/* ------------------------------------------------ accesibilidad (aria) */
+
+t.section('accesibilidad de la tarjeta (aria):');
+
+const cssText = () => fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'card.css'), 'utf8');
+const ariaProvider = (extra = {}) => ({
+  id: 'claude',
+  label: 'Claude · Personal',
+  status: 'ok',
+  tone: 'ok',
+  primary: '',
+  metrics: [
+    { label: 'ventana 5 h', value: '42% usado', remaining: 'queda 58%', pct: 0.42, tone: 'ok' },
+    { label: 'saldo', value: '$33.64', pct: 0.16, tone: 'ok', kind: 'balance' },
+    { label: 'tokens', value: '2.4 M', pct: null, tone: 'neutral' },
+  ],
+  ...extra,
+});
+
+t.check('cada barra es un progressbar con rango 0-100, valor y nombre accesible', () => {
+  const world = loadCard();
+  world.render(basePayload([ariaProvider()]));
+  const metrics = metricsOf(findAll(world.byId.rows, '.row')[0]);
+  const bar = metrics[0].querySelector('.bar');
+  assert.strictEqual(bar.getAttribute('role'), 'progressbar');
+  assert.strictEqual(bar.getAttribute('aria-valuemin'), '0');
+  assert.strictEqual(bar.getAttribute('aria-valuemax'), '100');
+  assert.strictEqual(bar.getAttribute('aria-valuenow'), '42', 'el % usado ya redondeado');
+  assert.strictEqual(bar.getAttribute('aria-label'), 'Claude · Personal · ventana 5 h');
+  assert.strictEqual(bar.getAttribute('aria-valuetext'), '42 % usado · queda 58%');
+  // El valor accesible es el FINAL aunque la barra se anime desde otro.
+  const saldo = metrics[1].querySelector('.bar');
+  assert.strictEqual(saldo.getAttribute('role'), 'progressbar');
+  assert.strictEqual(saldo.getAttribute('aria-valuenow'), '16');
+  assert.strictEqual(saldo.getAttribute('aria-valuetext'), 'saldo: 16 % del total puesto');
+});
+
+t.check('el valor accesible es el final aunque la barra se anime desde otro', () => {
+  const world = loadCard();
+  const t0 = 1700000000000;
+  const datos = (p) => [ariaProvider({ metrics: [{ label: 'ventana 5 h', value: `${p * 100}% usado`, pct: p, tone: 'ok' }] })];
+  world.render(basePayload(datos(0.2), { updatedAt: t0 }));
+  world.render(basePayload(datos(0.25), { updatedAt: t0 + 120000 }));
+  const bar = metricsOf(findAll(world.byId.rows, '.row')[0])[0].querySelector('.bar');
+  assert.strictEqual(bar.children[0].style.width, '20%', 'la barra visible aun esta en el valor viejo');
+  assert.strictEqual(bar.getAttribute('aria-valuenow'), '25', 'pero el lector ya lee el nuevo');
+});
+
+t.check('una metrica sin porcentaje no lleva barra ni valuenow; su valor sigue en el texto', () => {
+  const world = loadCard();
+  world.render(basePayload([ariaProvider()]));
+  const tokens = metricsOf(findAll(world.byId.rows, '.row')[0])[2];
+  assert.strictEqual(tokens.querySelector('.bar'), null);
+  assert.strictEqual(tokens.querySelector('.metric-value').textContent, '2.4 M');
+  assert.strictEqual(tokens.querySelectorAll('[aria-valuenow]').length, 0);
+  // Un pct que no es un numero (NaN) tampoco inventa un valuenow.
+  const raro = loadCard();
+  raro.render(basePayload([ariaProvider({ metrics: [{ label: 'x', value: '?', pct: NaN, tone: 'ok' }] })]));
+  const bar = metricsOf(findAll(raro.byId.rows, '.row')[0])[0].querySelector('.bar');
+  if (bar) assert.strictEqual(bar.getAttribute('aria-valuenow'), null, 'sin numero no hay valuenow');
+});
+
+t.check('el estado del punto no es la unica señal: el punto se oculta al lector y hay texto de estado', () => {
+  const world = loadCard();
+  world.render(
+    basePayload([
+      ariaProvider({ tone: 'critical' }),
+      { id: 'b', label: 'B', status: 'error', primary: 'error', metrics: [], error: 'HTTP 500' },
+    ])
+  );
+  const rows = findAll(world.byId.rows, '.row');
+  const dot = rows[0].querySelector('.dot');
+  assert.strictEqual(dot.getAttribute('aria-hidden'), 'true', 'el punto es decorativo');
+  assert.strictEqual(rows[0].querySelector('.sr-only').textContent, 'Estado: crítico');
+  assert.strictEqual(rows[1].querySelector('.sr-only').textContent, 'Estado: crítico');
+  const ok = loadCard();
+  ok.render(basePayload([ariaProvider()]));
+  assert.strictEqual(findAll(ok.byId.rows, '.row')[0].querySelector('.sr-only').textContent, 'Estado: correcto');
+});
+
+t.check('el pie lleva una region aria-live="polite" que solo cambia cuando cambia el texto', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'card.html'), 'utf8');
+  const footer = html.match(/<footer class="foot">([\s\S]*?)<\/footer>/)[1];
+  assert.ok(/id="status"[^>]*aria-live="polite"/.test(footer), 'region viva en el pie');
+  assert.ok(/id="hint"[^>]*aria-live="polite"/.test(footer), 'la pista (fijado / se oculta) tambien');
+
+  const world = loadCard();
+  const writes = [];
+  const status = world.byId.status;
+  let text = '';
+  Object.defineProperty(status, 'textContent', {
+    get: () => text,
+    set: (v) => {
+      text = String(v);
+      writes.push(text);
+    },
+  });
+  world.render(basePayload([]));
+  assert.strictEqual(text, 'Datos al día');
+  const after = writes.length;
+  // Los refrescos de 30 s y la cuenta atras no vuelven a escribir el mismo texto.
+  world.render(basePayload([], { updatedAt: Date.now() - 1000 }));
+  world.render(basePayload([], { refreshing: true }));
+  world.render(basePayload([]));
+  assert.strictEqual(writes.length, after, 'mismo estado: no se reescribe, el lector no habla');
+  world.render(basePayload([], { refreshFailed: true }));
+  assert.strictEqual(text, 'Datos obsoletos: el último intento falló');
+  world.render(basePayload([], { updatedAt: 0 }));
+  assert.strictEqual(text, 'Sin datos');
+  // El texto que cambia cada segundo (cuenta atras) NO esta en la region viva.
+  assert.notStrictEqual(world.byId.updated.getAttribute('aria-live'), 'polite');
+});
+
+t.check('la pista del pie solo se reescribe si cambia', () => {
+  const world = loadCard();
+  const hint = world.byId.hint;
+  let writes = 0;
+  let text = '';
+  Object.defineProperty(hint, 'textContent', {
+    get: () => text,
+    set: (v) => {
+      text = String(v);
+      writes += 1;
+    },
+  });
+  world.render(basePayload([]));
+  world.render(basePayload([]));
+  world.render(basePayload([], { refreshing: true }));
+  assert.strictEqual(writes, 1);
+  world.render(basePayload([], { pinned: true }));
+  assert.strictEqual(writes, 2);
+});
+
+t.check('los botones del pie conservan su nombre accesible y su estado', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'card.html'), 'utf8');
+  for (const id of ['refresh', 'releases', 'pin', 'gear']) {
+    assert.ok(new RegExp(`id="${id}"[^>]*aria-label="[^"]+"`).test(html), `${id} lleva aria-label`);
+  }
+  const world = loadCard();
+  world.render(basePayload([], { pinned: true, fastRefresh: true }));
+  assert.strictEqual(world.byId.pin.getAttribute('aria-pressed'), 'true');
+  assert.strictEqual(world.byId.refresh.getAttribute('aria-pressed'), 'true');
+});
+
+t.check('el CSS: foco visible por teclado en los botones y texto solo para lectores', () => {
+  const css = cssText();
+  assert.ok(/:focus-visible/.test(css), 'hay :focus-visible');
+  for (const sel of ['.gear:focus-visible', '.refresh:focus-visible', '.pin:focus-visible', '.releases:focus-visible', '.name.link:focus-visible', '.update-link:focus-visible']) {
+    assert.ok(css.includes(sel), `${sel} tiene contorno`);
+  }
+  assert.ok(/\.sr-only\s*\{[^}]*position:\s*absolute/.test(css), '.sr-only oculta sin quitar del arbol de accesibilidad');
+  assert.ok(!/\.sr-only\s*\{[^}]*display:\s*none/.test(css), 'sin display:none');
+});
+
+t.check('el renderer no usa innerHTML', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'card.js'), 'utf8');
+  assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML/.test(js));
 });
 
 t.finish('OK: el renderer pasa');
