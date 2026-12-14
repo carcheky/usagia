@@ -56,8 +56,6 @@ const SIN_FRESCURA = [];
 // Rutas entre backticks que NO existen a proposito (futuro, ejemplo, generadas):
 // se compara el texto exacto citado (tras quitar `:linea`/`#ancla`).
 const RUTAS_PERMITIDAS = new Set([
-  'src/main/alerts.js', // ideas-y-hallazgos: modulo PROPUESTO (S1), aun no existe
-  'scripts/test-alerts.js', // viabilidad-ideas: suite PROPUESTA (S1), aun no existe
   'docs/historial/2026-11-16.md', // ADR 0002: alternativa DESCARTADA, nunca existio
 ]);
 // Documentos que no se revisan en busca de rutas muertas: son historia (describen

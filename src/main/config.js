@@ -39,6 +39,9 @@ const DEFAULTS = {
   updateAutoDownload: true,
   // Instalarla sola al cerrar la app, sin que el usuario haga nada.
   updateInstallOnQuit: true,
+  // Avisos de cuota (S1, src/main/alerts.js): notificacion nativa al entrar en
+  // critico y al reponerse. `warning` anade el aviso en amarillo (apagado).
+  alerts: { enabled: true, warning: false },
   // Cuentas configuradas por el usuario. Cada cuenta es una instancia de un
   // proveedor y puede haber VARIAS del mismo proveedor (una por cuenta).
   // Lista vacía = autodetección: una cuenta por proveedor.
@@ -439,6 +442,13 @@ function normalize(file, decrypt = true) {
   // Ajustes del raton eliminados: se borran de la configuracion en memoria
   // (y del archivo en el siguiente guardado) para que nadie los lea.
   for (const key of OBSOLETE_KEYS) delete base[key];
+  // Avisos de cuota: un config sin la clave (o con basura) toma los de serie.
+  // Se copia: nadie debe poder tocar DEFAULTS a traves de la configuracion.
+  const alerts = file.alerts && typeof file.alerts === 'object' && !Array.isArray(file.alerts) ? file.alerts : {};
+  base.alerts = {
+    enabled: typeof alerts.enabled === 'boolean' ? alerts.enabled : DEFAULTS.alerts.enabled,
+    warning: typeof alerts.warning === 'boolean' ? alerts.warning : DEFAULTS.alerts.warning,
+  };
   const UPDATE_CHANNELS = ['auto', 'stable', 'beta'];
   if (!UPDATE_CHANNELS.includes(base.updateChannel)) base.updateChannel = DEFAULTS.updateChannel;
   return base;

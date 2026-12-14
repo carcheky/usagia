@@ -20,6 +20,7 @@ const { createPanelTrace } = require('./panel-trace');
 const instances = require('./instances');
 const settings = require('./settings');
 const availability = require('./availability');
+const { createAlerts } = require('./alerts');
 const freshness = require('./freshness');
 const tooltip = require('./tooltip');
 const updates = require('./updates');
@@ -191,6 +192,7 @@ async function refresh() {
       state.updatedAt = Date.now();
       state.failed = false;
       writeDebugLog(state.results);
+      notifyQuota();
     } catch (err) {
       state.failed = true;
       console.error('[usagia] fallo el refresco:', err?.message || err);
@@ -645,6 +647,45 @@ function notifyUpdate(info) {
     notification.show();
   } catch (err) {
     console.log('[usagia] no se pudo mostrar el aviso de actualización:', err.message);
+  }
+}
+
+// Avisos de cuota (S1): el estado vive en memoria, en main (el renderer no
+// recibe nada con el panel oculto). Los ajustes se leen en cada lectura.
+const quotaAlerts = createAlerts({
+  enabled: () => config.load().alerts.enabled,
+  warning: () => config.load().alerts.warning,
+});
+
+/**
+ * Notificación nativa de cuota a punto de agotarse / repuesta.
+ *
+ * Como notifyUpdate: solo en la app empaquetada y en Windows/macOS (en
+ * desarrollo, `!app.isPackaged`, no hay avisos: cada arranque de pruebas
+ * dispararia notificaciones reales). Se llama tras cada refresco y recorre
+ * orderedResults() (el orden de Configuracion), nunca state.results. Un fallo
+ * aqui no puede tumbar el refresco.
+ */
+function notifyQuota() {
+  try {
+    const entries = orderedResults().map(({ instance, result }) => ({
+      id: instance.id,
+      label: instance.label,
+      result,
+    }));
+    // Se observa SIEMPRE (aunque no se pueda mostrar): el estado no debe
+    // quedarse atras y avisar de golpe al activarse.
+    const found = quotaAlerts.observe(entries);
+    if (!found.length || !app.isPackaged) return;
+    if (process.platform !== 'win32' && process.platform !== 'darwin') return;
+    const { Notification } = require('electron');
+    if (!Notification.isSupported()) return;
+    for (const alert of found) {
+      const notification = new Notification({ title: alert.title, body: alert.body, silent: alert.kind !== 'critical' });
+      notification.show();
+    }
+  } catch (err) {
+    console.log('[usagia] no se pudo mostrar el aviso de cuota:', err.message);
   }
 }
 

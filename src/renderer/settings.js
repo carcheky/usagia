@@ -13,6 +13,8 @@ const updateCheckEl = document.getElementById('updateCheck');
 const updateAutoDownloadEl = document.getElementById('updateAutoDownload');
 const updateInstallOnQuitEl = document.getElementById('updateInstallOnQuit');
 const updateChannelEl = document.getElementById('updateChannel');
+const alertsEnabledEl = document.getElementById('alertsEnabled');
+const alertsWarningEl = document.getElementById('alertsWarning');
 const checkNowEl = document.getElementById('checkNow');
 const applyUpdateEl = document.getElementById('applyUpdate');
 const updateStatusEl = document.getElementById('updateStatus');
@@ -552,6 +554,7 @@ document.getElementById('save').addEventListener('click', async () => {
         updateAutoDownload: updateAutoDownloadEl.checked,
         updateInstallOnQuit: updateInstallOnQuitEl.checked,
         updateChannel: updateChannelEl.value,
+        alerts: { enabled: alertsEnabledEl.checked, warning: alertsWarningEl.checked },
       },
     });
     if (!result.ok) {
@@ -647,6 +650,8 @@ async function init() {
     updateAutoDownloadEl.checked = general.updateAutoDownload !== false;
     updateInstallOnQuitEl.checked = general.updateInstallOnQuit !== false;
     updateChannelEl.value = general.updateChannel || 'auto';
+    alertsEnabledEl.checked = general.alerts?.enabled !== false;
+    alertsWarningEl.checked = general.alerts?.warning === true;
     // El estado de la actualización: el botón de instalar solo sale si hay
     // algo listo.
     pintarUpdate(data.update, data.autoUpdate);

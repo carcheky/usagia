@@ -142,6 +142,7 @@ function snapshot() {
       updateChannel: cfg.updateChannel,
       updateAutoDownload: cfg.updateAutoDownload,
       updateInstallOnQuit: cfg.updateInstallOnQuit,
+      alerts: { ...cfg.alerts },
     },
     currentVersion,
     // La ventana necesita saber si este binario se puede actualizar solo.
@@ -231,6 +232,14 @@ function generalPatch(raw) {
   }
   if (typeof general.updateInstallOnQuit === 'boolean') {
     patch.updateInstallOnQuit = general.updateInstallOnQuit;
+  }
+  // Avisos de cuota: solo booleanos; lo que falte o no lo sea conserva lo guardado.
+  if (general.alerts && typeof general.alerts === 'object' && !Array.isArray(general.alerts)) {
+    const current = config.load().alerts;
+    patch.alerts = {
+      enabled: typeof general.alerts.enabled === 'boolean' ? general.alerts.enabled : current.enabled,
+      warning: typeof general.alerts.warning === 'boolean' ? general.alerts.warning : current.warning,
+    };
   }
   return patch;
 }

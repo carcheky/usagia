@@ -1430,7 +1430,7 @@ function loadSettings({
   const ids = [
     'accounts', 'empty', 'status', 'refresh', 'fastRefresh', 'debug',
     'updateCheck', 'updateAutoDownload', 'updateInstallOnQuit', 'updateChannel',
-    'checkNow', 'applyUpdate', 'versionInfo', 'updateStatus', 'add', 'save', 'cancel', 'reveal',
+    'alertsEnabled', 'alertsWarning', 'checkNow', 'applyUpdate', 'versionInfo', 'updateStatus', 'add', 'save', 'cancel', 'reveal',
   ];
   const byId = {};
   for (const id of ids) {
@@ -1551,6 +1551,24 @@ t.check('refresco rapido en los ajustes: se pinta, se guarda y vacio va como nul
   assert.ok(/Refresco rápido cada \(segundos\)/.test(html), 'la etiqueta');
   assert.ok(/id="fastRefresh"[^>]*min="15"/.test(html), 'el campo con su minimo');
   assert.ok(/doble clic en ↻ para activarlo/i.test(html), 'la ayuda');
+});
+
+t.check('avisos de cuota en los ajustes: se pintan, se guardan y la casilla amarilla sale apagada de serie', async () => {
+  const world = loadSettings();
+  await settle();
+  assert.strictEqual(world.byId.alertsEnabled.checked, true, 'activados de serie');
+  assert.strictEqual(world.byId.alertsWarning.checked, false, 'amarillo apagado de serie');
+  world.byId.alertsWarning.checked = true;
+  await world.byId.save.listeners.click({});
+  await settle();
+  assert.deepStrictEqual({ ...world.bridge.saved.general.alerts }, { enabled: true, warning: true });
+  const dado = loadSettings({ general: { alerts: { enabled: false, warning: true } } });
+  await settle();
+  assert.strictEqual(dado.byId.alertsEnabled.checked, false);
+  assert.strictEqual(dado.byId.alertsWarning.checked, true);
+  const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'settings.html'), 'utf8');
+  assert.ok(/id="alertsEnabled"/.test(html) && /Avisarme cuando una cuota esté a punto de agotarse/.test(html), 'la casilla');
+  assert.ok(/id="alertsWarning"/.test(html) && /también en amarillo/.test(html), 'la casilla amarilla');
 });
 
 t.check('un campo vacio se manda como vacio (null), no como 0', async () => {

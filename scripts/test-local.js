@@ -313,6 +313,38 @@ t.check('los valores por defecto y la ruta del fichero', () => {
   assert.ok(config.configPath().endsWith(path.join('Usagia', 'config.json')));
 });
 
+t.check('avisos de cuota (S1): sin la clave, o con basura, valen los de serie; lo parcial se completa', () => {
+  const porDefecto = { enabled: true, warning: false };
+  assert.deepStrictEqual(config.DEFAULTS.alerts, porDefecto);
+  for (const file of [{}, { alerts: 'si' }, { alerts: [1] }, { alerts: null }, { alerts: { enabled: 'no', warning: 1 } }]) {
+    t.writeFile(config.configPath(), file);
+    config.invalidate();
+    assert.deepStrictEqual(config.load().alerts, porDefecto, JSON.stringify(file));
+  }
+  t.writeFile(config.configPath(), { alerts: { warning: true } });
+  config.invalidate();
+  assert.deepStrictEqual(config.load().alerts, { enabled: true, warning: true });
+  t.writeFile(config.configPath(), { alerts: { enabled: false } });
+  config.invalidate();
+  assert.deepStrictEqual(config.load().alerts, { enabled: false, warning: false });
+  // Y no se comparte el objeto de serie: tocar uno no cambia los defectos.
+  t.writeFile(config.configPath(), {});
+  config.invalidate();
+  config.load().alerts.enabled = false;
+  assert.strictEqual(config.DEFAULTS.alerts.enabled, true);
+});
+
+t.check('settings: generalPatch de los avisos solo deja pasar booleanos y completa con lo guardado', () => {
+  t.writeFile(config.configPath(), { alerts: { enabled: true, warning: true } });
+  config.invalidate();
+  assert.deepStrictEqual(settings.generalPatch({}), {}, 'sin alerts no se toca');
+  assert.deepStrictEqual(settings.generalPatch({ alerts: { enabled: false, warning: false } }), { alerts: { enabled: false, warning: false } });
+  assert.deepStrictEqual(settings.generalPatch({ alerts: { enabled: false } }), { alerts: { enabled: false, warning: true } }, 'lo que falta se conserva');
+  assert.deepStrictEqual(settings.generalPatch({ alerts: { enabled: 'no', warning: 0 } }), { alerts: { enabled: true, warning: true } }, 'lo que no es booleano no cuenta');
+  assert.deepStrictEqual(settings.generalPatch({ alerts: 'x' }), {});
+  assert.deepStrictEqual(settings.snapshot().general.alerts, { enabled: true, warning: true });
+});
+
 t.check('un canal de actualización desconocido vuelve al automático (y updateCheck solo acepta booleanos)', () => {
   t.writeFile(config.configPath(), { updateChannel: 'nightly', updateCheck: 'si' });
   config.invalidate();

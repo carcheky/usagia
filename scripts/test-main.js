@@ -92,7 +92,7 @@ const inArea = (box, area) =>
   box.y + box.height <= area.y + area.height;
 
 function makeElectron(userData, displays, { failTray = false } = {}) {
-  const fake = { ipc: {}, handles: {}, rawIpc: {}, rawHandles: {}, protocols: {}, appHandlers: {}, exits: [], relaunches: [], downloads: [], opened: [], clipboard: [], windows: [], trays: [], screenHandlers: {}, displays, cursor: { x: 300, y: 300 } };
+  const fake = { ipc: {}, handles: {}, rawIpc: {}, rawHandles: {}, protocols: {}, appHandlers: {}, exits: [], relaunches: [], downloads: [], opened: [], clipboard: [], windows: [], trays: [], notifications: [], notificationsSupported: false, screenHandlers: {}, displays, cursor: { x: 300, y: 300 } };
   const nearest = (point) =>
     fake.displays.find((d) => point.x >= d.bounds.x && point.x < d.bounds.x + d.bounds.width &&
       point.y >= d.bounds.y && point.y < d.bounds.y + d.bounds.height) || fake.displays[0];
@@ -217,7 +217,14 @@ function makeElectron(userData, displays, { failTray = false } = {}) {
         return { on() {}, end() {}, abort() {} };
       },
     },
-    Notification: class { static isSupported() { return false; } },
+    // Por defecto, sin soporte (como hasta ahora). Con `fake.notificationsSupported = true`
+    // captura cada aviso mostrado en `fake.notifications` (S1).
+    Notification: class {
+      static isSupported() { return fake.notificationsSupported; }
+      constructor(options) { this.options = options; this.handlers = {}; }
+      on(event, fn) { this.handlers[event] = fn; }
+      show() { fake.notifications.push(this.options); }
+    },
     // Cifrado que funciona y es reversible, como DPAPI en Windows. Desde AUD-01
     // (docs/auditoria-2026-12-07.md) la app no guarda claves en claro: sin
     // cifrado, «Guardar» falla (eso lo prueba test-crypto.js).
@@ -289,7 +296,7 @@ let userData = null;
  * Arranca main.js de cero. `config` escribe el config.json (arranque
  * limpio); `restart: true` conserva la carpeta de datos (reinicio simulado).
  */
-async function boot({ config: initial = BASE, restart = false, displays = [PRIMARY], packaged = false, fetch, failTray = false } = {}) {
+async function boot({ config: initial = BASE, restart = false, displays = [PRIMARY], packaged = false, fetch, failTray = false, notify = false } = {}) {
   timers.clear();
   for (const key of Object.keys(require.cache)) if (key.startsWith(SRC)) delete require.cache[key];
   if (!restart) {
@@ -298,6 +305,7 @@ async function boot({ config: initial = BASE, restart = false, displays = [PRIMA
   }
   const fake = makeElectron(userData, displays.slice(), { failTray });
   fake.electron.app.isPackaged = packaged;
+  fake.notificationsSupported = notify;
   require.cache.electron.exports = fake.electron;
   fake.fetchCalls = [];
   global.fetch = async (url, options) => {
@@ -1897,4 +1905,54 @@ t.check('un clic en la bandeja que lanza se anota y no sube', async () => {
   assert.doesNotThrow(() => h.tray().handlers.click());
   assert.match(crashText(), /clic roto/);
 });
+
+/* ------------------------------------------------ avisos de cuota (S1) */
+
+t.section('avisos de cuota (S1): notificacion nativa, solo Windows empaquetado:');
+
+/** Una cuenta Minimax; `quota.left` es el % que queda en las dos ventanas y se puede cambiar entre refrescos. */
+function quotaFetch(quota) {
+  return async () => ({
+    ok: true,
+    status: 200,
+    text: async () => JSON.stringify({
+      model_remains: [{ model_name: 'general', current_interval_remaining_percent: quota.left, current_weekly_remaining_percent: quota.left, remains_time: 3600000, weekly_remains_time: 86400000 }],
+    }),
+  });
+}
+const AVISOS = (extra = {}) => ({ updateCheck: false, accounts: [{ id: 'a', provider: 'minimax', label: 'Aaa', credentials: { apiKey: 'ka' } }], ...extra });
+
+/** Arranca con la cuota al 90 %, la baja al 10 % y deja pasar tres refrescos (uno basta con 2 lecturas). */
+async function bajarLaCuota({ packaged = true, platform = 'win32', config } = {}) {
+  const quota = { left: 90 };
+  const h = await boot({ config: config || AVISOS(), packaged, fetch: quotaFetch(quota), notify: true });
+  Object.defineProperty(process, 'platform', { value: platform });
+  try {
+    quota.left = 10;
+    await advance(120000);
+    await advance(120000);
+    await advance(120000);
+  } finally {
+    Object.defineProperty(process, 'platform', { value: 'linux' });
+  }
+  return h;
+}
+
+t.check('instalada en Windows: al entrar en critico sale UNA notificacion con el nombre de la cuenta', async () => {
+  const h = await bajarLaCuota();
+  assert.strictEqual(h.notifications.length, 1, JSON.stringify(h.notifications));
+  assert.ok(h.notifications[0].title.includes('Aaa'), h.notifications[0].title);
+  assert.ok(h.notifications[0].body.length > 0);
+});
+
+t.check('en desarrollo (sin empaquetar) o en Linux no hay avisos de cuota', async () => {
+  assert.deepStrictEqual((await bajarLaCuota({ packaged: false })).notifications, [], 'sin empaquetar');
+  assert.deepStrictEqual((await bajarLaCuota({ platform: 'linux' })).notifications, [], 'Linux');
+});
+
+t.check('alerts.enabled=false en config.json: no hay notificacion', async () => {
+  const h = await bajarLaCuota({ config: AVISOS({ alerts: { enabled: false, warning: false } }) });
+  assert.deepStrictEqual(h.notifications, []);
+});
+
 t.finish('OK: el proceso principal hace lo que promete el panel', () => t.removeDir(home));
