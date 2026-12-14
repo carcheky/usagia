@@ -287,20 +287,18 @@ t.check('ventana de configuracion: abre con las cuentas de v1.0.0 y "Guardar" si
   assert.strictEqual(saved.refreshSeconds, 300);
 });
 
-t.check('con cifrado disponible: las claves en claro de v1.0.0 siguen en claro hasta que se pulsa "Guardar"', async () => {
+t.check('con cifrado disponible: las claves en claro de v1.0.0 se cifran al arrancar (con copia) y se siguen leyendo', async () => {
   const h = await boot('cuentas', { safeStorage: SAFE });
-  h.ipc['card:pin']();
   await flush();
-  assert.strictEqual(h.disk().accounts[0].credentials.apiKey, 'mm-key-trabajo-0001', 'la chincheta no cifra');
-  const snap = await h.handles['settings:get']();
-  await h.handles['settings:save']({}, { accounts: snap.accounts, general: snap.general });
   const saved = h.disk().accounts;
-  assert.ok(saved[0].credentials.apiKey.startsWith('enc:v1:'), 'Guardar las cifra');
+  assert.ok(saved[0].credentials.apiKey.startsWith('enc:v1:'), 'el arranque las cifra sin esperar a Guardar');
+  const copies = fs.readdirSync(h.userData).filter((f) => f.startsWith('config.pre-cifrado-'));
+  assert.strictEqual(copies.length, 1);
+  assert.strictEqual(fs.readFileSync(path.join(h.userData, copies[0]), 'utf8'), h.original);
   // ...y la app las sigue leyendo (descifradas) con el mismo usuario.
   const again = await h.handles['settings:get']();
   assert.strictEqual(again.accounts.find((a) => a.id === 'minimax:trabajo').credentials.apiKey, 'mm-key-trabajo-0001');
 });
-
 t.check('truncada: arranca con la autodeteccion y la chincheta deja copia del fichero roto', async () => {
   const h = await boot('truncada');
   assert.strictEqual(h.trays.length, 1);

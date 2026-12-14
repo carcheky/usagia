@@ -228,6 +228,103 @@ async function encryptAccountsAsync(accounts) {
   return out;
 }
 
+// Aviso de "no se pudo cifrar" ya anotado en esta ejecucion (una sola vez).
+let legacyNoted = false;
+
+/** Anota en crash.log (una vez) por que no se cifraron las claves heredadas. Nunca lleva valores. */
+function noteLegacy(reason) {
+  if (legacyNoted) return;
+  legacyNoted = true;
+  try {
+    const msg = `claves en texto plano sin cifrar: ${reason}`;
+    console.error(`[usagia] ${msg}`);
+    require('./log-file').appendCapped(
+      path.join(userDataDir(), 'crash.log'),
+      JSON.stringify({ timestamp: new Date().toISOString(), config: msg }) + '\n',
+      { maxBytes: 256 * 1024 },
+    );
+  } catch {
+    /* anotar no puede empeorar el arranque */
+  }
+}
+
+/**
+ * Cifra al arrancar las credenciales en claro que dejo la v1.0.0 (save() solo
+ * cifra las cuentas que entran en el cambio, asi que las demas seguian en
+ * claro). Idempotente: sin claves en claro no hace nada.
+ *
+ * Antes de escribir deja `config.pre-cifrado-<fecha>.json` junto a config.json.
+ * Si el cifrado no esta disponible (Electron sin safeStorage; en Node puro
+ * encrypt devuelve el texto igual) no toca nada y lo anota una vez: la clave
+ * nunca se pierde ni se borra. Nunca registra el valor de una credencial.
+ * @returns {Promise<number>} claves cifradas (0 = nada que hacer o no se pudo).
+ */
+async function encryptLegacyPlaintext(now = new Date()) {
+  const file = configPath();
+  let raw;
+  try {
+    raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {
+    return 0;
+  }
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return 0;
+  const isPlain = (v) => typeof v === 'string' && v.trim() && !crypto.isEncrypted(v);
+  const encryptMap = async (map) => {
+    const out = {};
+    let n = 0;
+    for (const [key, value] of Object.entries(map)) {
+      if (isPlain(value)) {
+        const cipher = await crypto.encryptAsync(value);
+        if (!crypto.isEncrypted(cipher)) throw new Error('el cifrado del sistema no esta disponible');
+        out[key] = cipher;
+        n += 1;
+      } else {
+        out[key] = value;
+      }
+    }
+    return { out, n };
+  };
+  const isMap = (v) => v && typeof v === 'object' && !Array.isArray(v);
+  let total = 0;
+  const next = { ...raw };
+  try {
+    if (Array.isArray(raw.accounts)) {
+      next.accounts = [];
+      for (const acc of raw.accounts) {
+        if (acc && isMap(acc.credentials)) {
+          const { out, n } = await encryptMap(acc.credentials);
+          total += n;
+          next.accounts.push({ ...acc, credentials: out });
+        } else {
+          next.accounts.push(acc);
+        }
+      }
+    }
+    if (isMap(raw.credentials)) {
+      const { out, n } = await encryptMap(raw.credentials);
+      total += n;
+      next.credentials = out;
+    }
+  } catch (err) {
+    noteLegacy(`${err.message}; se dejan como estan`);
+    return 0;
+  }
+  if (total === 0) return 0;
+  try {
+    let copy = path.join(path.dirname(file), `config.pre-cifrado-${stamp(now)}.json`);
+    for (let n = 2; fs.existsSync(copy); n += 1) {
+      copy = path.join(path.dirname(file), `config.pre-cifrado-${stamp(now)}-${n}.json`);
+    }
+    fs.copyFileSync(file, copy);
+    write(next);
+  } catch (err) {
+    // Sin copia o sin escritura, el fichero original queda intacto.
+    noteLegacy(`no se pudo migrar (${err.message})`);
+    return 0;
+  }
+  cache = null;
+  return total;
+}
 /** Las cuentas tal como estan en disco (sin descifrar). */
 function rawAccounts() {
   const file = readFile();
@@ -438,6 +535,7 @@ module.exports = {
   write,
   invalidate,
   unlock,
+  encryptLegacyPlaintext,
   encryptAccountsAsync,
   rawAccounts,
   isProviderEnabled,

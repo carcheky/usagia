@@ -1321,6 +1321,11 @@ app.whenReady().then(async () => {
   // asincrona de safeStorage (la sincrona desaparece en Electron 46). Un fallo
   // aqui no tumba el arranque: esas claves salen como no legibles.
   try {
+    await config.encryptLegacyPlaintext();
+  } catch (err) {
+    console.error('[usagia] no se pudieron cifrar las claves heredadas:', err?.message || err);
+  }
+  try {
     await config.unlock();
   } catch (err) {
     console.error('[usagia] no se pudieron descifrar las claves guardadas:', err?.message || err);

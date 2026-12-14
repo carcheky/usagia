@@ -282,4 +282,76 @@ check('AUD-04: si se pega una clave nueva, sustituye a la ilegible (ya cifrada)'
   }
 });
 
+// === Migracion: claves en claro heredadas de v1.0.0 se cifran al arrancar ===
+
+const FIXTURE_V1 = path.join(__dirname, 'fixtures', 'v1.0.0', 'cuentas.json');
+const dirCfg = () => path.dirname(config.configPath());
+const copiasPreCifrado = () => fs.readdirSync(dirCfg()).filter((f) => f.startsWith('config.pre-cifrado-'));
+const crashLogText = () => {
+  const f = path.join(dirCfg(), 'crash.log');
+  return fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '';
+};
+function instalaV1() {
+  fs.rmSync(dirCfg(), { recursive: true, force: true });
+  fs.mkdirSync(dirCfg(), { recursive: true });
+  fs.copyFileSync(FIXTURE_V1, config.configPath());
+  config.invalidate();
+  crypto.forget();
+}
+const clavesV1 = () => JSON.parse(fs.readFileSync(FIXTURE_V1, 'utf8')).accounts.map((a) => a.credentials.apiKey).filter(Boolean);
+
+check('migracion: config 1.0.0 con claves en claro se cifra, con copia, y descifra igual', async () => {
+  enElectron(SOLO_ASINCRONA);
+  try {
+    instalaV1();
+    const original = fs.readFileSync(config.configPath(), 'utf8');
+    await config.encryptLegacyPlaintext();
+    const raw = JSON.parse(enDisco());
+    for (const acc of raw.accounts) {
+      for (const v of Object.values(acc.credentials)) t.assert.ok(v.startsWith('enc:v1:'), `${acc.id} sin cifrar`);
+    }
+    for (const k of clavesV1()) t.assert.ok(!enDisco().includes(k), 'queda una clave en claro');
+    const copias = copiasPreCifrado();
+    t.assert.strictEqual(copias.length, 1);
+    t.assert.strictEqual(fs.readFileSync(path.join(dirCfg(), copias[0]), 'utf8'), original);
+    await config.unlock();
+    const plain = config.load().accounts.map((a) => a.credentials.apiKey).filter(Boolean);
+    t.assert.deepStrictEqual(plain, clavesV1());
+    t.assert.ok(!fs.existsSync(`${config.configPath()}.tmp`));
+  } finally {
+    fueraDeElectron();
+  }
+});
+
+check('migracion: es idempotente (segunda ejecucion no cambia nada ni crea otra copia)', async () => {
+  enElectron(SOLO_ASINCRONA);
+  try {
+    instalaV1();
+    await config.encryptLegacyPlaintext();
+    const despues = enDisco();
+    await config.encryptLegacyPlaintext();
+    t.assert.strictEqual(enDisco(), despues);
+    t.assert.strictEqual(copiasPreCifrado().length, 1);
+  } finally {
+    fueraDeElectron();
+  }
+});
+
+check('migracion: sin cifrado disponible no toca nada, avisa una vez y no registra valores', async () => {
+  enElectron(NO_DISPONIBLE);
+  try {
+    instalaV1();
+    const original = enDisco();
+    await config.encryptLegacyPlaintext();
+    await config.encryptLegacyPlaintext();
+    t.assert.strictEqual(enDisco(), original);
+    t.assert.strictEqual(copiasPreCifrado().length, 0);
+    const log = crashLogText();
+    t.assert.strictEqual(log.split('\n').filter((l) => /cifr/i.test(l)).length, 1, 'una sola anotacion');
+    for (const k of clavesV1()) t.assert.ok(!log.includes(k), 'el log no puede llevar claves');
+  } finally {
+    fueraDeElectron();
+  }
+});
+
 finish('el cifrado funciona en Node puro y dentro de Electron');
