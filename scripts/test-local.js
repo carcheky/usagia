@@ -584,13 +584,48 @@ t.check('run(): ENOENT en todos los sitios -> no-instalado', async () => {
 
 t.check('run(): sin ~/.local/bin/claude no se intenta un fichero que no existe', async () => {
   fs.rmSync(nativeClaude, { force: true });
+  // Hermetico: sin un claude.cmd real de la maquina en el PATH.
+  const realPath = process.env.PATH;
+  process.env.PATH = home;
   const calls = fakeExecFile(() => Object.assign(new Error('spawn ENOENT'), { code: 'ENOENT' }));
   const r = await claudeCli.run(['-p', '/usage']);
   cp.execFile = realExecFile;
+  process.env.PATH = realPath;
   assert.deepStrictEqual(r, { ok: false, reason: 'no-instalado' });
   assert.strictEqual(calls.length, 1);
 });
 
+t.check('run(): en Windows encuentra claude.cmd (lo que instala npm) en el PATH y lo ejecuta de verdad', async () => {
+  if (process.platform !== 'win32') return;
+  fs.rmSync(nativeClaude, { force: true });
+  const bin = path.join(home, 'npm-bin');
+  const out = path.join(home, 'args-cmd.txt');
+  t.writeFile(path.join(bin, 'claude.cmd'), '@echo off\r\necho %* > "' + out + '"\r\n');
+  const oldPath = process.env.PATH;
+  process.env.PATH = bin;
+  try {
+    const r = await claudeCli.run(['-p', '/usage']);
+    assert.deepStrictEqual(r, { ok: true });
+    assert.strictEqual(fs.readFileSync(out, 'utf8').trim(), '-p /usage');
+  } finally {
+    process.env.PATH = oldPath;
+  }
+});
+
+t.check('run(): en Windows rechaza argumentos que cmd.exe interpretaria (sin inyeccion)', async () => {
+  if (process.platform !== 'win32') return;
+  const bin = path.join(home, 'npm-bin');
+  const out = path.join(home, 'inyectado.txt');
+  const oldPath = process.env.PATH;
+  process.env.PATH = bin;
+  try {
+    const r = await claudeCli.run(['-p', '/usage & echo x > "' + out + '"']);
+    assert.strictEqual(r.ok, false);
+    assert.ok(!fs.existsSync(out), 'se ejecuto el argumento');
+  } finally {
+    process.env.PATH = oldPath;
+  }
+});
 t.check('run(): agota el tiempo -> reason tiempo (y no prueba otro binario)', async () => {
   t.writeFile(nativeClaude, '');
   const calls = fakeExecFile(() => Object.assign(new Error('timed out'), { killed: true, signal: 'SIGTERM' }));
