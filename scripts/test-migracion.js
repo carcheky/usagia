@@ -26,7 +26,7 @@ const dir = path.dirname(file);
 const fixture = (name) => fs.readFileSync(path.join(FIX, `${name}.json`), 'utf8');
 const v1Accounts = (name) => JSON.parse(fs.readFileSync(path.join(FIX, `${name}.cuentas.json`), 'utf8'));
 const disk = () => JSON.parse(fs.readFileSync(file, 'utf8'));
-const backups = () => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f !== 'config.json') : []);
+const backups = () => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.startsWith('config.ilegible-')) : []);
 
 /** Deja en disco la configuracion `name` de v1.0.0 (o nada) y vacia la cache. */
 function install(name) {

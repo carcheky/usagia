@@ -118,11 +118,37 @@ function configPath() {
   return path.join(userDataDir(), 'config.json');
 }
 
-function readFile() {
+// Ultimo texto ilegible ya anotado: readFile se llama en cada guardado y no
+// debe repetir la misma linea en crash.log.
+let lastUnreadableNoted = null;
+
+/** Anota en crash.log que config.json no se pudo leer. Nunca lanza. */
+function noteUnreadable(text) {
+  if (text === lastUnreadableNoted) return;
+  lastUnreadableNoted = text;
   try {
-    const parsed = JSON.parse(fs.readFileSync(configPath(), 'utf8'));
-    return parsed && typeof parsed === 'object' ? parsed : {};
+    const line = JSON.stringify({ timestamp: new Date().toISOString(), config: 'config.json ilegible: se arranca con los valores por defecto' });
+    console.error('[usagia] config.json ilegible: se arranca con los valores por defecto');
+    require('./log-file').appendCapped(path.join(userDataDir(), 'crash.log'), line + '\n', { maxBytes: 256 * 1024 });
   } catch {
+    /* anotar no puede empeorar la lectura */
+  }
+}
+
+function readFile() {
+  let text = '';
+  try {
+    text = fs.readFileSync(configPath(), 'utf8');
+  } catch {
+    return {};
+  }
+  try {
+    const parsed = JSON.parse(text);
+    if (parsed && typeof parsed === 'object') return parsed;
+    if (text.trim()) noteUnreadable(text);
+    return {};
+  } catch {
+    if (text.trim()) noteUnreadable(text);
     return {};
   }
 }
@@ -356,7 +382,20 @@ function write(next) {
   try {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     preserveUnreadable(file);
-    fs.writeFileSync(file, JSON.stringify(next, null, 2), 'utf8');
+    // Atomico: se escribe aparte y se renombra (mismo volumen). Un corte a
+    // mitad deja el config.json anterior intacto, nunca uno truncado.
+    const tmp = `${file}.tmp`;
+    try {
+      fs.writeFileSync(tmp, JSON.stringify(next, null, 2), 'utf8');
+      fs.renameSync(tmp, file);
+    } catch (err) {
+      try {
+        fs.rmSync(tmp, { force: true });
+      } catch {
+        /* sin .tmp que limpiar */
+      }
+      throw err;
+    }
   } catch (err) {
     console.error('[usagia] no se pudo guardar la configuración:', err.message);
     throw new Error(`no se pudo guardar ${file}: ${err.message}`);

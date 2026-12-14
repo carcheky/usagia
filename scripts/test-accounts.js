@@ -248,6 +248,42 @@ check('si el disco falla, guardar lanza y la cache no cambia', () => {
   }
 });
 
+check('un corte entre escribir y renombrar deja config.json intacto y sin .tmp', () => {
+  writeConfig({ accounts: [{ id: 'k1', provider: 'minimax', label: 'Antes' }] });
+  const file = config.configPath();
+  const before = fs.readFileSync(file, 'utf8');
+  const realRename = fs.renameSync;
+  let renamedFrom = null;
+  fs.renameSync = (from) => {
+    renamedFrom = from;
+    throw new Error('corte simulado');
+  };
+  try {
+    assert.throws(
+      () => config.save({ accounts: [{ id: 'k2', provider: 'minimax', label: 'Despues' }] }),
+      /no se pudo guardar/
+    );
+  } finally {
+    fs.renameSync = realRename;
+  }
+  assert.strictEqual(renamedFrom, file + '.tmp', 'el temporal va junto a config.json (mismo volumen)');
+  assert.strictEqual(fs.readFileSync(file, 'utf8'), before, 'config.json cambio');
+  JSON.parse(fs.readFileSync(file, 'utf8'));
+  const left = fs.readdirSync(path.dirname(file)).filter((n) => n.endsWith('.tmp'));
+  assert.deepStrictEqual(left, [], 'queda un .tmp');
+});
+
+check('un config.json ilegible al leer queda anotado en crash.log', () => {
+  const file = config.configPath();
+  config.invalidate();
+  fs.writeFileSync(file, '{"accounts": [{"id": "k1", "prov', 'utf8');
+  const log = path.join(path.dirname(file), 'crash.log');
+  fs.rmSync(log, { force: true });
+  config.load();
+  const text = fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '';
+  assert.ok(/config\.json/.test(text) && /ilegible/.test(text), 'crash.log: ' + text);
+  config.invalidate();
+});
 check('borrar todas las cuentas vuelve a la autodeteccion', () => {
   writeConfig({
     accounts: [{ id: 'x1', provider: 'minimax', label: 'Temporal' }],
