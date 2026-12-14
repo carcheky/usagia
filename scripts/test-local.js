@@ -1585,6 +1585,24 @@ t.check('fullSummary: una linea por cuenta con lo que queda por ventana', () => 
   ]);
 });
 
+t.check('fullSummary: no repite «usado» si el value ya lo trae (forma real de claude/minimax)', () => {
+  const text = summary.fullSummary([
+    { instance: { label: 'Claude' }, result: { status: 'ok', metrics: [
+      { label: 'ventana 5 h', value: '70% usado', pct: 0.7 },
+      { label: 'semanal', value: '61% usado', pct: 0.61 },
+      { label: 'tokens 24 h', value: '265.7 M' },
+    ] } },
+    { instance: { label: 'Sin sufijo' }, result: { status: 'ok', metrics: [{ label: '5 h', value: '5 %', pct: 0.05 }] } },
+    { instance: { label: 'Saldo' }, result: { status: 'ok', metrics: [{ label: 'saldo', value: '$5' }] } },
+  ]);
+  assert.deepStrictEqual(text.split('\n'), [
+    'Claude: ventana 5 h 70% usado · semanal 61% usado · tokens 24 h 265.7 M',
+    'Sin sufijo: 5 h 5 % usado',
+    'Saldo: saldo $5',
+  ]);
+  assert.ok(!/usado usado/.test(text), text);
+});
+
 t.check('fullSummary: etiquetas con correo enmascaradas y todo redactado', () => {
   const text = summary.fullSummary([
     { instance: { label: 'carlos@ejemplo.com' }, result: { status: 'ok', metrics: [{ label: '5 h', value: '1 %', pct: 0.01 }] } },

@@ -65,7 +65,7 @@ function primarySummary(result) {
 
 /**
  * Texto plano para «Copiar resumen»: una linea por cuenta con lo que queda por
- * ventana («Claude: 5 h 75 % usado · semanal 52 % usado»). Las etiquetas pasan
+ * ventana («Claude: ventana 5 h 70% usado · semanal 61% usado»). Las etiquetas pasan
  * por `maskLabel` (pueden ser correos) y todo el texto por `redact`.
  * @param {Array<{instance: {label?: string}, result: object}>} entries
  * @returns {string}
@@ -78,7 +78,12 @@ function fullSummary(entries) {
     if (result && result.status === 'ok' && result.headline) body = result.headline;
     else if (metrics.length) {
       body = metrics
-        .map((m) => `${m.label} ${m.value}${typeof m.pct === 'number' ? ' usado' : ''}`)
+        // Claude/MiniMax/Antigravity ya traen "70% usado" en value: no se repite.
+        .map((m) => {
+          const value = String(m.value);
+          const add = typeof m.pct === 'number' && !/usado\s*$/i.test(value);
+          return `${m.label} ${value}${add ? ' usado' : ''}`;
+        })
         .join(' · ');
     } else body = shortSummary(result);
     return `${label}: ${body}`;
