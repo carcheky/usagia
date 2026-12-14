@@ -169,8 +169,8 @@ Los items 1-9 (todos cerrados) están archivados en [docs/historial.md](docs/his
     (M-21), destaque durante la animación (M-23), y de las features nuevas M-01, M-02, M-03, M-07,
     M-08, M-10, M-11, M-12 y M-14. Resultado completo en
     [docs/pruebas-manuales-2026-12-14.md](docs/pruebas-manuales-2026-12-14.md#resultado).
-11. ~~Claves en claro heredadas de la 1.0.0~~ **Resuelto** (`256b70c`): se cifran al arrancar y
-    queda una copia `config.pre-cifrado-<fecha>.json`.
+11. ~~Claves en claro heredadas de la 1.0.0~~ **Resuelto** (`256b70c`): se cifran al arrancar; la copia
+    `config.pre-cifrado-<fecha>.json` se borra sola si descifra igual (`cfb81d4`), si no se conserva y consta en `crash.log`.
 
 ## Puntos abiertos y riesgos conocidos
 
@@ -178,14 +178,14 @@ Detalle en [FINDINGS.md §4](FINDINGS.md).
 
 - Los endpoints de cuota de **Claude** y **Antigravity no son públicos** y
   pueden cambiar sin aviso. El de Claude admite ~5 peticiones por ventana
-  (429) y **ahora mismo está devolviendo 429**; la app cachea 10 min.
+  (429) y llegó a devolver 429 (2026-12-06); la app cachea 10 min.
 - La cuota de Claude **solo se consulta con un token OAuth** (`sk-ant-oat…`).
   Una clave API no vale, y la app lo dice en la nota en vez de fallar en
   silencio.
 - **Antigravity** sirve para monitorizar cuota, **no** como ruta de inferencia
   (`generateContent` devuelve 429/403).
-- El token OAuth de Claude **caduca el 2026-12-04**; lo renueva Claude Desktop
-  al usarlo. Si no, hay que reloguear la app de Claude.
+- El token OAuth de Claude caduca y lo renueva Claude Desktop al usarlo; si no,
+  hay que reloguear la app de Claude.
 - El descifrado de la caché de Claude Desktop necesita **PowerShell 7**
   (`pwsh`): Windows PowerShell 5.1 no trae `AesGcm`.
 - Si `ELECTRON_RUN_AS_NODE=1` está en el entorno, Electron arranca como Node
