@@ -26,8 +26,9 @@
 
 ## 2. Ideas de features (S1–S12)
 
-Todas con **viabilidad «por revisar»**: ninguna se ha estimado en horas de verdad ni se
-ha comprobado con la app en marcha.
+Todas con **viabilidad «por revisar»** en esta tabla: la revisión del 2026-12-14 (veredicto,
+esfuerzo real y orden) está en [viabilidad-ideas-2026-12-14.md](viabilidad-ideas-2026-12-14.md).
+Nada se ha comprobado con la app en marcha.
 
 | id | Idea | Esfuerzo | Viabilidad | Riesgos y dependencias | En qué toca |
 |---|---|---|---|---|---|
@@ -60,7 +61,7 @@ ha comprobado con la app en marcha.
 | B-2 | baja | [V] · **resuelto** `2834555` | `.github/workflows/release.yml:276`, `src/main/updates.js:264` | Un cliente puede ver la release «lista» antes de que se suban `checksums.txt` y `.sig`: la comprobación de assets no espera al manifiesto firmado |
 | B-3 | baja | [V] · **resuelto** `5267c8a` | `src/main/watchdog.js:156-158` | Tras el tope de relanzamientos sigue instalado el `uncaughtException`: registrar y salir limpio |
 | B-4 | baja | [V] · **resuelto** `b4c5941` | `src/main/card.js:404` | `startDrag` no valida `Number.isFinite` y cualquier excepción en un manejador IPC acaba en relanzamiento: validar y capturar |
-| B-5 | baja | [V] · **pendiente** (exige rediseñar icono/tooltip) | `src/main/watchdog.js:69-71` | Con 3 renderers caídos y el tope alcanzado la ventana queda en blanco hasta 15 min sin aviso: avisar al usuario |
+| B-5 | baja | [V] · **resuelto** `d90de7d` (aviso en el tooltip de la bandeja y «Reiniciar Usagia») | `src/main/watchdog.js:69-71` | Con 3 renderers caídos y el tope alcanzado la ventana queda en blanco hasta 15 min sin aviso: avisar al usuario |
 | B-6 | baja | [V] · **resuelto** `0d4b664` | `src/main/watchdog.js:107` vs `:153` | El guardián relanza con `--relanzada` y pierde los argumentos originales: pasarlos |
 | B-7 | baja | [V] · **resuelto** `be4acda` | `src/main/update-install.js:380` | `installWindows` deja `usagia-update-<ts>.cmd` en `%TEMP%`: borrarlo al terminar |
 | B-8 | baja | [V] · **resuelto** `1e983c4` | `src/main/update-install.js:124` | Un fallo transitorio del instalador (código 2) deja `failed-<versión>` y no se reintentaba nunca (ahora se reintenta pasadas 24 h) |

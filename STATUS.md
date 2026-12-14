@@ -10,15 +10,15 @@
 | Sección | Línea |
 |---|---|
 | Lo último: ideas y hallazgos pendientes de viabilidad (2026-12-12) | 24 |
-| Lo último: la estable v1.1.0 está publicada (2026-12-08) | 88 |
-| Sesiones activas | 124 |
-| Versiones | 131 |
-| Pendiente / siguiente | 145 |
-| Puntos abiertos y riesgos conocidos | 163 |
-| Cómo mantener este fichero | 193 |
-| Decisiones que son del usuario | 206 |
-| Notas para quien siga | 213 |
-| Retomar (en 5 minutos) | 220 |
+| Lo último: la estable v1.1.0 está publicada (2026-12-08) | 94 |
+| Sesiones activas | 130 |
+| Versiones | 137 |
+| Pendiente / siguiente | 151 |
+| Puntos abiertos y riesgos conocidos | 172 |
+| Cómo mantener este fichero | 200 |
+| Decisiones que son del usuario | 213 |
+| Notas para quien siga | 218 |
+| Retomar (en 5 minutos) | 225 |
 <!-- fin-índice -->
 
 ## Lo último: ideas y hallazgos pendientes de viabilidad (2026-12-12)
@@ -28,30 +28,36 @@ lint limpio. **Nada de esto está decidido**: es la lista para decidir con calma
 detalle (riesgos, evidencia y pruebas en rojo propuestas) está en
 [docs/ideas-y-hallazgos-2026-12-12.md](docs/ideas-y-hallazgos-2026-12-12.md).
 
-### Ideas (todas con viabilidad «por revisar»)
+### Ideas (viabilidad revisada el 2026-12-14)
+
+Veredicto y esfuerzo real, endpoints de S4 por proveedor y MVP de S1 en
+[docs/viabilidad-ideas-2026-12-14.md](docs/viabilidad-ideas-2026-12-14.md) (revisión de
+solo lectura: no se llamó a ningún endpoint).
 
 | id | Idea | Esfuerzo | Viabilidad | Riesgos / dependencias |
 |---|---|---|---|---|
-| S1 | Avisos de umbral y de reposición (notificación nativa) | S–M | por revisar | Estado por `instance.id`, histéresis, no avisar al arrancar con cuota baja, límite de frecuencia. Hoy solo hay una `Notification`, la de actualización (`main.js:614`), que excluye Linux (`:617`) |
-| S2 | Predicción de agotamiento («te quedas sin cuota antes del reinicio») | M | por revisar | Muestra mínima, suavizado y detectar reinicios de ventana; **depende de S3**. Hoy el %/h es del renderer contra una base en memoria |
-| S3 | Historial local de consumo en JSONL, con poda de 30–90 días y sparkline | M | por revisar | Privacidad: el README promete «todo se queda en tu equipo» (documentar + botón de borrar); tamaño con refresco de 30 s; `max-height` de la tarjeta; reutilizar la escritura atómica (M-2) |
-| S4 | Nuevos proveedores: OpenRouter, GitHub Copilot, OpenAI/Codex, Z.ai/GLM y Kimi | M cada uno | por revisar | Endpoints **sin medir**: hay que medirlos con GET reales antes; cachear por `ctx.instance.id`; escalar con `pct100()`; documentar en `FINDINGS.md`. Google AI Studio descartado (FINDINGS §4.6) |
-| S5 | Exportar CSV/JSON y «Copiar resumen» en el menú del icono | S | por revisar | Depende de S3; `summary.js` |
-| S6 | Iniciar con el sistema (`setLoginItemSettings`) | S | por revisar | El AppImage cambia de ruta; el portable de Windows no debe registrarse; por defecto desactivado |
-| S7 | Umbrales y política de color configurables (`THRESHOLDS` 20 %/50 % de `availability.js`) | S | por revisar | Más superficie de pruebas; mantener la migración de `config.json` |
-| S8 | Atajo global de teclado y accesibilidad (`aria-progressbar`, foco en el pie, color no única señal) | S–M | por revisar | Choque de atajos; el foco real y el lector de pantalla solo se ven con la app en marcha |
-| S9 | Sondeo adaptativo (`powerMonitor`) y botón de pausar | S | por revisar | No dejar datos obsoletos al abrir el panel |
-| S10 | Vista compacta y ocultar cuentas del panel | S | por revisar | Mantener el orden único (panel, tooltip, menú) |
-| S11 | Botón «Copiar informe de errores» con credenciales redactadas | S | por revisar | La redacción debe tener prueba (`sk-…`, `ya29…`) |
-| S12 | Paridad en Linux (notificaciones y hover) | M | por revisar | Necesita máquina Linux real; ver también M-5 |
+| S1 | Avisos de umbral y de reposición (notificación nativa) | S–M | Viable con cambios · M | Estado por `instance.id`, histéresis, no avisar al arrancar con cuota baja, límite de frecuencia. Hoy solo hay una `Notification`, la de actualización (`main.js:614`), que excluye Linux (`:617`) |
+| S2 | Predicción de agotamiento («te quedas sin cuota antes del reinicio») | M | Dudosa · L (depende de S3) | Muestra mínima, suavizado y detectar reinicios de ventana; **depende de S3**. Hoy el %/h es del renderer contra una base en memoria |
+| S3 | Historial local de consumo en JSONL, con poda de 30–90 días y sparkline | M | Viable con cambios · M | Privacidad: el README promete «todo se queda en tu equipo» (documentar + botón de borrar); tamaño con refresco de 30 s; `max-height` de la tarjeta; reutilizar la escritura atómica (M-2) |
+| S4 | Nuevos proveedores: OpenRouter, GitHub Copilot, OpenAI/Codex, Z.ai/GLM y Kimi | M cada uno | Viable con cambios · M cada uno | Endpoints **sin medir**: hay que medirlos con GET reales antes; cachear por `ctx.instance.id`; escalar con `pct100()`; documentar en `FINDINGS.md`. Google AI Studio descartado (FINDINGS §4.6) |
+| S5 | Exportar CSV/JSON y «Copiar resumen» en el menú del icono | S | Copiar resumen viable · S; exportar depende de S3 · M | Depende de S3; `summary.js` |
+| S6 | Iniciar con el sistema (`setLoginItemSettings`) | S | Viable con cambios · S (Windows) | El AppImage cambia de ruta; el portable de Windows no debe registrarse; por defecto desactivado |
+| S7 | Umbrales y política de color configurables (`THRESHOLDS` 20 %/50 % de `availability.js`) | S | Viable con cambios · S–M, valor bajo | Más superficie de pruebas; mantener la migración de `config.json` |
+| S8 | Atajo global de teclado y accesibilidad (`aria-progressbar`, foco en el pie, color no única señal) | S–M | aria viable · S; atajo dudoso · M | Choque de atajos; el foco real y el lector de pantalla solo se ven con la app en marcha |
+| S9 | Sondeo adaptativo (`powerMonitor`) y botón de pausar | S | Viable con cambios · S, valor bajo | No dejar datos obsoletos al abrir el panel |
+| S10 | Vista compacta y ocultar cuentas del panel | S | Compacta viable · S–M; ocultar no | Mantener el orden único (panel, tooltip, menú) |
+| S11 | Botón «Copiar informe de errores» con credenciales redactadas | S | Viable · S–M | La redacción debe tener prueba (`sk-…`, `ya29…`) |
+| S12 | Paridad en Linux (notificaciones y hover) | M | Descartar de momento · L | Necesita máquina Linux real; ver también M-5 |
 
 ### Orden recomendado
 
 1. **Calidad antes que features**: A-1 y M-2 primero (cortos, afectan a datos y a la
    caché), luego M-1 y M-3, y después la documentación (M-5, B-10, B-11).
-2. **Features**: S1, S3 y S2, en ese orden (S3 es la base de S2, de S5 y de las gráficas:
-   lo que no se guarda no se reconstruye).
-3. **Proveedores (S4) después**: cada uno exige medir sus endpoints primero.
+2. **Features** (revisión del 2026-12-14): S11, S1, S6 (Windows), S8a (aria) y S9
+   (`resume`), S3 y luego la exportación de S5, S4 (OpenRouter, Moonshot, luego Z.ai),
+   S7 / S10 compacta / «Copiar resumen», y S2 solo si S3 da datos.
+3. **Las tres que no se recomiendan**: S12, S2 y S4-Codex. Cada proveedor de S4 exige medir
+   sus endpoints primero.
 
 ### Hallazgos de calidad
 
@@ -70,7 +76,7 @@ detalle (riesgos, evidencia y pruebas en rojo propuestas) está en
 | B-2 | baja | `release.yml:276`, `updates.js:264` | **Resuelto** (`2834555`): Se puede ver la release lista antes de subir `checksums.txt`/`.sig` |
 | B-3 | baja | `watchdog.js:156-158` | **Resuelto** (`5267c8a`): Tras el tope de relanzamientos sigue el `uncaughtException`: registrar y salir limpio |
 | B-4 | baja | `card.js:404` | **Resuelto** (`b4c5941`): `startDrag` no valida `Number.isFinite`; una excepción en un manejador IPC acaba en relanzamiento |
-| B-5 | baja | `watchdog.js:69-71` | **Pendiente** (exige rediseñar icono/tooltip de la bandeja): Con 3 renderers caídos y el tope alcanzado, la ventana queda en blanco 15 min sin aviso |
+| B-5 | baja | `watchdog.js:69-71` | **Resuelto** (`d90de7d`): con los renderers caídos y el watchdog rendido, el tooltip de la bandeja avisa y ofrece «Reiniciar Usagia» |
 | B-6 | baja | `watchdog.js:107` vs `:153` | **Resuelto** (`0d4b664`): El guardián relanza con `--relanzada` y pierde los argumentos |
 | B-7 | baja | `update-install.js:380` | **Resuelto** (`be4acda`): `installWindows` deja `usagia-update-<ts>.cmd` en `%TEMP%` |
 | B-8 | baja | `update-install.js:124` | **Resuelto** (`1e983c4`): Un fallo transitorio deja `failed-<versión>`; ahora caduca a las 24 h y se reintenta |
@@ -132,13 +138,13 @@ Ninguna registrada; **añade tu fila al empezar** (un fichero, un dueño: ver [A
 
 | Qué | Valor | Nota |
 |---|---|---|
-| Última release publicada | **v1.1.0-beta.0036** (`2ec15db`) | Pre-release: watchdog en la app instalada, integridad ASAR, actualizaciones firmadas |
+| Última release publicada | **v1.1.1-beta.0001** | Pre-release de la rama `beta` |
 | Última release estable | **v1.1.0** (2026-12-08 17:31, `48a53b5`) | La segunda: 77 cambios sobre la `v1.0.0`. Con el panel como ventana normal, el watchdog, la integridad ASAR y el actualizador firmado |
-| Rama de trabajo `beta` | `a2b6024` | Igual que `origin/beta`. Último commit: `docs: la ronda de pruebas de la 0036 pasa entera` |
+| Rama de trabajo `beta` | `d90de7d` | Ya publicada. Último commit: `fix: con los renderers caidos y el watchdog rendido, la bandeja avisa en el tooltip y ofrece Reiniciar (B-5)` |
 | Rama `main` | `a2b6024` | Recibe `beta` por fast-forward. Publicó la `v1.0.0` |
 | Rama por defecto en GitHub | `main` | Dependabot abre sus PR contra `main`, pero el PR #1 se creó contra `beta` |
 | `package.json` | `0.0.0` | Correcto: la versión la pone `scripts/release.js` |
-| Electron | **38.8.6** (instalado y en el lock) | El PR #1 de Dependabot propone 42.11.16 y está **cerrado sin fusionar** |
+| Electron | **45.6.1** en `beta` (`package.json` `^45.6.1`, commit `abc35f9`) | `main` sigue en la 38.8.6 |
 
 Releases: <https://github.com/carcheky/usagia/releases>
 
@@ -157,8 +163,11 @@ Los items 1-9 (todos cerrados) están archivados en [docs/historial.md](docs/his
       métricas (`barras-estrechas` 3.2).
     - El destaque durante la animación (`destacar-durante-la-animacion` 3.1) y que Windows quite un
       tooltip ya pintado (`panel-refresco-intensidad` 4.3).
-11. **Sin arreglar:** las claves en claro heredadas de la 1.0.0 (ver
-    [Lo último](docs/historial.md#lo-último-la-beta-0032-comprobada-2026-12-07)).
+
+    Cuando haya una beta lista, el usuario será guiado por una ronda de preguntas en la propia
+    conversación.
+11. ~~Claves en claro heredadas de la 1.0.0~~ **Resuelto** (`256b70c`): se cifran al arrancar y
+    queda una copia `config.pre-cifrado-<fecha>.json`.
 
 ## Puntos abiertos y riesgos conocidos
 
@@ -179,10 +188,8 @@ Detalle en [FINDINGS.md §4](FINDINGS.md).
 - Si `ELECTRON_RUN_AS_NODE=1` está en el entorno, Electron arranca como Node
   y **no abre ventanas** (síntoma: `bad option: --preview`). Limpiar la variable
   antes de `npm start` / `npm run preview`.
-- **Electron 38.8.6** es la versión en uso (instalada y en el lock) y GitHub
-  reporta **34 vulnerabilidades** en `main` (11 altas) de las dependencias de
-  Electron. El salto a 42.11.16 quedó en el PR #1 de Dependabot, **cerrado sin
-  fusionar**. Decisión pendiente del usuario.
+- **Electron 45.6.1** es la versión de `beta` (`abc35f9`). Las **34 vulnerabilidades** (11
+  altas) que avisa GitHub son de `main`, que sigue en la 38.8.6.
 - **Sin verificar** (hallazgos de calidad resueltos el 2026-12-14, solo con pruebas
   unitarias): el guardián real con Start-Process/wscript (B-6); el borrado del .cmd
   de actualización en un Windows real (B-7); la ruta EXDEV con un montaje real (B-1); el
@@ -205,10 +212,8 @@ Al terminar cada sesión de trabajo sobre el repo:
 
 ## Decisiones que son del usuario
 
-- **Electron 38.8.6 → 42.11.16**: el PR #1 de Dependabot está cerrado sin fusionar y GitHub
-  avisa de **34 vulnerabilidades** en `main`. Subir o documentar el riesgo.
-- **Play Store** (o no): el plan de Android asume **sideload**, sin Google Play.
-- **Linter** (ESLint) y un job de CI nuevo: es un cambio de tooling y lo decide el usuario.
+- **Play Store**: decisión del usuario 2026-12-14: **sideload, sin Google Play** (coincide
+  con [PLAN-ANDROID.md](PLAN-ANDROID.md)).
 
 ## Notas para quien siga
 
