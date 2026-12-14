@@ -16,37 +16,37 @@ medición de §3 lleva su propia fecha; §4 y §5, la suya (en el título o en e
 | Sección | Línea |
 |---|---|
 | 1. Convención de semántica (lo que más confunde) | 52 |
-| 2. Endpoints y credenciales | 89 |
-| 3. Valores verificados: mediciones fechadas (la primera, 2026-11-15 ~14:35) | 159 |
-| ### Medición del 2026-11-16 02:30 (desde una sesión de DSH, fuera del sandbox) | 194 |
-| ### Medición del 2026-11-16 18:45: el tope con ámbito de Claude, a pelo | 206 |
-| ### Medición del 2026-12-06 06:50: `percent` es consumo, `percent_of_limit` es cuota | 244 |
-| ### Por qué Claude no salía (y cómo se arregla) | 272 |
-| ### Lo que se midió y lo que no, y por qué (no es un fallo de la app): | 306 |
-| ### El sandbox ya no estorba (2026-11-16 19:30, `danger-full-access` + `approval: never`) | 346 |
-| ### Medición del 2026-11-16 19:30 (ya sin sandbox) | 376 |
-| 4. Puntos abiertos (para el otro agente) | 387 |
-| 5. Comportamiento de la app | 438 |
-| ### DeepSeek NO es una cuota por ventanas (es saldo prepaid) | 441 |
-| ### El color del icono de la bandeja (la cuenta global) | 478 |
-| ### Los EXTRAS: el tope con ámbito de un modelo (Claude) | 525 |
-| ### El reinicio de cada ventana, junto a su barra | 556 |
-| ### El orden de las ventanas (una regla para todos) | 560 |
-| ### Cómo se leen las barras (regla de la casa) | 564 |
-| ### Cuentas (varias del mismo proveedor) | 568 |
-| ### El tooltip nativo de la bandeja y el panel (2026-12-06) | 587 |
-| ### `softprops/action-gh-release` CREA la release si no la encuentra (2026-12-06) | 591 |
-| ### El preview no anima nada (2026-12-06) | 595 |
-| ### La barra no debe ser lo único elástico de la fila (2026-12-06) | 599 |
-| ### El `target_commitish` de las releases publicadas (2026-12-06) | 603 |
-| ### El ancla del icono en Windows 11 (UI Automation) (2026-12-06) | 607 |
-| ### `config.json` ilegible se respalda antes de escribir (2026-12-06) | 611 |
-| ### Z-order del panel y detector de «tapado»: lo medido en Windows (2026-12-06) | 615 |
-| ### Actualizador: la plantilla NSIS no bloquea bajadas (2026-12-06) | 619 |
-| 6. El paquete (asar): el fallo que no se veía en desarrollo | 623 |
-| 7. Conducir la app instalada desde un guion (2026-12-07) | 627 |
-| 8. Publicar la estable: el job `commits` mira el rango ENTERO del push | 631 |
-| 9. Guiones sueltos que ya funcionan | 635 |
+| 2. Endpoints y credenciales | 92 |
+| 3. Valores verificados: mediciones fechadas (la primera, 2026-11-15 ~14:35) | 186 |
+| ### Medición del 2026-11-16 02:30 (desde una sesión de DSH, fuera del sandbox) | 221 |
+| ### Medición del 2026-11-16 18:45: el tope con ámbito de Claude, a pelo | 233 |
+| ### Medición del 2026-12-06 06:50: `percent` es consumo, `percent_of_limit` es cuota | 271 |
+| ### Por qué Claude no salía (y cómo se arregla) | 299 |
+| ### Lo que se midió y lo que no, y por qué (no es un fallo de la app): | 333 |
+| ### El sandbox ya no estorba (2026-11-16 19:30, `danger-full-access` + `approval: never`) | 373 |
+| ### Medición del 2026-11-16 19:30 (ya sin sandbox) | 403 |
+| 4. Puntos abiertos (para el otro agente) | 414 |
+| 5. Comportamiento de la app | 465 |
+| ### DeepSeek NO es una cuota por ventanas (es saldo prepaid) | 468 |
+| ### El color del icono de la bandeja (la cuenta global) | 505 |
+| ### Los EXTRAS: el tope con ámbito de un modelo (Claude) | 552 |
+| ### El reinicio de cada ventana, junto a su barra | 583 |
+| ### El orden de las ventanas (una regla para todos) | 587 |
+| ### Cómo se leen las barras (regla de la casa) | 591 |
+| ### Cuentas (varias del mismo proveedor) | 595 |
+| ### El tooltip nativo de la bandeja y el panel (2026-12-06) | 614 |
+| ### `softprops/action-gh-release` CREA la release si no la encuentra (2026-12-06) | 618 |
+| ### El preview no anima nada (2026-12-06) | 622 |
+| ### La barra no debe ser lo único elástico de la fila (2026-12-06) | 626 |
+| ### El `target_commitish` de las releases publicadas (2026-12-06) | 630 |
+| ### El ancla del icono en Windows 11 (UI Automation) (2026-12-06) | 634 |
+| ### `config.json` ilegible se respalda antes de escribir (2026-12-06) | 638 |
+| ### Z-order del panel y detector de «tapado»: lo medido en Windows (2026-12-06) | 642 |
+| ### Actualizador: la plantilla NSIS no bloquea bajadas (2026-12-06) | 646 |
+| 6. El paquete (asar): el fallo que no se veía en desarrollo | 650 |
+| 7. Conducir la app instalada desde un guion (2026-12-07) | 654 |
+| 8. Publicar la estable: el job `commits` mira el rango ENTERO del push | 658 |
+| 9. Guiones sueltos que ya funcionan | 662 |
 <!-- fin-índice -->
 
 ## 1. Convención de semántica (lo que más confunde)
@@ -63,6 +63,9 @@ cada proveedor (barra llena = mucho gastado).
 | Claude | `limits[].percent` (kind `weekly_scoped`) | **lo CONSUMIDO** (0-100) del límite con ámbito | `valor/100` → "% usado" |
 | Antigravity | `buckets[].remainingFraction` | **lo que QUEDA** (0-1) | `1 - valor` → "% usado" |
 | DeepSeek | `normal_wallets[].balance` | saldo absoluto (USD/CNY) | sin barra |
+| OpenRouter | `limit` / `limit_remaining` (USD) | tope de crédito de la clave y lo que queda; `null` = sin tope | barra = `1 - limit_remaining/limit` (calculado, no es una escala); **sin tope: sin barra ni %** |
+| OpenRouter | `usage` / `usage_daily` / `usage_monthly` (USD) | gasto acumulado (UTC) | sin barra |
+| Moonshot/Kimi | `data.available_balance` (USD) | saldo prepagado (efectivo + cupones); ≤ 0 = no se puede llamar a la API | sin barra |
 
 **Las escalas son fijas por proveedor: no se deducen del valor.** Una versión
 anterior de `pct()` intentaba adivinar ("si > 1, divide entre 100") y fallaba
@@ -94,6 +97,8 @@ son lo que queda (comportamiento del API "remains"). La app usa solo los
 | Claude | `GET https://api.anthropic.com/api/oauth/usage` | `Bearer sk-ant-oat…` + `anthropic-beta: oauth-2025-04-20` (**solo OAuth**) | cache cifrada de Claude Desktop (`%APPDATA%\Claude\config.json` → `oauth:tokenCacheV2`, DPAPI + AES-256-GCM) |
 | Antigravity | `POST https://cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary` | `Bearer ya29…` (Google OAuth) | Administrador de credenciales de Windows, destino `gemini:antigravity` → `refresh_token` → `oauth2.googleapis.com/token` |
 | DeepSeek | `GET https://platform.deepseek.com/api/v0/users/get_user_summary` | cabecera `x-dsh-auth-token: <token>` (NO es `Bearer`) | grant OAuth `deepseek-account-platform/default` del harness |
+| OpenRouter | `GET https://openrouter.ai/api/v1/key` | `Bearer sk-or-v1-…` (clave **normal**) | ninguna: `OPENROUTER_API_KEY` o la clave de la cuenta en Ajustes (el harness DSH no la guarda) |
+| Moonshot/Kimi | `GET https://api.moonshot.ai/v1/users/me/balance` | `Bearer <MOONSHOT_API_KEY>` | ninguna: `MOONSHOT_API_KEY` o la clave de la cuenta en Ajustes |
 
 La clave **sk-cp-** de Minimax es la del **M Plan** y se copia de *Plan Details*
 en `https://platform.minimax.io/console/plan` (sitio global); el consumo se ve
@@ -152,6 +157,28 @@ límite de 30 s, binario por el PATH o `~/.local/bin`) y relee el fichero; **nun
   y comprobar que `claude -p "/usage"` cambia `accessToken`/`refreshToken` y `auth status`
   sigue en `loggedIn: true`.
 
+**OpenRouter y Moonshot/Kimi (añadidos 2026-12-14; según documentación oficial, sin medir con clave real).**
+Contrastado el 2026-12-14 con `openrouter.ai/docs/api-reference/limits` y `platform.kimi.ai/docs/api/balance`;
+ningún GET real (no hay claves en esta máquina). Son proveedores **opt-in**: no se autodetectan
+(`optIn: true` en el módulo), solo existen si se añade una cuenta con su clave en Ajustes.
+
+- **OpenRouter** (`providers/openrouter.js`). Sobre `{ data: {…} }`. Campos usados: `limit`,
+  `limit_remaining`, `limit_reset` (`daily`/`weekly`/`monthly`/`null`), `usage`,
+  `usage_daily`, `usage_monthly` y `is_free_tier` (`true` = nunca ha comprado créditos).
+  `limit` y `limit_remaining` son `null` si la clave no tiene tope: **entonces no hay
+  porcentaje** (solo gasto); un `pct` ausente no es 0. Si la clave no tiene tope propio pero
+  hay `effective_budget` (guardrail/workspace), se usa ese (`limit_usd`, `remaining_usd`,
+  `reset_interval`). **No se usa `/api/v1/credits`**: exige clave de gestión. Los importes son
+  USD. Límite por IP en este endpoint (429 sin cabeceras `X-RateLimit-*`: reintentar más tarde).
+  Ejemplo (recortado): `{"data":{"label":"sk-or-v1-...abc","limit":500,"limit_reset":"weekly","limit_remaining":406.54,"usage":420.0,"usage_daily":93.45,"usage_monthly":420.0,"is_free_tier":false}}`.
+- **Moonshot/Kimi** (`providers/moonshot.js`). `{"code":0,"data":{"available_balance":49.58894,"voucher_balance":46.58893,"cash_balance":3.00001},"scode":"0x0","status":true}`.
+  `available_balance` (USD) = efectivo + cupones; si `cash_balance` es negativo (deuda),
+  `available_balance` = `voucher_balance`; ≤ 0 → la API devuelve `exceeded_current_quota_error`.
+  Sin tope: saldo sin barra (tono crítico solo si ≤ 0). Las claves de `platform.kimi.ai` y
+  `platform.kimi.com` son independientes (la equivocada da 401); el host de la app es
+  `api.moonshot.ai` (el sitio chino `api.moonshot.cn` no está cubierto).
+- Pendiente de medir con clave real: que `limit_remaining` y `usage*` coinciden con el panel
+  de OpenRouter y que Moonshot responde igual con un 401 (forma del cuerpo del error).
 Además, DeepSeek expone `/api/v0/usage/amount?month&year` (tokens por modelo) y
 `/api/v0/usage/cost?month&year` (coste). Si algún día hay una API key `sk-` de
 DeepSeek, el endpoint público es `GET https://api.deepseek.com/user/balance`.

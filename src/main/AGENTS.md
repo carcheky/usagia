@@ -11,7 +11,7 @@ Electron main: bandeja, ventana del panel, temporizadores, proveedores, credenci
 - `hover.js` localiza el icono de la bandeja; `covered.js` detecta el panel tapado; `local/script-path.js` resuelve los `.ps1` desempaquetados.
 - `instances.js` cuentas (normalización, catálogo, lista efectiva); `config.js` configuración y migración; `crypto.js` cifrado `enc:v1:`.
 - `credentials.js` cascada de credenciales; `local/` credstore de Windows, PowerShell, `claude-cli`, `jsonl-tokens`, `antigravity-client`.
-- `providers/` un módulo por proveedor (`claude`, `antigravity`, `deepseek`, `minimax`) registrados en `providers/index.js`; `http.js` fetch con timeout y `pct100()`.
+- `providers/` un módulo por proveedor (`claude`, `antigravity`, `deepseek`, `minimax`; `openrouter` y `moonshot` son `optIn`: no se autodetectan) registrados en `providers/index.js`; `http.js` fetch con timeout y `pct100()`.
 - `summary.js`, `tooltip.js`, `availability.js` cabecera, tooltip y color del icono.
 - `updates.js` decisión de actualizar (pura); `update-check-policy.js`, `update-manifest.js`, `update-key.js` y `update-install.js` (efectos: bajar e instalar).
 - `watchdog.js`, `crash-log.js`, `log-file.js` vigilancia y registros.
@@ -31,7 +31,7 @@ Electron main: bandeja, ventana del panel, temporizadores, proveedores, credenci
 ## Suites que cubren este código
 
 - `test-parsers.js`: `pct100`, parseadores, `availability`, `tooltip`.
-- `test-providers.js`: `fetchUsage` de los cuatro proveedores con `fetch` simulado.
+- `test-providers.js`: `fetchUsage` de los seis proveedores con `fetch` simulado.
 - `test-credentials.js`: la cascada con ficheros reales en un HOME falso.
 - `test-accounts.js`: `instances.js` y `config.js`; `test-crypto.js`: `crypto.js`.
 - `test-local.js`: `summary`, `jsonl-tokens`, `script-path`, `hover`, `config`, `settings`, watchdog.
