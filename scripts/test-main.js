@@ -1788,4 +1788,24 @@ t.check('en desarrollo (sin empaquetar) el watchdog no hace nada: manda scripts/
   }
 });
 
+t.section('refresco: guardar mientras hay uno en curso (M-1):');
+
+t.check('guardar con un refresco en vuelo lanza otro despues, con la config nueva', async () => {
+  const g = gatedFetch();
+  const un = { updateCheck: false, accounts: [{ id: 'a', provider: 'minimax', label: 'Aaa', credentials: { apiKey: 'ka' } }] };
+  const h = await boot({ config: un, fetch: g.fetch });
+  assert.deepStrictEqual(g.pending(), ['ka'], 'el refresco inicial esta en vuelo');
+  await h.handles['settings:save']({}, {
+    accounts: [
+      { id: 'a', provider: 'minimax', label: 'Aaa', credentials: { apiKey: 'ka' } },
+      { id: 'z', provider: 'minimax', label: 'Zzz', credentials: { apiKey: 'kz' } },
+    ],
+    general: {},
+  });
+  await flush();
+  await g.release('ka');
+  await flush();
+  assert.ok(g.pending().includes('kz'), `la cuenta nueva se consulta en el segundo refresco (pendientes: ${g.pending()})`);
+  await g.release('kz', 'ka');
+});
 t.finish('OK: el proceso principal hace lo que promete el panel', () => t.removeDir(home));

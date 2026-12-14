@@ -169,12 +169,18 @@ async function collect() {
 }
 
 let refreshInFlight = null;
+let refreshQueued = false;
 
 async function refresh() {
   // Un refresco en curso se reutiliza: dos collect() a la vez solo duplican
   // peticiones, y el que terminaba primero ponia refreshing=false con el
   // otro aun en marcha.
-  if (refreshInFlight) return refreshInFlight;
+  // Si algo (guardar la configuracion) pide otro mientras tanto, se anota: ese
+  // refresco leyo la config vieja, asi que se repite al terminar.
+  if (refreshInFlight) {
+    refreshQueued = true;
+    return refreshInFlight;
+  }
 
   refreshInFlight = (async () => {
     state.refreshing = true;
@@ -196,6 +202,10 @@ async function refresh() {
     updateTrayIcon();
     updateTooltip();
     broadcast();
+    if (refreshQueued) {
+      refreshQueued = false;
+      return refresh();
+    }
   })();
   return refreshInFlight;
 }
