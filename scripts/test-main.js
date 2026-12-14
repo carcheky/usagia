@@ -92,7 +92,7 @@ const inArea = (box, area) =>
   box.y + box.height <= area.y + area.height;
 
 function makeElectron(userData, displays, { failTray = false } = {}) {
-  const fake = { ipc: {}, handles: {}, rawIpc: {}, rawHandles: {}, protocols: {}, appHandlers: {}, exits: [], relaunches: [], downloads: [], opened: [], windows: [], trays: [], screenHandlers: {}, displays, cursor: { x: 300, y: 300 } };
+  const fake = { ipc: {}, handles: {}, rawIpc: {}, rawHandles: {}, protocols: {}, appHandlers: {}, exits: [], relaunches: [], downloads: [], opened: [], clipboard: [], windows: [], trays: [], screenHandlers: {}, displays, cursor: { x: 300, y: 300 } };
   const nearest = (point) =>
     fake.displays.find((d) => point.x >= d.bounds.x && point.x < d.bounds.x + d.bounds.width &&
       point.y >= d.bounds.y && point.y < d.bounds.y + d.bounds.height) || fake.displays[0];
@@ -205,6 +205,7 @@ function makeElectron(userData, displays, { failTray = false } = {}) {
       },
     },
     shell: { openExternal: (url) => fake.opened.push(url), openPath() {}, showItemInFolder() {} },
+    clipboard: { writeText: (text) => fake.clipboard.push(text) },
     // El manejador de `app://` se guarda para probar su guarda de rutas.
     protocol: { registerSchemesAsPrivileged() {}, handle: (scheme, fn) => { fake.protocols[scheme] = fn; } },
     // La descarga de la actualizacion: una peticion que no termina nunca (se
@@ -341,6 +342,7 @@ async function boot({ config: initial = BASE, restart = false, displays = [PRIMA
   const panelLogic = require(path.join(root, 'panel-logic'));
   const h = {
     ...fake,
+    userData,
     card,
     config,
     panelLogic,
@@ -958,6 +960,22 @@ t.check('menu "Colocar junto al icono": borra la posicion guardada y vuelve al a
 
 t.section('menu del icono:');
 
+t.check('menu "Copiar informe de errores": copia al portapapeles un texto redactado y sin la configuracion', async () => {
+  const CLAVE = 'sk-ant-oat01-ClaveDelMenuNoSale0123456789';
+  const h = await boot({ config: { updateCheck: false, accounts: [{ id: 'mm', provider: 'minimax', label: 'MM', enabled: true, credentials: { apiKey: CLAVE } }] }, fetch: async () => { throw new Error('sin red: ' + CLAVE); } });
+  await flush();
+  const item = h.menuItem(/^Copiar informe de errores$/);
+  assert.ok(item, 'el menu tiene la entrada');
+  require('fs').writeFileSync(require('path').join(h.userData, 'crash.log'), `fallo Bearer abc.DEF-123_xyz== en C:\\Users\\carch\\x ${CLAVE}\n`);
+  item.click();
+  assert.strictEqual(h.clipboard.length, 1, 'escribe una vez en el portapapeles');
+  const text = h.clipboard[0];
+  assert.ok(text.includes('MM') && text.includes('minimax'), 'lleva las cuentas');
+  assert.ok(!text.includes(CLAVE) && !text.includes('ClaveDelMenuNoSale'), 'sin la credencial');
+  assert.ok(!text.includes('abc.DEF'), 'ni el Bearer del log');
+  assert.ok(!text.includes('carch'), 'ni el nombre de usuario');
+  assert.ok(text.includes('[redactado]'), 'y se ve que se redacto');
+});
 t.check('sin entradas duplicadas: un solo "Refrescar ahora" y ningun "Actualizar datos"', async () => {
   const h = await boot();
   const labels = h.menu().map((item) => item.label).filter(Boolean);

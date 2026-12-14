@@ -2,11 +2,12 @@
 
 const fs = require('fs');
 const path = require('path');
-const { app, Tray, Menu, screen, nativeImage, ipcMain, shell, protocol } = require('electron');
+const { app, Tray, Menu, screen, nativeImage, ipcMain, shell, protocol, clipboard } = require('electron');
 
 const config = require('./config');
 const logFile = require('./log-file');
 const crashLog = require('./crash-log');
+const report = require('./report');
 const watchdog = require('./watchdog');
 // IPC solo de paginas de la app (AUD-14).
 const guard = require('./ipc-guard');
@@ -734,6 +735,33 @@ function updateTooltip() {
   }
 }
 
+/** Copia al portapapeles el informe de errores (redactado entero; nunca la configuracion). */
+function copyErrorReport() {
+  const dir = config.userDataDir();
+  const logs = {};
+  for (const name of ['crash.log', 'debug.log', path.join('updater', 'update.log')]) {
+    try {
+      logs[name.replace(/\\/g, '/')] = fs.readFileSync(path.join(dir, name), 'utf8');
+    } catch {
+      logs[name.replace(/\\/g, '/')] = '';
+    }
+  }
+  const text = report.buildReport({
+    version: currentVersion(),
+    versions: process.versions,
+    platform: process.platform,
+    logs,
+    accounts: orderedResults().map(({ instance, result }) => ({
+      label: instance.label,
+      provider: instance.provider,
+      status: result?.status || 'pending',
+      error: result?.error || '',
+      note: result?.note || '',
+    })),
+  });
+  clipboard.writeText(text);
+}
+
 function buildMenu() {
   const items = [];
   for (const { instance, provider, result } of orderedResults()) {
@@ -764,6 +792,10 @@ function buildMenu() {
   items.push({
     label: 'Abrir archivo de configuración',
     click: () => shell.openPath(config.configPath()),
+  });
+  items.push({
+    label: 'Copiar informe de errores',
+    click: () => guard.safely('copiar informe', () => copyErrorReport()),
   });
 
   // Mostrar la versión actual y, si hay actualización, lo que toca hacer:
