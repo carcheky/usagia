@@ -59,6 +59,21 @@ function setUpdateStateHook(fn) {
   updateStateHook = typeof fn === 'function' ? fn : null;
 }
 
+/**
+ * Del historial de consumo (S3) la ventana solo necesita saber cuanto ocupa y
+ * poder borrarlo. Lo pone `register({ historySize, historyClear })` con los del
+ * proceso principal (que es quien lleva el estado del historial).
+ */
+let historyHooks = { size: () => 0, clear: () => false };
+
+/** Se exporta para probarlo sin Electron. `null` deja los ganchos de serie. */
+function setHistoryHooks(hooks) {
+  historyHooks = {
+    size: hooks && typeof hooks.size === 'function' ? hooks.size : () => 0,
+    clear: hooks && typeof hooks.clear === 'function' ? hooks.clear : () => false,
+  };
+}
+
 function preloadPath() {
   return path.join(__dirname, '..', 'preload', 'settings-preload.js');
 }
@@ -152,8 +167,11 @@ function snapshot() {
       updateInstallOnQuit: cfg.updateInstallOnQuit,
       alerts: { ...cfg.alerts },
       launchAtLogin: startup.enabled,
+      history: { ...cfg.history },
     },
     startup: { available: startup.available, reason: startup.reason },
+    // Lo que ocupa history.jsonl (el boton «Borrar historial» lo deja a 0).
+    historyBytes: Number(historyHooks.size()) || 0,
     currentVersion,
     // La ventana necesita saber si este binario se puede actualizar solo.
     autoUpdate: updates.canAutoUpdate({
@@ -251,6 +269,16 @@ function generalPatch(raw) {
       warning: typeof general.alerts.warning === 'boolean' ? general.alerts.warning : current.warning,
     };
   }
+  // Historial de consumo: casilla booleana y dias (7..365); lo que falte o no
+  // valga conserva lo guardado.
+  if (general.history && typeof general.history === 'object' && !Array.isArray(general.history)) {
+    const current = config.load().history;
+    const days = positiveNumber(general.history.days);
+    patch.history = config.normalizeHistory({
+      enabled: typeof general.history.enabled === 'boolean' ? general.history.enabled : current.enabled,
+      days: days !== null ? days : current.days,
+    });
+  }
   return patch;
 }
 
@@ -299,6 +327,7 @@ function register(hooks = {}) {
   const checkUpdates = typeof hooks.checkUpdates === 'function' ? hooks.checkUpdates : null;
   // El estado de la actualizacion (lo lleva el proceso principal).
   setUpdateStateHook(hooks.updateState);
+  setHistoryHooks({ size: hooks.historySize, clear: hooks.historyClear });
   // Cambiar de canal: descarga la ultima version de ese canal (proceso principal).
   const switchChannel = typeof hooks.switchChannel === 'function' ? hooks.switchChannel : null;
 
@@ -377,6 +406,12 @@ function register(hooks = {}) {
     return updates.checkForUpdates(currentVersion, wanted || cfg.updateChannel);
   });
 
+  // «Borrar historial»: la confirmacion ya la pidio la ventana.
+  guard.handle(ipcMain, 'settings:clearHistory', () => {
+    const ok = historyHooks.clear() === true;
+    return ok ? { ok: true, bytes: Number(historyHooks.size()) || 0 } : { ok: false, error: 'no se pudo borrar el historial' };
+  });
+
   // Instalar la actualización ya, desde la ventana de configuración.
   guard.handle(ipcMain, 'settings:applyUpdate', () => ({ ok: Boolean(applyUpdate()) }));
 }
@@ -391,4 +426,5 @@ module.exports = {
   generalPatch,
   updatePayload,
   setUpdateStateHook,
+  setHistoryHooks,
 };

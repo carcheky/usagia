@@ -1427,11 +1427,13 @@ function loadSettings({
   catalog = [],
   accounts = [],
   startup,
+
+  historyBytes = 0,
 } = {}) {
   const ids = [
     'accounts', 'empty', 'status', 'refresh', 'fastRefresh', 'debug',
     'updateCheck', 'updateAutoDownload', 'updateInstallOnQuit', 'updateChannel',
-    'alertsEnabled', 'alertsWarning', 'launchAtLogin', 'launchAtLoginHint', 'checkNow', 'applyUpdate', 'versionInfo', 'updateStatus', 'add', 'save', 'cancel', 'reveal',
+    'alertsEnabled', 'alertsWarning', 'launchAtLogin', 'launchAtLoginHint', 'historyEnabled', 'historyDays', 'historySize', 'historyClear', 'historyClearConfirm', 'historyClearCancel', 'checkNow', 'applyUpdate', 'versionInfo', 'updateStatus', 'add', 'save', 'cancel', 'reveal',
   ];
   const byId = {};
   for (const id of ids) {
@@ -1445,7 +1447,7 @@ function loadSettings({
     querySelector: () => null,
     querySelectorAll: () => [],
   };
-  const bridge = { saved: null, closed: 0, revealed: 0, checked: [] };
+  const bridge = { saved: null, closed: 0, revealed: 0, checked: [], historyCleared: 0 };
   const window = {
     usagiaSettings: {
       get: async () => ({
@@ -1466,7 +1468,12 @@ function loadSettings({
         ...(startup ? { startup } : {}),
         configPath: '/tmp/config.json',
         update,
+        historyBytes,
       }),
+      clearHistory: async () => {
+        bridge.historyCleared += 1;
+        return { ok: true, bytes: 0 };
+      },
       save: async (payload) => {
         bridge.saved = payload;
         return { ok: true, accounts: [] };
@@ -1605,6 +1612,61 @@ t.check('iniciar con Windows: el HTML tiene el bloque Sistema con su casilla', (
   assert.ok(/<h2>Sistema<\/h2>/.test(html) && /id="launchAtLogin"/.test(html) && /id="launchAtLoginHint"/.test(html));
   assert.ok(!/id="launchAtLogin"[^>]*checked/.test(html), 'sin checked en el HTML');
 });
+
+t.check('historial en los ajustes: casilla, dias, tamano, se guarda y el HTML explica que no sale del equipo', async () => {
+  const world = loadSettings({ historyBytes: 1536 });
+  await settle();
+  assert.strictEqual(world.byId.historyEnabled.checked, true, 'activado de serie');
+  assert.strictEqual(world.byId.historyDays.value, 60, '60 dias de serie');
+  assert.ok(/1[,.]5 KB/.test(world.byId.historySize.textContent), world.byId.historySize.textContent);
+  world.byId.historyEnabled.checked = false;
+  world.byId.historyDays.value = '30';
+  await world.byId.save.listeners.click({});
+  await settle();
+  assert.deepStrictEqual({ ...world.bridge.saved.general.history }, { enabled: false, days: 30 });
+  world.byId.historyDays.value = '';
+  await world.byId.save.listeners.click({});
+  await settle();
+  assert.strictEqual(world.bridge.saved.general.history.days, null, 'vacio = no cambiar');
+  const dado = loadSettings({ general: { history: { enabled: false, days: 14 } } });
+  await settle();
+  assert.strictEqual(dado.byId.historyEnabled.checked, false);
+  assert.strictEqual(dado.byId.historyDays.value, 14);
+  assert.ok(/sin datos|0 B/i.test(dado.byId.historySize.textContent), dado.byId.historySize.textContent);
+  const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'settings.html'), 'utf8');
+  assert.ok(/Historial/.test(html) && /Guardar el historial de consumo en este equipo/.test(html), 'la casilla');
+  assert.ok(/Se guarda solo en tu equipo; no se envía a ningún sitio\./.test(html), 'la frase de privacidad');
+  for (const id of ['historyEnabled', 'historyDays', 'historySize', 'historyClear', 'historyClearConfirm', 'historyClearCancel']) {
+    assert.ok(new RegExp(`id="${id}"`).test(html), id);
+  }
+  assert.ok(/id="historyDays"[^>]*min="7"[^>]*max="365"/.test(html), 'dias entre 7 y 365');
+  assert.ok(!/innerHTML/.test(fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'settings.js'), 'utf8')), 'sin innerHTML');
+});
+
+t.check('«Borrar historial» pide confirmacion en la propia ventana y solo entonces borra', async () => {
+  const world = loadSettings({ historyBytes: 4096 });
+  await settle();
+  const { historyClear: clear, historyClearConfirm: confirm, historyClearCancel: cancel } = world.byId;
+  assert.strictEqual(confirm.hidden, true, 'la confirmacion no se ve de entrada');
+  assert.strictEqual(cancel.hidden, true);
+  await clear.listeners.click({});
+  assert.strictEqual(world.bridge.historyCleared, 0, 'un clic no borra');
+  assert.strictEqual(confirm.hidden, false, 'sale la confirmacion');
+  assert.strictEqual(clear.hidden, true, 'y el boton de borrar se esconde');
+  await cancel.listeners.click({});
+  assert.strictEqual(world.bridge.historyCleared, 0, 'cancelar no borra');
+  assert.strictEqual(confirm.hidden, true);
+  assert.strictEqual(clear.hidden, false);
+  await clear.listeners.click({});
+  await confirm.listeners.click({});
+  await settle();
+  assert.strictEqual(world.bridge.historyCleared, 1, 'confirmar borra una vez');
+  assert.strictEqual(confirm.hidden, true);
+  assert.strictEqual(clear.hidden, false);
+  assert.ok(/0 B|sin datos/i.test(world.byId.historySize.textContent), world.byId.historySize.textContent);
+  assert.ok(/borrado/i.test(world.byId.status.textContent), world.byId.status.textContent);
+});
+
 t.check('un campo vacio se manda como vacio (null), no como 0', async () => {
   const world = loadSettings();
   await settle();

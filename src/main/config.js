@@ -4,6 +4,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const crypto = require('./crypto');
+const { writeFileAtomic } = require('./atomic-write');
 
 const DEFAULTS = {
   // Cada cuánto se refrescan los datos en segundo plano (segundos).
@@ -42,6 +43,10 @@ const DEFAULTS = {
   // Avisos de cuota (S1, src/main/alerts.js): notificacion nativa al entrar en
   // critico y al reponerse. `warning` anade el aviso en amarillo (apagado).
   alerts: { enabled: true, warning: false },
+  // Historial local de consumo (S3, src/main/history.js): se guarda en
+  // history.jsonl dentro de esta carpeta de datos y no sale del equipo.
+  // `days`: dias que se conservan (7..365).
+  history: { enabled: true, days: 60 },
   // Cuentas configuradas por el usuario. Cada cuenta es una instancia de un
   // proveedor y puede haber VARIAS del mismo proveedor (una por cuenta).
   // Lista vacía = autodetección: una cuenta por proveedor.
@@ -407,6 +412,27 @@ function normalizePosition(value) {
   return { x: Math.round(x), y: Math.round(y) };
 }
 
+/** Dias minimo y maximo que se conserva el historial. */
+const MIN_HISTORY_DAYS = 7;
+const MAX_HISTORY_DAYS = 365;
+
+/**
+ * `history` valido: `enabled` solo booleano (si no, true) y `days` entero entre
+ * 7 y 365 (lo que no es un numero positivo, 60). Siempre un objeto nuevo:
+ * nadie debe poder tocar DEFAULTS a traves de la configuracion.
+ */
+function normalizeHistory(value) {
+  const h = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  const days = Number(h.days);
+  return {
+    enabled: typeof h.enabled === 'boolean' ? h.enabled : DEFAULTS.history.enabled,
+    days:
+      h.days === null || h.days === '' || !Number.isFinite(days) || days <= 0
+        ? DEFAULTS.history.days
+        : Math.min(MAX_HISTORY_DAYS, Math.max(MIN_HISTORY_DAYS, Math.round(days))),
+  };
+}
+
 /** Rellena los huecos y normaliza los tipos del archivo de configuración. */
 function normalize(file, decrypt = true) {
   file = migrate(file);
@@ -449,6 +475,7 @@ function normalize(file, decrypt = true) {
     enabled: typeof alerts.enabled === 'boolean' ? alerts.enabled : DEFAULTS.alerts.enabled,
     warning: typeof alerts.warning === 'boolean' ? alerts.warning : DEFAULTS.alerts.warning,
   };
+  base.history = normalizeHistory(file.history);
   const UPDATE_CHANNELS = ['auto', 'stable', 'beta'];
   if (!UPDATE_CHANNELS.includes(base.updateChannel)) base.updateChannel = DEFAULTS.updateChannel;
   return base;
@@ -523,18 +550,7 @@ function write(next) {
     preserveUnreadable(file);
     // Atomico: se escribe aparte y se renombra (mismo volumen). Un corte a
     // mitad deja el config.json anterior intacto, nunca uno truncado.
-    const tmp = `${file}.tmp`;
-    try {
-      fs.writeFileSync(tmp, JSON.stringify(next, null, 2), 'utf8');
-      fs.renameSync(tmp, file);
-    } catch (err) {
-      try {
-        fs.rmSync(tmp, { force: true });
-      } catch {
-        /* sin .tmp que limpiar */
-      }
-      throw err;
-    }
+    writeFileAtomic(file, JSON.stringify(next, null, 2));
   } catch (err) {
     console.error('[usagia] no se pudo guardar la configuración:', err.message);
     throw new Error(`no se pudo guardar ${file}: ${err.message}`);
@@ -588,4 +604,5 @@ module.exports = {
   OBSOLETE_KEYS,
   MIN_FAST_REFRESH_SECONDS,
   MAX_REFRESH_SECONDS,
+  normalizeHistory,
 };

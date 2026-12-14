@@ -17,6 +17,12 @@ const alertsEnabledEl = document.getElementById('alertsEnabled');
 const alertsWarningEl = document.getElementById('alertsWarning');
 const launchAtLoginEl = document.getElementById('launchAtLogin');
 const launchAtLoginHintEl = document.getElementById('launchAtLoginHint');
+const historyEnabledEl = document.getElementById('historyEnabled');
+const historyDaysEl = document.getElementById('historyDays');
+const historySizeEl = document.getElementById('historySize');
+const historyClearEl = document.getElementById('historyClear');
+const historyConfirmEl = document.getElementById('historyClearConfirm');
+const historyCancelEl = document.getElementById('historyClearCancel');
 const checkNowEl = document.getElementById('checkNow');
 const applyUpdateEl = document.getElementById('applyUpdate');
 const updateStatusEl = document.getElementById('updateStatus');
@@ -45,6 +51,45 @@ function setStatus(text, kind = '') {
   statusEl.textContent = text || '';
   statusEl.className = `status ${kind}`.trim();
 }
+
+/* ------------------------------------------------------------ historial */
+
+/** «Ocupa 1,5 KB» / «Sin datos guardados todavía». */
+function textoTamanoHistorial(bytes) {
+  const n = Number(bytes);
+  if (!Number.isFinite(n) || n <= 0) return 'Sin datos guardados todavía.';
+  if (n < 1024) return `Ocupa ${Math.round(n)} B.`;
+  if (n < 1024 * 1024) return `Ocupa ${(n / 1024).toFixed(1).replace('.', ',')} KB.`;
+  return `Ocupa ${(n / (1024 * 1024)).toFixed(1).replace('.', ',')} MB.`;
+}
+
+/** Muestra el boton de borrar o su confirmacion (nunca los dos). */
+function pedirConfirmacionHistorial(confirmando) {
+  historyClearEl.hidden = confirmando;
+  historyConfirmEl.hidden = !confirmando;
+  historyCancelEl.hidden = !confirmando;
+}
+
+historyClearEl.addEventListener('click', () => pedirConfirmacionHistorial(true));
+historyCancelEl.addEventListener('click', () => pedirConfirmacionHistorial(false));
+historyConfirmEl.addEventListener('click', async () => {
+  historyConfirmEl.disabled = true;
+  try {
+    const result = await window.usagiaSettings.clearHistory();
+    if (result && result.ok) {
+      historySizeEl.textContent = textoTamanoHistorial(result.bytes);
+      setStatus('Historial borrado', 'ok');
+      setTimeout(() => setStatus(''), 2500);
+    } else {
+      setStatus((result && result.error) || 'No se pudo borrar el historial', 'error');
+    }
+  } catch (err) {
+    setStatus(err?.message || String(err), 'error');
+  } finally {
+    historyConfirmEl.disabled = false;
+    pedirConfirmacionHistorial(false);
+  }
+});
 
 /* ------------------------------------------------------ actualizaciones */
 
@@ -559,6 +604,8 @@ document.getElementById('save').addEventListener('click', async () => {
         alerts: { enabled: alertsEnabledEl.checked, warning: alertsWarningEl.checked },
         // Solo si se puede cambiar: fuera de Windows instalado no se manda nada.
         ...(launchAtLoginEl && !launchAtLoginEl.disabled ? { launchAtLogin: launchAtLoginEl.checked } : {}),
+        // Dias vacios = no cambiar (null), como el refresco.
+        history: { enabled: historyEnabledEl.checked, days: numberOrNull(historyDaysEl.value) },
       },
     });
     if (!result.ok) {
@@ -665,6 +712,10 @@ async function init() {
         launchAtLoginHintEl.textContent = `No disponible: ${startup.reason || 'solo en la app instalada en Windows'}.`;
       }
     }
+    historyEnabledEl.checked = general.history?.enabled !== false;
+    historyDaysEl.value = general.history?.days ?? 60;
+    historySizeEl.textContent = textoTamanoHistorial(data.historyBytes);
+    pedirConfirmacionHistorial(false);
     // El estado de la actualización: el botón de instalar solo sale si hay
     // algo listo.
     pintarUpdate(data.update, data.autoUpdate);

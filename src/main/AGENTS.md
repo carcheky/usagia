@@ -15,6 +15,7 @@ Electron main: bandeja, ventana del panel, temporizadores, proveedores, credenci
 - `summary.js`, `tooltip.js`, `availability.js` cabecera, tooltip y color del icono.
 - `updates.js` decisión de actualizar (pura); `update-check-policy.js`, `update-manifest.js`, `update-key.js` y `update-install.js` (efectos: bajar e instalar).
 - `watchdog.js`, `crash-log.js`, `log-file.js` vigilancia y registros.
+- `history.js` historial local de consumo (`history.jsonl`, sin Electron; lo llama `refresh()`); `atomic-write.js` escritura `.tmp` + rename, compartida con `config.js`.
 
 ## Reglas del módulo
 
@@ -35,6 +36,7 @@ Electron main: bandeja, ventana del panel, temporizadores, proveedores, credenci
 - `test-accounts.js`: `instances.js` y `config.js`; `test-crypto.js`: `crypto.js`.
 - `test-local.js`: `summary`, `jsonl-tokens`, `script-path`, `hover`, `config`, `settings`, watchdog.
 - `test-main.js`: `main.js` entero con Electron falso; `test-card-window.js`: `card.js`.
+- `test-history.js`: `history.js` y `config.history`.
 - `test-updates.js`: `updates.js`; `test-migracion.js` y `test-migracion-main.js`: migración de `config.json`.
 - Tabla completa en [scripts/AGENTS.md](../../scripts/AGENTS.md).
 

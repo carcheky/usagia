@@ -79,6 +79,25 @@
       </section>
 
       <section class="block">
+        <h2>Historial</h2>
+        <label class="check">
+          <input type="checkbox" id="historyEnabled" />
+          <span>Guardar el historial de consumo en este equipo</span>
+        </label>
+        <label class="field" style="margin-top: 8px;">
+          <span>Conservarlo (días)</span>
+          <input type="number" id="historyDays" min="7" max="365" step="1" />
+        </label>
+        <p class="hint">Se guarda solo en tu equipo; no se envía a ningún sitio.</p>
+        <div class="update-row">
+          <p class="hint" id="historySize"></p>
+          <button class="btn tiny" id="historyClear" type="button">Borrar historial</button>
+          <button class="btn primary tiny" id="historyClearConfirm" type="button" hidden>Sí, borrar todo</button>
+          <button class="btn tiny" id="historyClearCancel" type="button" hidden>Cancelar</button>
+        </div>
+      </section>
+
+      <section class="block">
         <h2>Actualizaciones</h2>
         <div class="update-row">
           <label class="check">

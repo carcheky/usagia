@@ -2115,4 +2115,75 @@ t.check('resume con la red caida: la fila queda en error, sin reintentos en bucl
   await advance(120000);
   assert.strictEqual(h.lastState().providers[0].status, 'ok', 'el tic normal la recupera');
 });
+
+/* ----------------------------------------------- historial de consumo (S3) */
+
+t.section('historial de consumo (S3): se escribe en cada refresco, se poda al arrancar y se puede borrar:');
+
+const historyFile = () => path.join(userData, 'history.jsonl');
+const historyRows = () => (fs.existsSync(historyFile()) ? fs.readFileSync(historyFile(), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+
+t.check('el refresco guarda una muestra por ventana con el id de la cuenta y sin etiquetas', async () => {
+  await boot({ config: AVISOS(), fetch: quotaFetch({ left: 90 }) });
+  const rows = historyRows();
+  assert.deepStrictEqual(rows.map((r) => [r.id, r.w, r.pct]).sort(), [['a', '5h', 10], ['a', 'weekly', 10]]);
+  const text = fs.readFileSync(historyFile(), 'utf8');
+  assert.ok(!text.includes('Aaa') && !/en \d/.test(text), 'ni la etiqueta de la cuenta ni el texto de reset');
+});
+
+t.check('refrescos con el mismo valor no anaden lineas; un cambio, si', async () => {
+  const quota = { left: 90 };
+  await boot({ config: AVISOS(), fetch: quotaFetch(quota) });
+  await advance(120000);
+  await advance(120000);
+  assert.strictEqual(historyRows().length, 2, 'mismo valor a los 2 y 4 min: nada nuevo');
+  quota.left = 50;
+  await advance(120000);
+  assert.strictEqual(historyRows().length, 4, 'cambia: una linea por ventana');
+});
+
+t.check('history.enabled=false en config.json: no se escribe nada', async () => {
+  await boot({ config: AVISOS({ history: { enabled: false, days: 60 } }), fetch: quotaFetch({ left: 90 }) });
+  await advance(120000);
+  assert.ok(!fs.existsSync(historyFile()));
+});
+
+t.check('al arrancar se poda lo anterior a `days`', async () => {
+  await boot({ config: AVISOS({ history: { enabled: true, days: 7 } }), fetch: quotaFetch({ left: 90 }) });
+  fs.writeFileSync(historyFile(), [
+    JSON.stringify({ t: now - 8 * 86400000, id: 'a', w: '5h', pct: 1 }),
+    JSON.stringify({ t: now - 86400000, id: 'a', w: '5h', pct: 2 }),
+  ].join('\n') + '\n');
+  await boot({ restart: true, config: AVISOS(), fetch: quotaFetch({ left: 90 }) });
+  assert.deepStrictEqual(historyRows().map((r) => r.pct).filter((p) => p < 10), [2]);
+});
+
+t.check('«Borrar historial» (IPC de ajustes) vacia el fichero, y los ajustes dicen cuanto ocupa', async () => {
+  const h = await boot({ config: AVISOS(), fetch: quotaFetch({ left: 90 }) });
+  const snap = await h.handles['settings:get']({});
+  assert.ok(snap.historyBytes > 0, 'tamano actual');
+  assert.deepStrictEqual({ ...snap.general.history }, { enabled: true, days: 60 });
+  const res = await h.handles['settings:clearHistory']({});
+  assert.strictEqual(res.ok, true);
+  assert.ok(!fs.existsSync(historyFile()));
+  assert.strictEqual((await h.handles['settings:get']({})).historyBytes, 0);
+});
+
+t.check('el IPC de borrar solo atiende a paginas de la app', async () => {
+  const h = await boot({ config: AVISOS(), fetch: quotaFetch({ left: 90 }) });
+  const res = await h.rawHandles['settings:clearHistory']({ senderFrame: { url: 'https://evil.example/' } });
+  assert.strictEqual(res.ok, false);
+  assert.ok(fs.existsSync(historyFile()), 'no se borro');
+});
+
+t.check('guardar los ajustes con history apagado lo guarda y deja de escribir', async () => {
+  const h = await boot({ config: AVISOS(), fetch: quotaFetch({ left: 90 }) });
+  await h.handles['settings:clearHistory']({});
+  const res = await h.handles['settings:save']({}, { accounts: AVISOS().accounts, general: { history: { enabled: false, days: 30 } } });
+  assert.strictEqual(res.ok, true);
+  assert.deepStrictEqual({ ...h.disk().history }, { enabled: false, days: 30 });
+  await advance(120000);
+  assert.ok(!fs.existsSync(historyFile()));
+});
+
 t.finish('OK: el proceso principal hace lo que promete el panel', () => t.removeDir(home));

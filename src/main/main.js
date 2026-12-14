@@ -21,6 +21,7 @@ const instances = require('./instances');
 const settings = require('./settings');
 const availability = require('./availability');
 const { createAlerts } = require('./alerts');
+const { createHistory } = require('./history');
 const freshness = require('./freshness');
 const tooltip = require('./tooltip');
 const updates = require('./updates');
@@ -192,6 +193,7 @@ async function refresh() {
       state.updatedAt = Date.now();
       state.failed = false;
       writeDebugLog(state.results);
+      recordHistory();
       notifyQuota();
     } catch (err) {
       state.failed = true;
@@ -674,6 +676,36 @@ const quotaAlerts = createAlerts({
   enabled: () => config.load().alerts.enabled,
   warning: () => config.load().alerts.warning,
 });
+
+// Historial local de consumo (S3): history.jsonl en la carpeta de datos. El
+// estado (ultima muestra por cuenta+ventana) vive aqui, en main; los ajustes
+// se leen en cada llamada.
+const usageHistory = createHistory({
+  dir: () => config.userDataDir(),
+  enabled: () => config.load().history.enabled,
+  days: () => config.load().history.days,
+});
+
+/** Guarda lo que haya cambiado tras un refresco. Recorre orderedResults(); un fallo no tumba el refresco. */
+function recordHistory() {
+  // Las vistas previas no escriben en el historial de verdad.
+  if (isPreviewMode()) return;
+  try {
+    usageHistory.append(orderedResults().map(({ instance, result }) => ({ id: instance.id, result })));
+  } catch (err) {
+    console.log(`[usagia] no se pudo guardar el historial: ${err.message}`);
+  }
+}
+
+const HISTORY_PRUNE_EVERY_MS = 24 * 60 * 60 * 1000;
+let historyPruneTimer = null;
+
+/** Poda al arrancar y una vez al dia (la app vive meses en la bandeja). */
+function scheduleHistoryPrune() {
+  if (historyPruneTimer) clearInterval(historyPruneTimer);
+  usageHistory.prune();
+  historyPruneTimer = setInterval(() => usageHistory.prune(), HISTORY_PRUNE_EVERY_MS);
+}
 
 /**
  * Notificación nativa de cuota a punto de agotarse / repuesta.
@@ -1320,6 +1352,7 @@ function watchDisplayChanges() {
 }
 
 function startTimers() {
+  scheduleHistoryPrune();
   scheduleRefresh();
   scheduleUpdateCheck();
   anchorTimer = setInterval(() => refreshAnchor(), 10000);
@@ -1570,6 +1603,9 @@ app.whenReady().then(async () => {
     checkUpdates: (channel) => checkForUpdates({ manual: true, channel }),
     // Cambiar de canal al guardar: baja la ultima de ese canal.
     switchChannel: (channel) => switchUpdateChannel(channel),
+    // Historial de consumo: tamano y «Borrar historial».
+    historySize: () => usageHistory.size(),
+    historyClear: () => usageHistory.clear(),
   });
 
   // Modo vista previa: abre la tarjeta con datos reales, fija en pantalla.
