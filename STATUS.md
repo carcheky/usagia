@@ -1,6 +1,6 @@
 # Estado de Usagia
 
-> **Última actualización:** 2026-12-14 (Europe/Madrid), tras entrar en `beta` también S4 (OpenRouter y Moonshot), S5, S3b, S7, S10 y S8b (todo con pruebas; nada visto con la app real: [guía de la segunda tanda](docs/pruebas-manuales-2026-12-14b.md)).
+> **Última actualización:** 2026-12-14 (Europe/Madrid), tras entrar en `beta` también S4 (OpenRouter y Moonshot), S5, S3b, S7, S10 y S8b, y con la **segunda tanda de pruebas a mano ya pasada** con la app instalada ([guía de la segunda tanda](docs/pruebas-manuales-2026-12-14b.md#resultado)).
 > Foto del proyecto *ahora mismo*: qué hay publicado, qué está a medias y qué toca después. La actualiza la sesión que trabaja en el repo (ver [Cómo mantener este fichero](#cómo-mantener-este-fichero)).
 > Semántica de los endpoints: [FINDINGS.md](FINDINGS.md). Ramas, releases y reparto entre sesiones: [AGENTS.md](AGENTS.md). Método de documentación: [docs/README.md](docs/README.md).
 > El **historial cerrado** (las secciones «Lo último» anteriores a la v1.1.0, las sesiones caducadas y la cola de la revisión a fondo) está en [docs/historial.md](docs/historial.md#status-archivado-2026-12-12).
@@ -14,11 +14,11 @@
 | Sesiones activas | 102 |
 | Versiones | 109 |
 | Pendiente / siguiente | 123 |
-| Puntos abiertos y riesgos conocidos | 147 |
-| Cómo mantener este fichero | 177 |
-| Decisiones que son del usuario | 190 |
-| Notas para quien siga | 195 |
-| Retomar (en 5 minutos) | 202 |
+| Puntos abiertos y riesgos conocidos | 156 |
+| Cómo mantener este fichero | 190 |
+| Decisiones que son del usuario | 203 |
+| Notas para quien siga | 208 |
+| Retomar (en 5 minutos) | 215 |
 <!-- fin-índice -->
 
 ## Lo último: ideas y hallazgos pendientes de viabilidad (2026-12-12)
@@ -110,9 +110,9 @@ Ninguna registrada; **añade tu fila al empezar** (un fichero, un dueño: ver [A
 
 | Qué | Valor | Nota |
 |---|---|---|
-| Última release publicada | **v1.2.0-beta.0002** (2026-12-14 12:53, en `885420e`) | Pre-release de `beta`; trae lo de la 0001 más S5 (resumen y exportar), S4 (OpenRouter y Moonshot) y la gráfica S3b. Le faltan S8b, S7 y S10 (commits `9f05ef4`, `245494c`, `9df7907`, aún sin publicar). Comprobado con la API pública de releases |
+| Última release publicada | **v1.2.0-beta.0003** (2026-12-14 13:08, en `34b4fc9`) | Pre-release de `beta`; trae lo de la 0002 más S8b (ataajo global), S7 (umbrales) y S10 (vista compacta). Es la versión con la que se hizo la segunda ronda de pruebas a mano. Comprobado con la API pública de releases |
 | Última release estable | **v1.1.0** (2026-12-08 17:31, `48a53b5`) | La segunda: 77 cambios sobre la `v1.0.0`. Con el panel como ventana normal, el watchdog, la integridad ASAR y el actualizador firmado |
-| Rama de trabajo `beta` | `9df7907` + el `docs:` de esta tanda | Con todo lo anterior más S4, S5, S3b, S7, S10 y S8b |
+| Rama de trabajo `beta` | `78a1466` + el `docs:` de esta tanda | Con todo lo anterior más el arreglo de *Copiar resumen* (`78a1466`, la palabra «usado» repetida) |
 | Rama `main` | `a2b6024` | Recibe `beta` por fast-forward. Publicó la `v1.0.0` |
 | Rama por defecto en GitHub | `main` | Dependabot abre sus PR contra `main`, pero el PR #1 se creó contra `beta` |
 | `package.json` | `0.0.0` | Correcto: la versión la pone `scripts/release.js` |
@@ -140,7 +140,16 @@ Los items 1-9 (todos cerrados) están archivados en [docs/historial.md](docs/his
     `refreshAnchor` (M-18), reinicio de la cuenta atrás al guardar (M-19), posición tras reiniciar
     (M-21), destaque durante la animación (M-23), y de las features nuevas M-01, M-02, M-03, M-07,
     M-08, M-10, M-11, M-12 y M-14. Resultado completo en
-    [docs/pruebas-manuales-2026-12-14.md](docs/pruebas-manuales-2026-12-14.md#resultado). **Sin comprobar a mano** (segunda tanda: S4, S5, S3b, S7, S10, S8b): [docs/pruebas-manuales-2026-12-14b.md](docs/pruebas-manuales-2026-12-14b.md) (N-01…N-21, tabla vacía).
+    [docs/pruebas-manuales-2026-12-14.md](docs/pruebas-manuales-2026-12-14.md#resultado).
+
+    **Comprobado a mano el 2026-12-14 (ronda 2, beta 0003)**: el usuario pasó la
+    [guía de la segunda tanda](docs/pruebas-manuales-2026-12-14b.md#resultado) con la app
+    instalada (`v1.2.0-beta.0003`): pasan N-01, N-04, N-05, N-06, N-07, N-09 (en lo visible),
+    N-12, N-13, N-14, N-15, N-16, N-18, N-19, N-20 y N-21. N-05 destapó un fallo («0% usado
+    usado»), ya corregido en `78a1466`; en N-19 el aviso «Ese atajo está ocupado por otra
+    aplicación» es justo lo esperado.
+    **Sin comprobar a mano** (segunda tanda: S4, S5, S3b, S7, S10, S8b): N-02, N-03, N-08,
+    N-10, N-11 y N-17.
 11. ~~Claves en claro heredadas de la 1.0.0~~ **Resuelto** (`256b70c`): se cifran al arrancar; la copia
     `config.pre-cifrado-<fecha>.json` se borra sola si descifra igual (`cfb81d4`), si no se conserva y consta en `crash.log`.
 
@@ -172,7 +181,11 @@ Detalle en [FINDINGS.md §4](FINDINGS.md).
   de unas 40 ejecuciones justo tras integrar; no se ha reproducido en 25 pasadas
   (sospecha, sin confirmar: dos sesiones corriendo la suite a la vez).
 - **Sin verificar** (features del 2026-12-14): la notificación real de Windows (S1) y el portable/AUMID; la casilla *Iniciar con Windows* y el arranque, sin ver en la app real.
-- **Sin verificar** (segunda tanda): OpenRouter y Moonshot solo según la documentación oficial (sin clave real; Moonshot solo `api.moonshot.ai`); la gráfica de 24 h, los umbrales, la vista compacta, el atajo global (ocupado, inválido, Linux/Wayland), *Copiar resumen* y *Exportar historial…* tienen pruebas automáticas, pero nadie los ha visto con la app instalada.
+- **Sin verificar** (segunda tanda; ya vista con la app el 2026-12-14, salvo lo que sigue):
+  las cifras de OpenRouter y Moonshot contra su consola (no se contrastaron; Moonshot sale
+  «saldo agotado» con $0.00 en rojo, lo previsto con saldo 0); el scroll con la gráfica y
+  ocultarla con la casilla (N-10, N-11); exportar sin historial (N-08); Narrador (N-17); y el
+  atajo global en Linux/Wayland.
 
 ## Cómo mantener este fichero
 

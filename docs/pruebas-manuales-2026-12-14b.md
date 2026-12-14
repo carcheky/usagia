@@ -1,14 +1,16 @@
 # Pruebas a mano: proveedores nuevos, resumen, exportar, gráfica, colores, compacta y atajo
 
 > **Para quién:** quien instala la beta con las features de la segunda tanda del 2026-12-14 (S4 OpenRouter y Moonshot, S5, S3b, S7, S10 y S8b) en Windows.
-> **Responde a:** qué comprobar a mano de esas features, con qué pasos y qué debe pasar. Ninguna se ha visto con la app real: solo tienen pruebas automáticas.
-> **Verificado:** 2026-12-14 · pasos contrastados con el código y los bloques de `settings.html`; la pasada con la app instalada **no se ha hecho** (tabla del final vacía).
+> **Responde a:** qué comprobar a mano de esas features, con qué pasos y qué debe pasar. La pasada con la app instalada se hizo el 2026-12-14 (tabla del final).
+> **Verificado:** 2026-12-14 · pasos contrastados con el código y los bloques de `settings.html`; **pasada con la app instalada por el usuario el 2026-12-14** con la beta `v1.2.0-beta.0003` (resultados en la tabla del final).
 > **No cubre:** la primera tanda ([pruebas-manuales-2026-12-14.md](pruebas-manuales-2026-12-14.md)) ni cómo se programa ([desarrollo.md](desarrollo.md)).
 
-Ve de uno en uno y rellena la tabla del final. Los ficheros están en `%APPDATA%\Usagia`
+Ve de uno en uno y anota el resultado en la tabla del final (la del 2026-12-14 con la
+beta 0003 ya está rellena; si repites una comprobación, actualiza su fila). Los ficheros están en `%APPDATA%\Usagia`
 (pega esa ruta en el Explorador). Antes: *Salir* de la app vieja e instala la beta
 (ver «Antes de empezar» en [pruebas-manuales.md](pruebas-manuales.md#antes-de-empezar)). Las
-features de esta tanda salen a partir de la beta que incluya el commit `9df7907`.
+features de esta tanda salen a partir de la beta que incluya el commit `9df7907`
+(la `v1.2.0-beta.0003` ya las trae todas).
 
 ## Proveedores nuevos (S4)
 
@@ -116,28 +118,34 @@ Anota la hora, el id (N-NN) y qué hiciste; adjunta, si procede, *Copiar informe
 
 ## Resultado
 
-Versión probada: `________` · Fecha: `________`
+Versión probada: `v1.2.0-beta.0003` · Fecha: `2026-12-14`
+
+La pasada la hizo **el usuario con la app instalada** (no quien escribió la guía).
+«pasa» = se vio lo esperado; «sin comprobar» = no se miró a mano. Las notas son
+lo que se vio, sin más.
 
 | id | resultado | notas |
 |---|---|---|
-| N-01 |  |  |
-| N-02 |  |  |
-| N-03 |  |  |
-| N-04 |  |  |
-| N-05 |  |  |
-| N-06 |  |  |
-| N-07 |  |  |
-| N-08 |  |  |
-| N-09 |  |  |
-| N-10 |  |  |
-| N-11 |  |  |
-| N-12 |  |  |
-| N-13 |  |  |
-| N-14 |  |  |
-| N-15 |  |  |
-| N-16 |  |  |
-| N-17 |  |  |
-| N-18 |  |  |
-| N-19 |  |  |
-| N-20 |  |  |
-| N-21 |  |  |
+| N-01 | pasa | OpenRouter y Moonshot no salen solos; están en *+ Añadir cuenta* |
+| N-02 | sin comprobar | las cifras no se contrastaron contra la consola de OpenRouter |
+| N-03 | sin comprobar | las cifras no se contrastaron contra la consola de Moonshot; en la captura Moonshot sale «saldo agotado» con $0.00 en rojo (lo previsto con saldo 0) |
+| N-04 | pasa | la clave inventada da un error claro; las cuentas reales de OpenRouter y Moonshot salen en el panel con $0.00 |
+| N-05 | pasa | el resumen pegado no traía claves ni correos; se vio «0% usado usado» (la palabra repetida), ya corregido en `78a1466` |
+| N-06 | pasa | sale el CSV con la cabecera `t_iso,id,window,pct,value,unit`; cancelar no hace nada |
+| N-07 | pasa | sale un JSON válido con las mismas filas; cancelar no hace nada |
+| N-08 | sin comprobar | exportar sin historial |
+| N-09 | pasa | en lo visible: líneas bajo las barras de Minimax semanal, Claude 5 h y Claude semanal, y el panel no se rompe |
+| N-10 | sin comprobar | el scroll con la gráfica |
+| N-11 | sin comprobar | ocultar la gráfica con la casilla |
+| N-12 | pasa | umbrales: el icono y el punto de cada cuenta cambian de color |
+| N-13 | pasa | validación: avisa y no guarda un valor roto |
+| N-14 | pasa | valores por defecto: vuelven 50 y 20 |
+| N-15 | pasa | vista compacta: se activa y se desactiva |
+| N-16 | pasa | aspecto y scroll de la compacta |
+| N-17 | sin comprobar | Narrador |
+| N-18 | pasa | el atajo abre el panel y lo cierra |
+| N-19 | pasa | el bloque avisa «Ese atajo está ocupado por otra aplicación», que es lo esperado (en la hoja de resultados marcaba «Falla» por error) |
+| N-20 | pasa | avisa «Formato no válido» |
+| N-21 | pasa | desactivar y salir: el atajo queda libre |
+
+Lo que queda sin mirar: N-02, N-03, N-08, N-10, N-11 y N-17.
