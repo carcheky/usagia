@@ -2478,4 +2478,30 @@ t.check('los avisos de cuota usan los umbrales configurados (35 % critico: avisa
   assert.strictEqual(h.notifications.length, 1, JSON.stringify(h.notifications));
 });
 
+t.section('vista compacta (S10): el estado lleva `compact`:');
+
+t.check('de serie el estado lleva compact=false', async () => {
+  const h = await boot({ config: AVISOS(), fetch: quotaFetch({ left: 90 }) });
+  await click(h);
+  assert.strictEqual(h.lastState().compact, false);
+  assert.strictEqual((await h.handles['settings:get']({})).general.compact, false);
+});
+
+t.check('compact=true en config.json llega al estado de la tarjeta', async () => {
+  const h = await boot({ config: AVISOS({ compact: true }), fetch: quotaFetch({ left: 90 }) });
+  await click(h);
+  assert.strictEqual(h.lastState().compact, true);
+});
+
+t.check('guardar compact en los ajustes se persiste y se manda al momento a la tarjeta', async () => {
+  const h = await boot({ config: AVISOS(), fetch: quotaFetch({ left: 90 }) });
+  await click(h);
+  const res = await h.handles['settings:save']({}, { accounts: AVISOS().accounts, general: { compact: true } });
+  assert.strictEqual(res.ok, true);
+  assert.strictEqual(h.disk().compact, true);
+  assert.strictEqual(h.lastState().compact, true);
+  await h.handles['settings:save']({}, { accounts: AVISOS().accounts, general: { compact: false } });
+  assert.strictEqual(h.lastState().compact, false);
+});
+
 t.finish('OK: el proceso principal hace lo que promete el panel', () => t.removeDir(home));

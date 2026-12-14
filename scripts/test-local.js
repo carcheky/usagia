@@ -393,6 +393,22 @@ t.check('umbrales de color (S7): generalPatch solo deja pasar un par valido; sna
   assert.deepStrictEqual({ ...settings.snapshot().general.thresholds }, { warning: 0.6, critical: 0.3 });
 });
 
+t.check('vista compacta (S10): `compact` es false de serie y solo acepta booleanos; generalPatch igual', () => {
+  assert.strictEqual(config.DEFAULTS.compact, false);
+  for (const file of [{}, { compact: 'si' }, { compact: 1 }, { compact: null }]) {
+    t.writeFile(config.configPath(), file);
+    config.invalidate();
+    assert.strictEqual(config.load().compact, false, JSON.stringify(file));
+  }
+  t.writeFile(config.configPath(), { compact: true });
+  config.invalidate();
+  assert.strictEqual(config.load().compact, true);
+  assert.strictEqual(settings.snapshot().general.compact, true);
+  assert.deepStrictEqual(settings.generalPatch({}), {}, 'sin compact no se toca');
+  assert.deepStrictEqual(settings.generalPatch({ compact: false }), { compact: false });
+  assert.deepStrictEqual(settings.generalPatch({ compact: 'si' }), {}, 'lo que no es booleano no cuenta');
+});
+
 t.check('un canal de actualización desconocido vuelve al automático (y updateCheck solo acepta booleanos)', () => {
   t.writeFile(config.configPath(), { updateChannel: 'nightly', updateCheck: 'si' });
   config.invalidate();

@@ -18,6 +18,7 @@ const alertsWarningEl = document.getElementById('alertsWarning');
 const thresholdWarningEl = document.getElementById('thresholdWarning');
 const thresholdCriticalEl = document.getElementById('thresholdCritical');
 const thresholdsResetEl = document.getElementById('thresholdsReset');
+const compactEl = document.getElementById('compact');
 const launchAtLoginEl = document.getElementById('launchAtLogin');
 const launchAtLoginHintEl = document.getElementById('launchAtLoginHint');
 const historyEnabledEl = document.getElementById('historyEnabled');
@@ -673,6 +674,7 @@ document.getElementById('save').addEventListener('click', async () => {
         updateChannel: updateChannelEl.value,
         alerts: { enabled: alertsEnabledEl.checked, warning: alertsWarningEl.checked },
         thresholds: thresholds.value,
+        compact: compactEl.checked,
         // Solo si se puede cambiar: fuera de Windows instalado no se manda nada.
         ...(launchAtLoginEl && !launchAtLoginEl.disabled ? { launchAtLogin: launchAtLoginEl.checked } : {}),
         // Dias vacios = no cambiar (null), como el refresco.
@@ -778,6 +780,7 @@ async function init() {
     alertsEnabledEl.checked = general.alerts?.enabled !== false;
     alertsWarningEl.checked = general.alerts?.warning === true;
     showThresholds(general.thresholds);
+    compactEl.checked = general.compact === true;
     // Iniciar con Windows: lo que dice el registro; fuera de Windows instalado, la casilla se deshabilita con su motivo.
     if (launchAtLoginEl) {
       const startup = data.startup || {};

@@ -1198,6 +1198,8 @@ function broadcast(force = false) {
     fastRefreshSeconds: config.load().fastRefreshSeconds,
     // Chincheta: siempre encima y sin ocultarse solo (persistente).
     pinned: Boolean(config.load().pinned),
+    // Vista compacta (S10): una fila por cuenta, sin una barra por ventana.
+    compact: Boolean(config.load().compact),
     // El tope de la tarjeta: lo aplica el renderer como max-height, para
     // que la tarjeta CREZCA sola hasta ese limite (y solo entonces
     // aparezca el scroll).

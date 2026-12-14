@@ -722,6 +722,84 @@ function renderUpdateBanner(payload) {
   }
 }
 
+/** Una barra de cuota como progressbar accesible, con el valor FINAL. Sin numero no hay valuenow. */
+function applyBarAria(bar, provider, metric) {
+  if (!Number.isFinite(metric.pct)) return;
+  const now = Math.round(metric.pct * 100);
+  bar.setAttribute('role', 'progressbar');
+  bar.setAttribute('aria-valuemin', '0');
+  bar.setAttribute('aria-valuemax', '100');
+  bar.setAttribute('aria-valuenow', String(now));
+  bar.setAttribute('aria-label', `${provider.label} · ${metric.fullLabel || metric.label}`);
+  bar.setAttribute(
+    'aria-valuetext',
+    metric.kind === 'balance'
+      ? `saldo: ${now} % del total puesto`
+      : [`${now} % usado`, metric.remaining, metric.reset ? `reinicia ${metric.reset}` : ''].filter(Boolean).join(' · ')
+  );
+}
+
+/**
+ * La ventana de cuota MAS gastada de una cuenta: la que resume la fila en la
+ * vista compacta (la misma que la cabecera, `summary.primarySummary`). Solo
+ * cuentan las cuotas con porcentaje (no el saldo) y las ventanas sin ambito:
+ * el extra de un modelo solo cuenta si es lo unico que hay.
+ */
+function worstQuotaMetric(provider) {
+  const quotas = (provider.metrics || []).filter((m) => typeof m.pct === 'number' && Number.isFinite(m.pct) && m.kind !== 'balance');
+  const general = quotas.filter((m) => m.window !== 'weekly_scoped');
+  const pool = general.length ? general : quotas;
+  if (!pool.length) return null;
+  return pool.reduce((a, b) => (b.pct > a.pct ? b : a));
+}
+
+/**
+ * Fila de la vista compacta (S10): UNA por cuenta, con el punto de tono, el
+ * nombre, el reinicio de la ventana mas gastada y la cabecera (`primary`), y
+ * debajo UNA barra resumen de esa ventana. Sin una fila por ventana, sin
+ * graficas ni animacion; el error de la cuenta se conserva.
+ */
+function renderCompactRow(provider) {
+  const row = el('div', `row compact ${provider.status}`);
+  const head = el('div', 'row-head');
+  const tone = providerTone(provider);
+  const dot = el('span', `dot ${tone}`);
+  dot.setAttribute('aria-hidden', 'true');
+  head.appendChild(dot);
+  head.appendChild(el('span', 'sr-only', `Estado: ${TONE_NAMES[tone] || TONE_NAMES.neutral}`));
+  if (provider.url) {
+    const name = el('button', 'name link', provider.label);
+    name.type = 'button';
+    name.title = `Abrir la página de uso de ${provider.label}`;
+    name.addEventListener('click', (event) => {
+      event.stopPropagation();
+      window.usagia?.open(provider.url);
+    });
+    head.appendChild(name);
+  } else {
+    head.appendChild(el('span', 'name', provider.label));
+  }
+
+  const worst = provider.status === 'ok' ? worstQuotaMetric(provider) : null;
+  if (worst && worst.reset) head.appendChild(el('span', 'metric-reset', `↻ ${worst.reset}`));
+  const value = el('span', 'value', headText(provider));
+  value.title = provider.summary || provider.primary || '';
+  head.appendChild(value);
+  row.appendChild(head);
+
+  if (worst) {
+    const bar = el('span', 'bar');
+    const fill = el('i', worst.tone || 'neutral');
+    fill.style.width = `${Math.max(2, Math.min(1, worst.pct) * 100)}%`;
+    bar.title = `${worst.fullLabel || worst.label}: ${Math.round(worst.pct * 100)}% usado`;
+    applyBarAria(bar, provider, worst);
+    bar.appendChild(fill);
+    row.appendChild(bar);
+  }
+  if (provider.error) row.appendChild(el('div', 'note error', provider.error));
+  return row;
+}
+
 function render(payload, previous) {
   // Solo hay animacion cuando llegan datos NUEVOS: el aviso de "refrescando"
   // (mismo updatedAt) repinta la tarjeta y no debe volver a contar.
@@ -734,6 +812,10 @@ function render(payload, previous) {
   rowsEl.textContent = '';
 
   for (const provider of payload.providers || []) {
+    if (payload.compact) {
+      rowsEl.appendChild(renderCompactRow(provider));
+      continue;
+    }
     const row = el('div', `row ${provider.status}`);
 
     const head = el('div', 'row-head');
@@ -817,20 +899,7 @@ function render(payload, previous) {
           }
           // Accesibilidad: la barra es un progressbar con el valor FINAL (la
           // animacion solo mueve el relleno visible).
-          if (Number.isFinite(metric.pct)) {
-            const now = Math.round(metric.pct * 100);
-            bar.setAttribute('role', 'progressbar');
-            bar.setAttribute('aria-valuemin', '0');
-            bar.setAttribute('aria-valuemax', '100');
-            bar.setAttribute('aria-valuenow', String(now));
-            bar.setAttribute('aria-label', `${provider.label} · ${metric.fullLabel || metric.label}`);
-            bar.setAttribute(
-              'aria-valuetext',
-              metric.kind === 'balance'
-                ? `saldo: ${now} % del total puesto`
-                : [`${now} % usado`, metric.remaining, metric.reset ? `reinicia ${metric.reset}` : ''].filter(Boolean).join(' · ')
-            );
-          }
+          applyBarAria(bar, provider, metric);
           bar.appendChild(fill);
           item.appendChild(bar);
           const spark = sparkline(metric.spark, metric.tone || 'neutral');
@@ -917,6 +986,8 @@ function renderChrome(payload) {
   // sale si de verdad no cabe. Con un tope fijo mas bajo salia una barra
   // por 3 o 4 pixeles.
   const cardEl = document.querySelector('.card');
+  // Vista compacta (S10): el CSS afloja el relleno de las filas.
+  if (cardEl) cardEl.classList.toggle('compact', Boolean(payload.compact));
   if (cardEl && payload.maxHeight) {
     const max = `${payload.maxHeight}px`;
     if (cardEl.style.maxHeight !== max) cardEl.style.maxHeight = max;

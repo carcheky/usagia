@@ -1655,6 +1655,24 @@ t.check('colores del icono: el HTML tiene el bloque, los campos 5-95 y «Valores
   assert.ok(/solo el icono|solo cambia/i.test(html), 'dice que no cambia el color de las barras');
 });
 
+t.section('ventana de configuracion (Vista compacta, S10):');
+
+t.check('vista compacta: casilla apagada de serie, se pinta, se guarda y el HTML la tiene', async () => {
+  const world = loadSettings();
+  await settle();
+  assert.strictEqual(world.byId.compact.checked, false);
+  world.byId.compact.checked = true;
+  await world.byId.save.listeners.click({});
+  await settle();
+  assert.strictEqual(world.bridge.saved.general.compact, true);
+  const dado = loadSettings({ general: { compact: true } });
+  await settle();
+  assert.strictEqual(dado.byId.compact.checked, true);
+  const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'settings.html'), 'utf8');
+  assert.ok(/id="compact"/.test(html) && /Vista compacta/.test(html));
+  assert.ok(!/id="compact"[^>]*checked/.test(html), 'sin checked en el HTML');
+});
+
 t.section('ventana de configuracion (Sistema: iniciar con Windows, S6):');
 
 t.check('iniciar con Windows: casilla apagada de serie, se pinta con el registro y se manda al guardar', async () => {
@@ -2436,6 +2454,136 @@ t.check('settings: la casilla de la grafica existe y se manda en history.spark',
   assert.ok(html.includes('Mostrar gráfica de las últimas 24 h en la tarjeta'));
   const js = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'settings.js'), 'utf8');
   assert.ok(/historySpark/.test(js) && /spark:/.test(js));
+});
+
+/* ------------------------------------- vista compacta (S10) */
+
+t.section('vista compacta (S10):');
+
+const compactProviders = () => [
+  {
+    id: 'claude',
+    label: 'Claude · Personal',
+    url: 'https://claude.ai/settings/usage',
+    status: 'ok',
+    tone: 'warning',
+    primary: '80% usado · ventana 5 h',
+    source: 'Claude Code',
+    metrics: [
+      { label: 'ventana 5 h', window: '5h', value: '80% usado', remaining: 'queda 20%', pct: 0.8, tone: 'warning', reset: '18:30', spark: [10, 40, 80] },
+      { label: 'semanal', window: 'weekly', value: '28% usado', remaining: 'queda 72%', pct: 0.28, tone: 'ok', reset: '20/12' },
+      { label: 'tokens', window: 'daily', value: '2.4 M', pct: null, kind: 'tokens', tone: 'neutral' },
+    ],
+  },
+  {
+    id: 'deepseek',
+    label: 'DeepSeek',
+    status: 'ok',
+    tone: 'ok',
+    primary: '$33.64 · aguanta 12 meses',
+    metrics: [{ label: 'saldo', value: '$33.64', pct: 0.4, kind: 'balance', tone: 'ok' }],
+  },
+  { id: 'minimax', label: 'Minimax', status: 'unconfigured', primary: 'sin credencial', metrics: [] },
+  { id: 'otro', label: 'Otro', status: 'error', primary: 'error', metrics: [], error: 'HTTP 500' },
+];
+const compactWorld = (extra = { compact: true }) => {
+  const world = loadCard();
+  world.render(basePayload(compactProviders(), extra));
+  return world;
+};
+
+t.check('compacto: una fila por cuenta, sin una barra por ventana, con nombre, punto, valor y reinicio', () => {
+  const world = compactWorld();
+  const rows = findAll(world.byId.rows, '.row');
+  assert.strictEqual(rows.length, 4, 'una fila por cuenta');
+  assert.ok(world.card.classList.contains('compact'), 'la tarjeta lo marca para el CSS');
+  for (const row of rows) {
+    assert.ok(row.classList.contains('compact'), row.className);
+    assert.strictEqual(findAll(row, '.metric').length, 0, 'sin una fila por ventana');
+    assert.strictEqual(findAll(row, '.metric-label').length, 0);
+    assert.strictEqual(findAll(row, 'svg').length, 0, 'ni graficas');
+    assert.ok(findAll(row, '.bar').length <= 1, 'como mucho UNA barra resumen');
+  }
+  const claude = rows[0];
+  assert.strictEqual(claude.querySelector('.name').textContent.replace(/ ↗$/, ''), 'Claude · Personal');
+  assert.ok(claude.querySelector('.dot').classList.contains('warning'), 'punto con el tono');
+  assert.strictEqual(claude.querySelector('.value').textContent, '80% usado · ventana 5 h');
+  assert.strictEqual(claude.querySelector('.metric-reset').textContent, '↻ 18:30', 'el reinicio de la ventana mas gastada');
+  // La barra resumen es la de la ventana MAS gastada, con lo consumido.
+  const bar = claude.querySelector('.bar');
+  assert.strictEqual(bar.children[0].style.width, '80%');
+  assert.ok(bar.children[0].classList.contains('warning'));
+  // Sin porcentaje de cuota (saldo), sin sitio o con error: sin barra.
+  assert.strictEqual(findAll(rows[1], '.bar').length, 0, 'el saldo no es una cuota');
+  assert.strictEqual(rows[1].querySelector('.value').textContent, '$33.64 · aguanta 12 meses');
+  assert.strictEqual(findAll(rows[2], '.bar').length, 0);
+  assert.strictEqual(rows[2].querySelector('.value').textContent, 'sin credencial');
+  assert.strictEqual(rows[3].querySelector('.note').textContent, 'HTTP 500', 'el error no se pierde');
+  assert.strictEqual(rows[3].querySelector('.note').classList.contains('error'), true);
+});
+
+t.check('compacto: la barra resumen es un progressbar accesible con el valor final', () => {
+  const world = compactWorld();
+  const rows = findAll(world.byId.rows, '.row');
+  const bar = rows[0].querySelector('.bar');
+  assert.strictEqual(bar.getAttribute('role'), 'progressbar');
+  assert.strictEqual(bar.getAttribute('aria-valuemin'), '0');
+  assert.strictEqual(bar.getAttribute('aria-valuemax'), '100');
+  assert.strictEqual(bar.getAttribute('aria-valuenow'), '80');
+  assert.strictEqual(bar.getAttribute('aria-label'), 'Claude · Personal · ventana 5 h');
+  assert.strictEqual(bar.getAttribute('aria-valuetext'), '80 % usado · queda 20% · reinicia 18:30');
+  // El punto sigue siendo decorativo y el estado va en texto para lectores.
+  assert.strictEqual(rows[0].querySelector('.dot').getAttribute('aria-hidden'), 'true');
+  assert.strictEqual(rows[0].querySelector('.sr-only').textContent, 'Estado: aviso');
+});
+
+t.check('compacto: el pie sigue siendo una region viva, el max-height se aplica y el nombre sigue abriendo la pagina de uso', () => {
+  const world = compactWorld({ compact: true, maxHeight: 400 });
+  assert.strictEqual(world.byId.status.textContent, 'Datos al día');
+  assert.strictEqual(world.card.style.maxHeight, '400px');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'card.html'), 'utf8');
+  assert.ok(/id="status"[^>]*aria-live="polite"/.test(html));
+  const name = findAll(world.byId.rows, '.row')[0].querySelector('.name');
+  assert.strictEqual(name.tagName, 'button');
+  name.listeners.click({ stopPropagation() {} });
+  assert.deepStrictEqual(world.bridge.opened, ['https://claude.ai/settings/usage']);
+  assert.ok(world.bridge.sizes.length > 0, 'se reporta la medida (la tarjeta encoge)');
+});
+
+t.check('modo normal intacto: sin compact (o false) hay una fila por ventana y la tarjeta no lleva la clase', () => {
+  for (const extra of [{}, { compact: false }]) {
+    const world = loadCard();
+    world.render(basePayload(compactProviders(), extra));
+    const rows = findAll(world.byId.rows, '.row');
+    assert.ok(!world.card.classList.contains('compact'));
+    assert.ok(!rows[0].classList.contains('compact'));
+    assert.strictEqual(metricsOf(rows[0]).length, 3, 'una fila por ventana');
+    assert.strictEqual(findAll(rows[0], '.bar').length, 2);
+    assert.strictEqual(findAll(rows[0], 'svg').length, 1, 'la grafica sigue');
+  }
+});
+
+t.check('cambiar de normal a compacto y volver repinta sin dejar restos', () => {
+  const world = loadCard();
+  const t0 = Date.now() - 60000;
+  world.render(basePayload(compactProviders(), { updatedAt: t0 }));
+  assert.strictEqual(metricsOf(findAll(world.byId.rows, '.row')[0]).length, 3);
+  world.render(basePayload(compactProviders(), { updatedAt: t0, compact: true }));
+  assert.strictEqual(findAll(world.byId.rows, '.row').length, 4);
+  assert.strictEqual(findAll(world.byId.rows, '.metric').length, 0);
+  assert.ok(world.card.classList.contains('compact'));
+  world.render(basePayload(compactProviders(), { updatedAt: t0, compact: false }));
+  assert.strictEqual(metricsOf(findAll(world.byId.rows, '.row')[0]).length, 3);
+  assert.ok(!world.card.classList.contains('compact'));
+});
+
+t.check('compacto: sin innerHTML y con reglas de CSS propias', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'card.js'), 'utf8');
+  assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML/.test(js));
+  assert.ok(/compact/.test(js));
+  const css = cssText();
+  assert.ok(/\.card\.compact|\.row\.compact/.test(css), 'hay CSS compacto');
+  assert.ok(/overflow-y:\s*auto/.test(css) || /overflow:\s*auto/.test(css), 'el scroll de la tarjeta sigue');
 });
 
 t.finish('OK: el renderer pasa');

@@ -171,6 +171,7 @@ function snapshot() {
       history: { ...cfg.history },
       shortcut: { ...cfg.shortcut },
       thresholds: { ...cfg.thresholds },
+      compact: cfg.compact,
     },
     // Resultado del ultimo registro del atajo global (la ventana lo pinta al abrirse).
     shortcutStatus: shortcut.status(),
@@ -301,6 +302,8 @@ function generalPatch(raw) {
     const normalized = config.normalizeThresholds(thr);
     if (normalized.warning === thr.warning && normalized.critical === thr.critical) patch.thresholds = normalized;
   }
+  // Vista compacta (S10): solo booleanos.
+  if (typeof general.compact === 'boolean') patch.compact = general.compact;
   return patch;
 }
 

@@ -341,6 +341,35 @@ body {
   opacity: 0.75;
 }
 
+/* Vista compacta (S10): una fila por cuenta (punto, nombre, reinicio y valor en
+   una linea) con UNA barra resumen fina debajo. Solo afloja el relleno: el
+   scroll y el max-height siguen siendo los de .card. */
+.card.compact .row {
+  padding: 6px 14px;
+}
+
+.row.compact .row-head {
+  gap: 6px;
+}
+
+.row.compact .metric-reset {
+  flex: none;
+  margin-left: 2px;
+}
+
+.row.compact .value {
+  max-width: 55%;
+}
+
+.row.compact .bar {
+  height: 3px;
+  margin-top: 4px;
+}
+
+.row.compact .note {
+  margin-top: 3px;
+}
+
 /* Ritmo de tokens desde el ultimo dato nuevo ("+100 k/min"). Va en la misma
    linea que el contador, en verde para que se distinga del valor. */
 .metric-delta {

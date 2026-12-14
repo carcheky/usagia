@@ -56,6 +56,8 @@ const DEFAULTS = {
   // de cuota RESTANTE: amarillo por debajo de `warning`, rojo por debajo de
   // `critical`. No son los de la barra de cada ventana (http.tone, 10/30 %).
   thresholds: { warning: 0.5, critical: 0.2 },
+  // Vista compacta del panel (S10): una fila por cuenta, sin una barra por ventana.
+  compact: false,
   // Cuentas configuradas por el usuario. Cada cuenta es una instancia de un
   // proveedor y puede haber VARIAS del mismo proveedor (una por cuenta).
   // Lista vacía = autodetección: una cuenta por proveedor.
@@ -518,6 +520,8 @@ function normalize(file, decrypt = true) {
   base.history = normalizeHistory(file.history);
   base.shortcut = normalizeShortcut(file.shortcut);
   base.thresholds = normalizeThresholds(file.thresholds);
+  // `compact` solo vale si es true; cualquier otra cosa es false.
+  base.compact = file.compact === true;
   const UPDATE_CHANNELS = ['auto', 'stable', 'beta'];
   if (!UPDATE_CHANNELS.includes(base.updateChannel)) base.updateChannel = DEFAULTS.updateChannel;
   return base;
