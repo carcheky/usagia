@@ -1,6 +1,6 @@
 # Estado de Usagia
 
-> **Última actualización:** 2026-12-14 (Europe/Madrid), tras entrar S1, S3, S6, S8a, S9 y S11 en `beta`.
+> **Última actualización:** 2026-12-14 (Europe/Madrid), tras entrar en `beta` también S4 (OpenRouter y Moonshot), S5, S3b, S7, S10 y S8b (todo con pruebas; nada visto con la app real: [guía de la segunda tanda](docs/pruebas-manuales-2026-12-14b.md)).
 > Foto del proyecto *ahora mismo*: qué hay publicado, qué está a medias y qué toca después. La actualiza la sesión que trabaja en el repo (ver [Cómo mantener este fichero](#cómo-mantener-este-fichero)).
 > Semántica de los endpoints: [FINDINGS.md](FINDINGS.md). Ramas, releases y reparto entre sesiones: [AGENTS.md](AGENTS.md). Método de documentación: [docs/README.md](docs/README.md).
 > El **historial cerrado** (las secciones «Lo último» anteriores a la v1.1.0, las sesiones caducadas y la cola de la revisión a fondo) está en [docs/historial.md](docs/historial.md#status-archivado-2026-12-12).
@@ -10,15 +10,15 @@
 | Sección | Línea |
 |---|---|
 | Lo último: ideas y hallazgos pendientes de viabilidad (2026-12-12) | 24 |
-| Lo último: la estable v1.1.0 está publicada (2026-12-08) | 94 |
-| Sesiones activas | 130 |
-| Versiones | 137 |
-| Pendiente / siguiente | 151 |
-| Puntos abiertos y riesgos conocidos | 175 |
-| Cómo mantener este fichero | 204 |
-| Decisiones que son del usuario | 217 |
-| Notas para quien siga | 222 |
-| Retomar (en 5 minutos) | 229 |
+| Lo último: la estable v1.1.0 está publicada (2026-12-08) | 66 |
+| Sesiones activas | 102 |
+| Versiones | 109 |
+| Pendiente / siguiente | 123 |
+| Puntos abiertos y riesgos conocidos | 147 |
+| Cómo mantener este fichero | 177 |
+| Decisiones que son del usuario | 190 |
+| Notas para quien siga | 195 |
+| Retomar (en 5 minutos) | 202 |
 <!-- fin-índice -->
 
 ## Lo último: ideas y hallazgos pendientes de viabilidad (2026-12-12)
@@ -38,14 +38,14 @@ solo lectura: no se llamó a ningún endpoint).
 |---|---|---|---|---|
 | S1 | **Hecho** (`e0ea551`; casillas comprobadas a mano, notificación real sin probar): avisos de umbral y de reposición (notificación nativa) | S–M | Viable con cambios · M | Estado por `instance.id`, histéresis, no avisar al arrancar con cuota baja, límite de frecuencia. Hoy solo hay una `Notification`, la de actualización (`main.js:614`), que excluye Linux (`:617`) |
 | S2 | Predicción de agotamiento («te quedas sin cuota antes del reinicio») | M | Dudosa · L (depende de S3) | Muestra mínima, suavizado y detectar reinicios de ventana; **depende de S3**. Hoy el %/h es del renderer contra una base en memoria |
-| S3 | **Hecho, sin gráfica** (`72eabf7`; comprobado a mano: crea el fichero sin claves y borra con confirmación): historial local de consumo en JSONL, con poda de 30–90 días y sparkline | M | Viable con cambios · M | Privacidad: el README promete «todo se queda en tu equipo» (documentar + botón de borrar); tamaño con refresco de 30 s; `max-height` de la tarjeta; reutilizar la escritura atómica (M-2) |
-| S4 | Nuevos proveedores: OpenRouter, GitHub Copilot, OpenAI/Codex, Z.ai/GLM y Kimi | M cada uno | Viable con cambios · M cada uno | Endpoints **sin medir**: hay que medirlos con GET reales antes; cachear por `ctx.instance.id`; escalar con `pct100()`; documentar en `FINDINGS.md`. Google AI Studio descartado (FINDINGS §4.6) |
-| S5 | Exportar CSV/JSON y «Copiar resumen» en el menú del icono | S | Copiar resumen viable · S; exportar depende de S3 · M | Depende de S3; `summary.js` |
+| S3 | **Hecho** (`72eabf7` + gráfica de 24 h `885420e` = S3b, sin ver con la app real; el historial, comprobado a mano: crea el fichero sin claves y borra con confirmación): historial local de consumo en JSONL, con poda de 30–90 días y sparkline | M | Viable con cambios · M | Privacidad: el README promete «todo se queda en tu equipo» (documentar + botón de borrar); tamaño con refresco de 30 s; `max-height` de la tarjeta; reutilizar la escritura atómica (M-2) |
+| S4 | **Hecho (OpenRouter y Moonshot; Kimi Code, Z.ai, Copilot y Codex no se hicieron)** (`b867643`, `2355958`; opt-in, solo según la documentación oficial, sin medir con clave real) | M cada uno | Viable con cambios · M cada uno | Endpoints **sin medir** con clave real: hay que medirlos con GET reales; cachear por `ctx.instance.id`; escalar con `pct100()`; documentar en `FINDINGS.md`. Google AI Studio descartado (FINDINGS §4.6) |
+| S5 | **Hecho** (`eb44169` copiar resumen, `4106c80` exportar CSV/JSON; sin ver con la app real) | S | Copiar resumen viable · S; exportar depende de S3 · M | Depende de S3; `summary.js` |
 | S6 | **Hecho** (`fdb5830`; activar y desactivar comprobados a mano, portable sin probar): iniciar con el sistema (`setLoginItemSettings`) | S | Viable con cambios · S (Windows) | El AppImage cambia de ruta; el portable de Windows no debe registrarse; por defecto desactivado |
-| S7 | Umbrales y política de color configurables (`THRESHOLDS` 20 %/50 % de `availability.js`) | S | Viable con cambios · S–M, valor bajo | Más superficie de pruebas; mantener la migración de `config.json` |
-| S8 | **Hecho solo el aria** (`6796ba9`; atajo global pendiente): atajo global de teclado y accesibilidad (`aria-progressbar`, foco en el pie, color no única señal) | S–M | aria viable · S; atajo dudoso · M | Choque de atajos; el foco real y el lector de pantalla solo se ven con la app en marcha |
+| S7 | **Hecho, solo los dos umbrales** (`245494c`; no cambia la escala `http.tone()` de cada fila; sin ver con la app real): umbrales y política de color configurables (`THRESHOLDS` 20 %/50 % de `availability.js`) | S | Viable con cambios · S–M, valor bajo | Más superficie de pruebas; mantener la migración de `config.json` |
+| S8 | **Hecho** (aria `6796ba9`; atajo global S8b `9f05ef4`, desactivado de serie, sin ver con la app real): atajo global de teclado y accesibilidad (`aria-progressbar`, foco en el pie, color no única señal) | S–M | aria viable · S; atajo dudoso · M | Choque de atajos; el foco real y el lector de pantalla solo se ven con la app en marcha |
 | S9 | **Hecho** (`51faa83`, al reanudar/desbloquear; sin botón de pausar): sondeo adaptativo (`powerMonitor`) y botón de pausar | S | Viable con cambios · S, valor bajo | No dejar datos obsoletos al abrir el panel |
-| S10 | Vista compacta y ocultar cuentas del panel | S | Compacta viable · S–M; ocultar no | Mantener el orden único (panel, tooltip, menú) |
+| S10 | **Hecho, solo la compacta** (`9df7907`; «ocultar cuentas» no se hace; sin ver con la app real): vista compacta y ocultar cuentas del panel | S | Compacta viable · S–M; ocultar no | Mantener el orden único (panel, tooltip, menú) |
 | S11 | **Hecho** (`cbfee88`; informe sin secretos comprobado a mano): botón «Copiar informe de errores» con credenciales redactadas | S | Viable · S–M | La redacción debe tener prueba (`sk-…`, `ya29…`) |
 | S12 | Paridad en Linux (notificaciones y hover) | M | Descartar de momento · L | Necesita máquina Linux real; ver también M-5 |
 
@@ -61,35 +61,7 @@ solo lectura: no se llamó a ningún endpoint).
 
 ### Hallazgos de calidad
 
-`[V]` verificado · `[S]` sospechado. El detalle de cada uno está en
-[docs/ideas-y-hallazgos-2026-12-12.md §3](docs/ideas-y-hallazgos-2026-12-12.md#3-hallazgos-de-calidad).
-
-| id | Gravedad | Fichero:línea | Arreglo en una frase |
-|---|---|---|---|
-| A-1 | alta | `settings.js:245-246` + `providers/claude.js:57-59` | **Resuelto** (`52e4d2c`): «Probar» de Claude usa `id: 'test'` y el proveedor cachea por `instance.id`: id único por llamada (o `noCache`) |
-| M-1 | media | `main.js:1419`, `:177`, `:147` | **Resuelto** (`c99fb0a`): Guardar con un refresco en curso lo reutiliza, y además lee la config vieja: `refreshQueued` y relanzar en el `finally` |
-| M-2 | alta | `config.js:359` | **Resuelto** (`c264a26`): `config.json` se escribe sin escritura atómica: `.tmp` + `renameSync`, y avisar si el JSON ilegible |
-| M-3 | alta | `main.js:1548-1555`, `watchdog.js:184-185` | **Resuelto** (`2d8dbcb`): Un fallo al arrancar deja el proceso vivo e invisible con el bloqueo de instancia: `try/catch` + `crashLog.note` + `app.exit(1)` |
-| M-4 | media | `update-install.js:196-296`, `main.js:441` | **Resuelto** (`59e4676`): La descarga del actualizador no tiene tiempo de espera: temporizador de inactividad de 60 s con `abort` |
-| M-5 | media | `README.md:25`, `:123` · `release.yml:284` | **Resuelto** (`55fcbc5`): README y AGENTS dicen «sin binario publicado (decisión del 2026-12-06)» |
-| B-1 | baja | `update-install.js:391-392` | **Resuelto** (`a35f2c7`): `renameSync` cruza sistemas de ficheros (EXDEV): copiar + desenlazar |
-| B-2 | baja | `release.yml:276`, `updates.js:264` | **Resuelto** (`2834555`): Se puede ver la release lista antes de subir `checksums.txt`/`.sig` |
-| B-3 | baja | `watchdog.js:156-158` | **Resuelto** (`5267c8a`): Tras el tope de relanzamientos sigue el `uncaughtException`: registrar y salir limpio |
-| B-4 | baja | `card.js:404` | **Resuelto** (`b4c5941`): `startDrag` no valida `Number.isFinite`; una excepción en un manejador IPC acaba en relanzamiento |
-| B-5 | baja | `watchdog.js:69-71` | **Resuelto** (`d90de7d`): con los renderers caídos y el watchdog rendido, el tooltip de la bandeja avisa y ofrece «Reiniciar Usagia» |
-| B-6 | baja | `watchdog.js:107` vs `:153` | **Resuelto** (`0d4b664`): El guardián relanza con `--relanzada` y pierde los argumentos |
-| B-7 | baja | `update-install.js:380` | **Resuelto** (`be4acda`): `installWindows` deja `usagia-update-<ts>.cmd` en `%TEMP%` |
-| B-8 | baja | `update-install.js:124` | **Resuelto** (`1e983c4`): Un fallo transitorio deja `failed-<versión>`; ahora caduca a las 24 h y se reintenta |
-| B-9 | baja | `local/claude-cli.js:46` | **Resuelto** (`908c29a`): `execFile('claude')` no resuelve `claude.cmd` en Windows |
-| B-10 | baja | `AGENTS.md` | **Resuelto** (`55fcbc5`): la suite `test-upload-assets.js` ya está en la tabla |
-| B-11 | baja | `providers/antigravity.js:89` | **Resuelto** (`55fcbc5`): `AGENTS.md` admite la caché por `refresh_token` de Antigravity |
-
-También corregido (`ee41b34`): `node scripts/docs-metrics.js` fallaba por secciones que ya no viven en el README; ahora apunta a `docs/` y lo cubre `test-docs.js`.
-
-Lo que **no** tiene prueba (huecos de cobertura): la caché de `settings.test` (A-1), la
-carrera guardar/refresco (M-1), la escritura interrumpida de `config.json` (M-2), los
-fallos de arranque en `whenReady` (M-3), la descarga atascada (M-4) y el script del
-guardián en PowerShell real.
+Todos resueltos (A-1, M-1…M-5, B-1…B-11, con su commit); la tabla se archivó el 2026-12-14 en [docs/historial.md](docs/historial.md#hallazgos-de-calidad-resueltos-archivado-2026-12-14). Detalle y evidencia: [docs/ideas-y-hallazgos-2026-12-12.md §3](docs/ideas-y-hallazgos-2026-12-12.md#3-hallazgos-de-calidad).
 
 ## Lo último: la estable v1.1.0 está publicada (2026-12-08)
 
@@ -138,9 +110,9 @@ Ninguna registrada; **añade tu fila al empezar** (un fichero, un dueño: ver [A
 
 | Qué | Valor | Nota |
 |---|---|---|
-| Última release publicada | **v1.2.0-beta.0001** (en `71f8630`) | Pre-release de `beta` con S1, S3, S6, S8a, S9 y S11; pipeline en verde (run 136) |
+| Última release publicada | **v1.2.0-beta.0002** (2026-12-14 12:53, en `885420e`) | Pre-release de `beta`; trae lo de la 0001 más S5 (resumen y exportar), S4 (OpenRouter y Moonshot) y la gráfica S3b. Le faltan S8b, S7 y S10 (commits `9f05ef4`, `245494c`, `9df7907`, aún sin publicar). Comprobado con la API pública de releases |
 | Última release estable | **v1.1.0** (2026-12-08 17:31, `48a53b5`) | La segunda: 77 cambios sobre la `v1.0.0`. Con el panel como ventana normal, el watchdog, la integridad ASAR y el actualizador firmado |
-| Rama de trabajo `beta` | `71f8630` + el `docs:` de la ronda de pruebas | Con S1, S3, S6, S8a, S9, S11, la migración de claves que borra la copia en claro y B-5 (`d90de7d`) |
+| Rama de trabajo `beta` | `9df7907` + el `docs:` de esta tanda | Con todo lo anterior más S4, S5, S3b, S7, S10 y S8b |
 | Rama `main` | `a2b6024` | Recibe `beta` por fast-forward. Publicó la `v1.0.0` |
 | Rama por defecto en GitHub | `main` | Dependabot abre sus PR contra `main`, pero el PR #1 se creó contra `beta` |
 | `package.json` | `0.0.0` | Correcto: la versión la pone `scripts/release.js` |
@@ -168,7 +140,7 @@ Los items 1-9 (todos cerrados) están archivados en [docs/historial.md](docs/his
     `refreshAnchor` (M-18), reinicio de la cuenta atrás al guardar (M-19), posición tras reiniciar
     (M-21), destaque durante la animación (M-23), y de las features nuevas M-01, M-02, M-03, M-07,
     M-08, M-10, M-11, M-12 y M-14. Resultado completo en
-    [docs/pruebas-manuales-2026-12-14.md](docs/pruebas-manuales-2026-12-14.md#resultado).
+    [docs/pruebas-manuales-2026-12-14.md](docs/pruebas-manuales-2026-12-14.md#resultado). **Sin comprobar a mano** (segunda tanda: S4, S5, S3b, S7, S10, S8b): [docs/pruebas-manuales-2026-12-14b.md](docs/pruebas-manuales-2026-12-14b.md) (N-01…N-21, tabla vacía).
 11. ~~Claves en claro heredadas de la 1.0.0~~ **Resuelto** (`256b70c`): se cifran al arrancar; la copia
     `config.pre-cifrado-<fecha>.json` se borra sola si descifra igual (`cfb81d4`), si no se conserva y consta en `crash.log`.
 
@@ -196,11 +168,12 @@ Detalle en [FINDINGS.md §4](FINDINGS.md).
 - **Sin verificar** (hallazgos de calidad resueltos el 2026-12-14, solo con pruebas
   unitarias): el guardián real con Start-Process/wscript (B-6); el borrado del .cmd
   de actualización en un Windows real (B-7); la ruta EXDEV con un montaje real (B-1); el
-  flujo de claude.cmd con la CLI real (B-9). Y una suite de 
-pm test falló **una** vez
+  flujo de claude.cmd con la CLI real (B-9). Y una suite de `npm test` falló **una** vez
   de unas 40 ejecuciones justo tras integrar; no se ha reproducido en 25 pasadas
   (sospecha, sin confirmar: dos sesiones corriendo la suite a la vez).
 - **Sin verificar** (features del 2026-12-14): la notificación real de Windows (S1) y el portable/AUMID; la casilla *Iniciar con Windows* y el arranque, sin ver en la app real.
+- **Sin verificar** (segunda tanda): OpenRouter y Moonshot solo según la documentación oficial (sin clave real; Moonshot solo `api.moonshot.ai`); la gráfica de 24 h, los umbrales, la vista compacta, el atajo global (ocupado, inválido, Linux/Wayland), *Copiar resumen* y *Exportar historial…* tienen pruebas automáticas, pero nadie los ha visto con la app instalada.
+
 ## Cómo mantener este fichero
 
 Al terminar cada sesión de trabajo sobre el repo:

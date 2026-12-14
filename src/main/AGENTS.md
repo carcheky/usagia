@@ -2,7 +2,7 @@ Arriba: ../../AGENTS.md
 
 # src/main/ (proceso principal)
 
-Electron main: bandeja, ventana del panel, temporizadores, proveedores, credenciales y configuración. Sin DOM. Detalle de uso y esquema de `config.json`: [docs/desarrollo.md](../../docs/desarrollo.md); panel: [docs/panel.md](../../docs/panel.md).
+Electron main: bandeja, ventana del panel, temporizadores, proveedores, credenciales y configuración. Sin DOM. Detalle de uso y esquema de `config.json`: [docs/configuracion.md](../../docs/configuracion.md); uso y proveedores: [docs/desarrollo.md](../../docs/desarrollo.md); panel: [docs/panel.md](../../docs/panel.md).
 
 ## Mapa
 
