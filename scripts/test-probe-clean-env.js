@@ -31,6 +31,7 @@ const env = {
   MINIMAX_API_KEY: '',
   DEEPSEEK_API_KEY: '',
   OPENROUTER_API_KEY: '',
+  MOONSHOT_API_KEY: '',
   ANTHROPIC_API_KEY: '',
   GOOGLE_API_KEY: '',
   // El Administrador de credenciales de Windows es del SISTEMA: un HOME falso
@@ -57,7 +58,7 @@ console.log(out.trim().split('\n').slice(0, 60).join('\n'));
 // Cada proveedor deberia aparecer con status unconfigured.
 const providers = ['minimax', 'claude', 'antigravity', 'deepseek'];
 // Los de saldo (opt-in) no se autodetectan: no deben salir sin una cuenta con clave.
-const optIn = ['openrouter'].filter((p) => out.includes(`=== ${p} ===`));
+const optIn = ['openrouter', 'moonshot'].filter((p) => out.includes(`=== ${p} ===`));
 const missing = providers.filter((p) => !out.includes(`=== ${p} ===`));
 const errors = providers.filter((p) => {
   const i = out.indexOf(`=== ${p} ===`);

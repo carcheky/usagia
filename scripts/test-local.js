@@ -500,7 +500,7 @@ t.check('lo que manda la ventana conserva tooltipWindow (valido) y sanea el inva
     { id: 'r', provider: 'deepseek', label: 'R' },
   ]);
   assert.deepStrictEqual(out.map((a) => a.tooltipWindow), ['both', 'auto', 'auto']);
-  assert.deepStrictEqual(settings.snapshot().catalog.map((c) => c.tooltipWindows), [true, true, true, false, false]);
+  assert.deepStrictEqual(settings.snapshot().catalog.map((c) => c.tooltipWindows), [true, true, true, false, false, false]);
 });
 
 t.check('guardar un orden y volver a leerlo (config.json y snapshot) lo conserva; una cuenta nueva va al final', () => {
@@ -522,7 +522,7 @@ t.check('snapshot() lleva catalogo, cuentas, ajustes generales, version y la rut
   t.writeFile(config.configPath(), { refreshSeconds: 77, updateChannel: 'beta', accounts: [{ provider: 'deepseek', label: 'DS' }] });
   config.invalidate();
   const snap = settings.snapshot();
-  assert.strictEqual(snap.catalog.length, 5, 'el selector de proveedor ofrece tambien OpenRouter');
+  assert.strictEqual(snap.catalog.length, 6, 'el selector de proveedor ofrece tambien OpenRouter y Moonshot');
   assert.deepStrictEqual(
     snap.accounts.map((a) => a.label),
     ['DS']

@@ -1,6 +1,6 @@
 'use strict';
 
-// Pruebas de `fetchUsage` de los CINCO proveedores, de extremo a extremo
+// Pruebas de `fetchUsage` de los SEIS proveedores, de extremo a extremo
 // pero sin red: `fetch` se simula y el HOME es falso. Aqui se fija lo que
 // hace cada proveedor con la respuesta REAL de su API (la forma de las
 // respuestas esta en FINDINGS.md) y, sobre todo, como se comporta cuando
@@ -24,6 +24,7 @@ const claude = require(path.join(root, 'providers', 'claude'));
 const antigravity = require(path.join(root, 'providers', 'antigravity'));
 const deepseek = require(path.join(root, 'providers', 'deepseek'));
 const openrouter = require(path.join(root, 'providers', 'openrouter'));
+const moonshot = require(path.join(root, 'providers', 'moonshot'));
 
 const { assert } = t;
 
@@ -961,6 +962,95 @@ t.check('cada cuenta usa SU clave (sin cache compartida entre cuentas)', async (
   const b = await openrouter.fetchUsage(ctx('openrouter', { apiKey: 'sk-or-v1-B' }, 'openrouter:b'));
   assert.strictEqual(calls.length, 2);
   assert.notStrictEqual(a.metrics.find((m) => m.kind === 'limit').pct, b.metrics.find((m) => m.kind === 'limit').pct);
+});
+
+/* -------------------------------------------------------------- moonshot */
+
+t.section('moonshot:');
+
+const MKEY = 'sk-moonshot-secreta-987654';
+const mBody = (over = {}) => ({
+  body: {
+    code: 0,
+    data: { available_balance: 49.58894, voucher_balance: 46.58893, cash_balance: 3.00001, ...over },
+    scode: '0x0',
+    status: true,
+  },
+});
+
+t.check('saldo: GET /v1/users/me/balance con Bearer, sin barra (no hay tope)', async () => {
+  const calls = t.mockFetch(() => mBody());
+  const r = await moonshot.fetchUsage(ctx('moonshot', { apiKey: MKEY }));
+  assert.strictEqual(r.status, 'ok', r.error);
+  assert.strictEqual(calls[0].url, 'https://api.moonshot.ai/v1/users/me/balance');
+  assert.strictEqual(calls[0].headers.Authorization, `Bearer ${MKEY}`);
+  const bal = r.metrics.find((m) => m.kind === 'balance');
+  assert.strictEqual(bal.label, 'saldo');
+  assert.strictEqual(bal.value, '$49.59');
+  assert.strictEqual(bal.pct, null);
+  assert.strictEqual(r.headline, '$49.59');
+  assert.ok(r.metrics.every((m) => m.pct === null));
+  assert.deepStrictEqual(
+    r.metrics.map((m) => [m.label, m.value]),
+    [['saldo', '$49.59'], ['efectivo', '$3.00'], ['cupones', '$46.59']]
+  );
+});
+
+t.check('saldo <= 0: tono critico y nota; saldo positivo: ok', async () => {
+  t.mockFetch(() => mBody({ available_balance: 0, voucher_balance: 0, cash_balance: -2 }));
+  const r = await moonshot.fetchUsage(ctx('moonshot', { apiKey: MKEY }));
+  assert.strictEqual(r.status, 'ok');
+  assert.strictEqual(r.metrics.find((m) => m.kind === 'balance').tone, 'critical');
+  assert.ok(/agotado/.test(r.note), r.note);
+  t.mockFetch(() => mBody());
+  const r2 = await moonshot.fetchUsage(ctx('moonshot', { apiKey: MKEY }));
+  assert.strictEqual(r2.metrics.find((m) => m.kind === 'balance').tone, 'ok');
+});
+
+t.check('sin credencial: unconfigured y no llama a la red; la variable MOONSHOT_API_KEY sirve', async () => {
+  delete process.env.MOONSHOT_API_KEY;
+  const calls = t.mockFetch(() => mBody());
+  assert.strictEqual((await moonshot.fetchUsage(ctx('moonshot'))).status, 'unconfigured');
+  assert.strictEqual(calls.length, 0);
+  process.env.MOONSHOT_API_KEY = 'sk-moon-entorno';
+  try {
+    const r = await moonshot.fetchUsage(ctx('moonshot'));
+    assert.strictEqual(r.status, 'ok', r.error);
+    assert.strictEqual(calls[0].headers.Authorization, 'Bearer sk-moon-entorno');
+  } finally {
+    delete process.env.MOONSHOT_API_KEY;
+  }
+});
+
+t.check('401: error claro (con pista de plataforma) y sin la clave', async () => {
+  t.mockFetch(() => ({ status: 401, body: { error: { message: `Invalid Authentication ${MKEY}`, type: 'invalid_authentication_error' } } }));
+  const r = await moonshot.fetchUsage(ctx('moonshot', { apiKey: MKEY }));
+  assert.strictEqual(r.status, 'error');
+  assert.ok(!JSON.stringify(r).includes(MKEY), JSON.stringify(r));
+  assert.ok(/401|rechaz|inv[aá]lid/i.test(r.error), r.error);
+});
+
+t.check('429, 500 y red caida: error, no excepcion, sin la clave', async () => {
+  t.mockFetch(() => ({ status: 429, body: { error: { message: 'too many requests' } } }));
+  assert.strictEqual((await moonshot.fetchUsage(ctx('moonshot', { apiKey: MKEY }))).status, 'error');
+  t.mockFetch(() => ({ status: 500, body: 'boom' }));
+  assert.strictEqual((await moonshot.fetchUsage(ctx('moonshot', { apiKey: MKEY }))).status, 'error');
+  t.mockFetch(() => {
+    throw new Error(`socket hang up ${MKEY}`);
+  });
+  const r = await moonshot.fetchUsage(ctx('moonshot', { apiKey: MKEY }));
+  assert.strictEqual(r.status, 'error');
+  assert.ok(!JSON.stringify(r).includes(MKEY), JSON.stringify(r));
+});
+
+t.check('JSON raro o code != 0: error, nunca un saldo de 0 inventado', async () => {
+  for (const body of [{}, { code: 0 }, { code: 0, data: {} }, { code: 0, data: { available_balance: 'abc' } }, 'no json', { code: 40001, data: null, status: false }]) {
+    t.mockFetch(() => ({ body }));
+    const r = await moonshot.fetchUsage(ctx('moonshot', { apiKey: MKEY }));
+    assert.strictEqual(r.status, 'error', JSON.stringify(body));
+    assert.ok(r.error, JSON.stringify(body));
+    assert.deepStrictEqual(r.metrics, []);
+  }
 });
 
 t.finish('OK: los proveedores pasan', () => {

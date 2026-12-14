@@ -67,18 +67,22 @@ t.check('Antigravity acepta cualquiera de sus tres variables', () => {
   }
 });
 
-t.section('proveedores de saldo (OpenRouter):');
+t.section('proveedores de saldo (OpenRouter, Moonshot):');
 
-t.check('fromEnv: OPENROUTER_API_KEY', () => {
+t.check('fromEnv: OPENROUTER_API_KEY y MOONSHOT_API_KEY', () => {
   process.env.OPENROUTER_API_KEY = ' sk-or-v1-env ';
+  process.env.MOONSHOT_API_KEY = 'sk-moon-env';
   try {
     const o = creds.fromEnv('openrouter');
     assert.strictEqual(o.value, 'sk-or-v1-env');
     assert.strictEqual(o.hint, 'OPENROUTER_API_KEY');
+    assert.strictEqual(creds.fromEnv('moonshot').value, 'sk-moon-env');
   } finally {
     delete process.env.OPENROUTER_API_KEY;
+    delete process.env.MOONSHOT_API_KEY;
   }
   assert.strictEqual(creds.fromEnv('openrouter'), null);
+  assert.strictEqual(creds.fromEnv('moonshot'), null);
 });
 
 t.check('la credencial de la cuenta gana a la variable de entorno', () => {
@@ -98,6 +102,7 @@ t.check('la credencial de la cuenta gana a la variable de entorno', () => {
 
 t.check('el harness DSH no guarda estas claves: fromDsh devuelve null', () => {
   assert.strictEqual(creds.fromDsh('openrouter'), null);
+  assert.strictEqual(creds.fromDsh('moonshot'), null);
 });
 t.section('configuracion de la app:');
 
