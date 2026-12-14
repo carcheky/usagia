@@ -147,6 +147,41 @@ t.check('sube los assets que casan con los patrones', async () => {
   assert.ok(subidas[0].options.headers.Authorization.startsWith('Bearer '));
 });
 
+t.check('B-2: el manifiesto y su firma se suben ANTES que el binario', async () => {
+  const fs = require('fs');
+  const os = require('os');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'usagia-orden-'));
+  const antes = process.cwd();
+  process.chdir(dir); // subirAsset lee las rutas relativas respecto del cwd del proceso
+  try {
+    for (const n of ['Setup.exe', 'Setup.exe.blockmap', 'checksums.txt', 'checksums.txt.sig']) {
+      fs.writeFileSync(path.join(dir, n), 'x');
+    }
+    const subidas = [];
+    const fetchImpl = async (url) => {
+      if (url.includes('/releases/tags/')) return respuesta(200, releaseBuena());
+      subidas.push(decodeURIComponent(url.split('name=')[1]));
+      return respuesta(201, { id: 1 });
+    };
+    await assets.subirAssets({
+      fetchImpl,
+      token: 't',
+      repo: 'o/r',
+      tag: TAG,
+      sha: SHA,
+      // El mismo orden que release.yml: .exe primero.
+      patrones: ['*.exe', '*.blockmap', 'checksums.txt', 'checksums.txt.sig'],
+      cwd: dir,
+    });
+    const exe = subidas.indexOf('Setup.exe');
+    assert.ok(subidas.indexOf('checksums.txt') < exe, subidas.join(', '));
+    assert.ok(subidas.indexOf('checksums.txt.sig') < exe, subidas.join(', '));
+    assert.strictEqual(exe, subidas.length - 1, 'el binario es lo ultimo: cuando aparece, el manifiesto ya esta');
+  } finally {
+    process.chdir(antes);
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
 t.check('sin artefactos que subir, falla (no se publica una release vacia)', async () => {
   const fetchImpl = async () => respuesta(200, releaseBuena());
   await assert.rejects(

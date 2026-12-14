@@ -192,6 +192,12 @@ async function subirAssets({
   if (!ficheros.length) {
     throw new Error(`no hay artefactos que subir para los patrones: ${patrones.join(' ')}`);
   }
+  // Orden de subida: manifiesto y firma primero, binarios al final. Los
+  // clientes dan la release por lista en cuanto ven un `.exe`/`.AppImage`;
+  // si el manifiesto aun no esta, descargan sin el y se quedan en error hasta
+  // la siguiente busqueda (B-2). `sort` es estable: el resto conserva su orden.
+  const prioridad = (f) => (/\.(?:exe|appimage|deb)$/i.test(f) ? 2 : /\.blockmap$/i.test(f) ? 1 : 0);
+  ficheros.sort((a, b) => prioridad(a) - prioridad(b));
   for (const fichero of ficheros) {
     await subirAsset({ fetchImpl, token, repo, release, fichero, log });
   }
