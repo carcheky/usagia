@@ -2,7 +2,7 @@
 
 > **Para quién:** quien instala la primera beta con las features del 2026-12-14 (S1, S3, S6, S8a, S9, S11, B-5) en Windows.
 > **Responde a:** qué comprobar a mano de esas features y de lo que seguía «sin comprobar» en `STATUS.md`, con qué pasos y qué debe pasar.
-> **Verificado:** 2026-12-14 · pasos contrastados con el código y la ventana de ajustes; **la pasada con la app en marcha es la que haces tú** (nadie la ha hecho aún).
+> **Verificado:** 2026-12-14 · pasos contrastados con el código y la ventana de ajustes; la pasada con la app instalada (v1.2.0-beta.0001) la hizo el usuario el 2026-12-14; resultado en la tabla del final (13 pasan, 11 sin comprobar, ninguno falla).
 > **No cubre:** la ronda de la 0036 ([pruebas-manuales.md](pruebas-manuales.md)) ni cómo se programa ([desarrollo.md](desarrollo.md)).
 
 Ve de uno en uno y rellena la tabla del final. Los registros están en `%APPDATA%\Usagia`
@@ -126,31 +126,31 @@ Anota la hora, el id (M-NN) y qué hiciste; adjunta, si procede, el informe de M
 
 ## Resultado
 
-Versión probada: `__________` · Fecha: `__________`
+Versión probada: `v1.2.0-beta.0001` · Fecha: `2026-12-14`
 
 | id | resultado | notas |
 |---|---|---|
-| M-01 | | |
-| M-02 | | |
-| M-03 | | |
-| M-04 | | |
-| M-05 | | |
-| M-06 | | |
-| M-07 | | |
-| M-08 | | |
-| M-09 | | |
-| M-10 | | |
-| M-11 | | |
-| M-12 | | |
-| M-13 | | |
-| M-14 | | |
-| M-15 | | |
-| M-16 | | |
-| M-17 | | |
-| M-18 | | |
-| M-19 | | |
-| M-20 | | |
-| M-21 | | |
-| M-22 | | |
-| M-23 | | |
-| M-24 | | |
+| M-01 | pasa |  |
+| M-02 | pasa | Sin `config.pre-cifrado-*`; claves de deepseek y minimax con `enc:v1:`; sin avisos en `crash.log`. No se sabe si antes estaban en claro |
+| M-03 | pasa |  |
+| M-04 | sin comprobar | Sin cuota baja real; notificación real de Windows sin probar |
+| M-05 | sin comprobar | Sin reposición real |
+| M-06 | sin comprobar | Sin bajar de la mitad; portable/AUMID sin probar |
+| M-07 | pasa |  |
+| M-08 | pasa |  |
+| M-09 | sin comprobar | No usa el portable |
+| M-10 | pasa |  |
+| M-11 | pasa | `history.jsonl` solo con `t`, `id`, `w`, `pct`; sin claves ni etiquetas |
+| M-12 | pasa |  |
+| M-13 | sin comprobar | No se probó desactivar el historial |
+| M-14 | pasa |  |
+| M-15 | sin comprobar | No usa Narrador |
+| M-16 | sin comprobar | No se probó suspender/desbloquear |
+| M-17 | sin comprobar | El panel no se ha caído |
+| M-18 | pasa |  |
+| M-19 | pasa |  |
+| M-20 | sin comprobar | No se probó con ventana «siempre encima» |
+| M-21 | pasa |  |
+| M-22 | sin comprobar | No se probó con muchas métricas |
+| M-23 | pasa |  |
+| M-24 | sin comprobar | No se probó el tooltip ya pintado |
