@@ -397,11 +397,13 @@ function finishDrag() {
 
 function startDrag(point) {
   if (!win || !win.isVisible() || !point) return;
+  const start = { x: Number(point.x), y: Number(point.y) };
+  if (!Number.isFinite(start.x) || !Number.isFinite(start.y)) return;
   const [x, y] = win.getPosition();
   const [width, height] = win.getSize();
   drag = {
     origin: { x, y },
-    start: { x: Number(point.x), y: Number(point.y) },
+    start,
     size: { width, height },
     lastAt: Date.now(),
   };

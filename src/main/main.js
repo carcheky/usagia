@@ -1079,7 +1079,7 @@ function createTray() {
   // Consulta de «tapado» en marcha: un clic que llega mientras tanto no
   // cuenta (si no, podria cerrar el panel que la consulta va a subir).
   let evaluating = false;
-  tray.on('click', () => {
+  tray.on('click', () => guard.safely('clic en la bandeja', () => {
     // Un doble clic genera dos eventos: se ignora el segundo para que la
     // tarjeta no se fije y se suelte a la vez.
     const now = Date.now();
@@ -1105,8 +1105,8 @@ function createTray() {
       evaluating = false;
       clickAction({ covered: res.covered, por: res.by || '', ms: Date.now() - started, error: res.error });
     });
-  });
-  tray.on('right-click', () => tray.popUpContextMenu(buildMenu()));
+  }));
+  tray.on('right-click', () => guard.safely('menu de la bandeja', () => tray.popUpContextMenu(buildMenu())));
   updateTooltip();
 }
 

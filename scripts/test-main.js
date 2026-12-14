@@ -1830,4 +1830,26 @@ t.check('si createTray lanza: se anota en crash.log y se sale con 1', async () =
   assert.deepStrictEqual(h.exits, [1]);
   assert.match(crashText(), /bandeja rota/);
 });
+t.section('IPC y arrastre: un mal dato o un manejador roto no tumban la app (B-4):');
+
+t.check('arrastre: un punto no finito no inicia el arrastre', async () => {
+  const h = await boot();
+  await click(h);
+  h.ipc['card:drag-start']({}, { x: 'a', y: NaN });
+  assert.strictEqual(h.card.isDragging(), false);
+});
+
+t.check('un manejador IPC que lanza se anota en crash.log y no sube', async () => {
+  const h = await boot();
+  h.card.startDrag = () => { throw new Error('manejador roto'); };
+  assert.doesNotThrow(() => h.ipc['card:drag-start']({}, { x: 1, y: 1 }));
+  assert.match(crashText(), /manejador roto/);
+});
+
+t.check('un clic en la bandeja que lanza se anota y no sube', async () => {
+  const h = await boot();
+  h.card.isVisible = () => { throw new Error('clic roto'); };
+  assert.doesNotThrow(() => h.tray().handlers.click());
+  assert.match(crashText(), /clic roto/);
+});
 t.finish('OK: el proceso principal hace lo que promete el panel', () => t.removeDir(home));
