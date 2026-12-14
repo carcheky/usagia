@@ -300,7 +300,7 @@ function instalaV1() {
 }
 const clavesV1 = () => JSON.parse(fs.readFileSync(FIXTURE_V1, 'utf8')).accounts.map((a) => a.credentials.apiKey).filter(Boolean);
 
-check('migracion: config 1.0.0 con claves en claro se cifra, con copia, y descifra igual', async () => {
+check('migracion: config 1.0.0 con claves en claro se cifra y, al comprobar que descifra igual, borra la copia', async () => {
   enElectron(SOLO_ASINCRONA);
   try {
     instalaV1();
@@ -311,9 +311,8 @@ check('migracion: config 1.0.0 con claves en claro se cifra, con copia, y descif
       for (const v of Object.values(acc.credentials)) t.assert.ok(v.startsWith('enc:v1:'), `${acc.id} sin cifrar`);
     }
     for (const k of clavesV1()) t.assert.ok(!enDisco().includes(k), 'queda una clave en claro');
-    const copias = copiasPreCifrado();
-    t.assert.strictEqual(copias.length, 1);
-    t.assert.strictEqual(fs.readFileSync(path.join(dirCfg(), copias[0]), 'utf8'), original);
+    t.assert.ok(original.includes(clavesV1()[0]), 'el original llevaba claves en claro');
+    t.assert.strictEqual(copiasPreCifrado().length, 0, 'la copia en claro se borra al comprobar el descifrado');
     await config.unlock();
     const plain = config.load().accounts.map((a) => a.credentials.apiKey).filter(Boolean);
     t.assert.deepStrictEqual(plain, clavesV1());
@@ -323,7 +322,7 @@ check('migracion: config 1.0.0 con claves en claro se cifra, con copia, y descif
   }
 });
 
-check('migracion: es idempotente (segunda ejecucion no cambia nada ni crea otra copia)', async () => {
+check('migracion: es idempotente (segunda ejecucion no cambia nada ni crea copia)', async () => {
   enElectron(SOLO_ASINCRONA);
   try {
     instalaV1();
@@ -331,7 +330,7 @@ check('migracion: es idempotente (segunda ejecucion no cambia nada ni crea otra 
     const despues = enDisco();
     await config.encryptLegacyPlaintext();
     t.assert.strictEqual(enDisco(), despues);
-    t.assert.strictEqual(copiasPreCifrado().length, 1);
+    t.assert.strictEqual(copiasPreCifrado().length, 0);
   } finally {
     fueraDeElectron();
   }
@@ -349,6 +348,44 @@ check('migracion: sin cifrado disponible no toca nada, avisa una vez y no regist
     const log = crashLogText();
     t.assert.strictEqual(log.split('\n').filter((l) => /cifr/i.test(l)).length, 1, 'una sola anotacion');
     for (const k of clavesV1()) t.assert.ok(!log.includes(k), 'el log no puede llevar claves');
+  } finally {
+    fueraDeElectron();
+  }
+});
+
+// safeStorage que cifra mal: al descifrar no devuelve lo que se cifro.
+const CIFRA_MAL = {
+  isAsyncEncryptionAvailable: async () => true,
+  encryptStringAsync: async (text) => Buffer.from(`cifrado:${text}`, 'utf8'),
+  decryptStringAsync: async () => ({ result: 'otra-cosa', shouldReEncrypt: false }),
+};
+
+check('migracion: si lo escrito no descifra igual, conserva la copia en claro y lo anota sin valores', async () => {
+  enElectron(CIFRA_MAL);
+  try {
+    instalaV1();
+    const original = enDisco();
+    await config.encryptLegacyPlaintext();
+    const copias = copiasPreCifrado();
+    t.assert.strictEqual(copias.length, 1, 'la copia se conserva');
+    t.assert.strictEqual(fs.readFileSync(path.join(dirCfg(), copias[0]), 'utf8'), original);
+    const log = crashLogText();
+    t.assert.strictEqual(log.split('\n').filter((l) => /no coincide|comprob/i.test(l)).length, 1, 'una anotacion');
+    for (const k of clavesV1()) t.assert.ok(!log.includes(k), 'el log no puede llevar claves');
+    t.assert.ok(!log.includes('otra-cosa'), 'ni lo descifrado');
+  } finally {
+    fueraDeElectron();
+  }
+});
+
+check('migracion: con descifrado correcto el log no recibe valores ni queda copia', async () => {
+  enElectron(SOLO_ASINCRONA);
+  try {
+    instalaV1();
+    await config.encryptLegacyPlaintext();
+    const log = crashLogText();
+    for (const k of clavesV1()) t.assert.ok(!log.includes(k), 'el log no puede llevar claves');
+    t.assert.strictEqual(copiasPreCifrado().length, 0);
   } finally {
     fueraDeElectron();
   }

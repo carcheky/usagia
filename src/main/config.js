@@ -229,12 +229,12 @@ async function encryptAccountsAsync(accounts) {
 }
 
 // Aviso de "no se pudo cifrar" ya anotado en esta ejecucion (una sola vez).
-let legacyNoted = false;
+const legacyNoted = new Set();
 
 /** Anota en crash.log (una vez) por que no se cifraron las claves heredadas. Nunca lleva valores. */
-function noteLegacy(reason) {
-  if (legacyNoted) return;
-  legacyNoted = true;
+function noteLegacy(reason, kind = 'cifrar') {
+  if (legacyNoted.has(kind)) return;
+  legacyNoted.add(kind);
   try {
     const msg = `claves en texto plano sin cifrar: ${reason}`;
     console.error(`[usagia] ${msg}`);
@@ -253,7 +253,8 @@ function noteLegacy(reason) {
  * cifra las cuentas que entran en el cambio, asi que las demas seguian en
  * claro). Idempotente: sin claves en claro no hace nada.
  *
- * Antes de escribir deja `config.pre-cifrado-<fecha>.json` junto a config.json.
+ * Antes de escribir deja `config.pre-cifrado-<fecha>.json` junto a config.json;
+ * la borra al comprobar que lo escrito descifra igual (`dropCopyIfVerified`).
  * Si el cifrado no esta disponible (Electron sin safeStorage; en Node puro
  * encrypt devuelve el texto igual) no toca nada y lo anota una vez: la clave
  * nunca se pierde ni se borra. Nunca registra el valor de una credencial.
@@ -310,6 +311,7 @@ async function encryptLegacyPlaintext(now = new Date()) {
     return 0;
   }
   if (total === 0) return 0;
+  let copyPath = null;
   try {
     let copy = path.join(path.dirname(file), `config.pre-cifrado-${stamp(now)}.json`);
     for (let n = 2; fs.existsSync(copy); n += 1) {
@@ -317,13 +319,43 @@ async function encryptLegacyPlaintext(now = new Date()) {
     }
     fs.copyFileSync(file, copy);
     write(next);
+    copyPath = copy;
   } catch (err) {
     // Sin copia o sin escritura, el fichero original queda intacto.
     noteLegacy(`no se pudo migrar (${err.message})`);
     return 0;
   }
   cache = null;
+  await dropCopyIfVerified(file, copyPath, raw);
   return total;
+}
+
+/**
+ * Lee el config.json recien escrito, lo descifra y comprueba que cada
+ * credencial coincide con la original en claro. Solo entonces borra copy
+ * (la que creo esta misma migracion, dentro de la carpeta de datos). Si algo
+ * no coincide o no se puede descifrar, la conserva y lo anota una vez, sin valores.
+ */
+async function dropCopyIfVerified(file, copy, original) {
+  try {
+    if (!copy || path.dirname(copy) !== path.dirname(file) || !path.basename(copy).startsWith('config.pre-cifrado-')) return;
+    crypto.forget(); // que descifre de verdad, no de lo recordado al cifrar
+    const written = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const pairs = [];
+    const collect = (a, b) => {
+      for (const [key, value] of Object.entries(a || {})) pairs.push([value, b && b[key]]);
+    };
+    (original.accounts || []).forEach((acc, i) => collect(acc && acc.credentials, written.accounts && written.accounts[i] && written.accounts[i].credentials));
+    collect(original.credentials, written.credentials);
+    for (const [plain, stored] of pairs) {
+      if (typeof plain !== 'string' || !plain.trim() || crypto.isEncrypted(plain)) continue;
+      const back = await crypto.decryptAsync(stored);
+      if (back !== plain) throw new Error('lo escrito no descifra igual que el original');
+    }
+    fs.unlinkSync(copy);
+  } catch (err) {
+    noteLegacy(`no se pudo comprobar el descifrado; se conserva la copia en claro (${err.message})`, 'comprobar');
+  }
 }
 /** Las cuentas tal como estan en disco (sin descifrar). */
 function rawAccounts() {

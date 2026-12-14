@@ -287,14 +287,13 @@ t.check('ventana de configuracion: abre con las cuentas de v1.0.0 y "Guardar" si
   assert.strictEqual(saved.refreshSeconds, 300);
 });
 
-t.check('con cifrado disponible: las claves en claro de v1.0.0 se cifran al arrancar (con copia) y se siguen leyendo', async () => {
+t.check('con cifrado disponible: las claves en claro de v1.0.0 se cifran al arrancar (la copia se borra al comprobar que descifra igual) y se siguen leyendo', async () => {
   const h = await boot('cuentas', { safeStorage: SAFE });
   await flush();
   const saved = h.disk().accounts;
   assert.ok(saved[0].credentials.apiKey.startsWith('enc:v1:'), 'el arranque las cifra sin esperar a Guardar');
   const copies = fs.readdirSync(h.userData).filter((f) => f.startsWith('config.pre-cifrado-'));
-  assert.strictEqual(copies.length, 1);
-  assert.strictEqual(fs.readFileSync(path.join(h.userData, copies[0]), 'utf8'), h.original);
+  assert.strictEqual(copies.length, 0, 'la copia en claro se borra al comprobar el descifrado');
   // ...y la app las sigue leyendo (descifradas) con el mismo usuario.
   const again = await h.handles['settings:get']();
   assert.strictEqual(again.accounts.find((a) => a.id === 'minimax:trabajo').credentials.apiKey, 'mm-key-trabajo-0001');
