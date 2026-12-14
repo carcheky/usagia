@@ -88,7 +88,13 @@ function used(remaining) {
   return Math.max(0, Math.min(1, 1 - remaining));
 }
 
-/** Semáforo de color a partir de un porcentaje de cuota restante. */
+/**
+ * Semáforo de color a partir de un porcentaje de cuota restante.
+ *
+ * Es la escala del punto de cada FILA de metrica (10 % / 30 %) y NO es la de
+ * los umbrales configurables (S7, availability.THRESHOLDS: 20 % / 50 %), que
+ * solo gobiernan el icono de la bandeja y el punto de cada cuenta.
+ */
 function tone(p) {
   if (p === null || p === undefined) return 'neutral';
   if (p <= 0.1) return 'critical';

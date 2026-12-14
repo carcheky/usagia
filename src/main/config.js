@@ -52,6 +52,10 @@ const DEFAULTS = {
   // Atajo global de teclado para abrir/cerrar el panel (S8b, src/main/shortcut.js).
   // Apagado de serie: puede chocar con otros programas.
   shortcut: { enabled: false, accelerator: 'CommandOrControl+Alt+U' },
+  // Umbrales de color del icono y del punto de cada cuenta (S7), como fraccion
+  // de cuota RESTANTE: amarillo por debajo de `warning`, rojo por debajo de
+  // `critical`. No son los de la barra de cada ventana (http.tone, 10/30 %).
+  thresholds: { warning: 0.5, critical: 0.2 },
   // Cuentas configuradas por el usuario. Cada cuenta es una instancia de un
   // proveedor y puede haber VARIAS del mismo proveedor (una por cuenta).
   // Lista vacía = autodetección: una cuenta por proveedor.
@@ -448,6 +452,27 @@ function normalizeShortcut(value) {
   };
 }
 
+/** Limites de un umbral de color y separacion minima entre el rojo y el amarillo. */
+const MIN_THRESHOLD = 0.05;
+const MAX_THRESHOLD = 0.95;
+const MIN_THRESHOLD_GAP = 0.05;
+
+/**
+ * `thresholds` validos (S7): numeros entre 0,05 y 0,95 con `critical` al menos
+ * 0,05 por debajo de `warning`. Cada valor invalido (o ausente) toma el de
+ * serie; si el par resultante rompe el invariante, valen los dos de serie.
+ * Siempre un objeto nuevo: nadie debe poder tocar DEFAULTS.
+ */
+function normalizeThresholds(value) {
+  const t = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  const valid = (n) => typeof n === 'number' && Number.isFinite(n) && n >= MIN_THRESHOLD && n <= MAX_THRESHOLD;
+  const warning = valid(t.warning) ? t.warning : DEFAULTS.thresholds.warning;
+  const critical = valid(t.critical) ? t.critical : DEFAULTS.thresholds.critical;
+  // Tolerancia: 0,30 - 0,25 da 0,04999… en coma flotante.
+  if (warning - critical < MIN_THRESHOLD_GAP - 1e-9) return { ...DEFAULTS.thresholds };
+  return { warning, critical };
+}
+
 /** Rellena los huecos y normaliza los tipos del archivo de configuración. */
 function normalize(file, decrypt = true) {
   file = migrate(file);
@@ -492,6 +517,7 @@ function normalize(file, decrypt = true) {
   };
   base.history = normalizeHistory(file.history);
   base.shortcut = normalizeShortcut(file.shortcut);
+  base.thresholds = normalizeThresholds(file.thresholds);
   const UPDATE_CHANNELS = ['auto', 'stable', 'beta'];
   if (!UPDATE_CHANNELS.includes(base.updateChannel)) base.updateChannel = DEFAULTS.updateChannel;
   return base;
@@ -622,4 +648,5 @@ module.exports = {
   MAX_REFRESH_SECONDS,
   normalizeHistory,
   normalizeShortcut,
+  normalizeThresholds,
 };

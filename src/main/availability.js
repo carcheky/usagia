@@ -30,7 +30,14 @@
 //     |   larga agotada, o TODOS los proveedores      |             |
 //     |   bloqueados                                 |             |
 //
-// Los umbrales son constantes de aqui: cambiar uno es cambiar una linea.
+// Los umbrales (50 % y 20 % de cuota RESTANTE) son los de serie de aqui; el
+// usuario los cambia en Ajustes (`thresholds` de config.json, S7) y se pasan
+// como parametro: `computeAvailability(results, thresholds)`,
+// `providerTone(result, thresholds)`. Sin parametro valen los de serie.
+//
+// OJO: `http.tone()` (10 % / 30 %) es OTRA escala, la del punto de cada FILA
+// de metrica (la barra), y NO es configurable. Aqui solo se decide el color
+// del icono de la bandeja y el del punto de cada cuenta.
 
 // Peso de cada ventana en la media. Una ventana larga pesa mas: si se
 // agota, no se repone enseguida.
@@ -77,6 +84,22 @@ const TRANSIENT_WINDOWS = new Set(['5h', 'daily']);
 
 // Umbrales de la media (fraccion de cuota que queda).
 const THRESHOLDS = { critical: 0.2, warning: 0.5 };
+
+/**
+ * Los umbrales a usar: lo que venga (numeros finitos) sobre los de serie. Un
+ * valor roto no revienta: vale el de serie. La validacion de verdad (rango e
+ * invariante critical < warning) es de `config.normalizeThresholds`.
+ * @param {{warning?: number, critical?: number}} [thresholds]
+ * @returns {{warning: number, critical: number}}
+ */
+function resolveThresholds(thresholds) {
+  const given = thresholds && typeof thresholds === 'object' ? thresholds : {};
+  const pick = (value, fallback) => (typeof value === 'number' && Number.isFinite(value) ? value : fallback);
+  return {
+    warning: pick(given.warning, THRESHOLDS.warning),
+    critical: pick(given.critical, THRESHOLDS.critical),
+  };
+}
 
 /**
  * Peso de una ventana en la media.
@@ -212,9 +235,11 @@ function hasBalance(result) {
  * informacion, no estado de la cuota.
  *
  * @param {object} result
+ * @param {{warning?: number, critical?: number}} [thresholds] por defecto, los de serie
  * @returns {string} 'ok' | 'warning' | 'critical' | 'neutral'
  */
-function providerTone(result) {
+function providerTone(result, thresholds) {
+  const limits = resolveThresholds(thresholds);
   if (!result) return 'neutral';
   if (result.status === 'error') return 'critical';
   // Sin cuota consultable no se puede decir que todo este bien.
@@ -227,9 +252,9 @@ function providerTone(result) {
   if (state.left === null) return 'neutral';
 
   // Rojo solo si TODAS las ventanas largas agotadas, o si queda muy poco.
-  if (state.allLongExhausted || state.left < THRESHOLDS.critical) return 'critical';
+  if (state.allLongExhausted || state.left < limits.critical) return 'critical';
   // Amarillo si alguna ventana larga agotada (pero no todas), o si queda poco.
-  if (state.anyLongExhausted || state.exhaustedTransient || state.left < THRESHOLDS.warning) return 'warning';
+  if (state.anyLongExhausted || state.exhaustedTransient || state.left < limits.warning) return 'warning';
   return 'ok';
 }
 
@@ -237,9 +262,11 @@ function providerTone(result) {
  * Estado GLOBAL de la cuota y tono del icono de la bandeja.
  *
  * @param {Array<object>} results resultados de los proveedores (con estado)
+ * @param {{warning?: number, critical?: number}} [thresholds] por defecto, los de serie
  * @returns {{tone: string, left: number|null, blocked: number, total: number, unknown: number}}
  */
-function computeAvailability(results) {
+function computeAvailability(results, thresholds) {
+  const limits = resolveThresholds(thresholds);
   const list = results || [];
   const usable = list.filter((result) => result && result.status === 'ok');
   const withQuota = usable
@@ -280,14 +307,14 @@ function computeAvailability(results) {
 
   let tone = 'ok';
   if (
-    (left !== null && left < THRESHOLDS.critical) ||
+    (left !== null && left < limits.critical) ||
     anyAllLongExhausted ||
     allBlocked ||
     anyLowBalance
   ) {
     tone = 'critical';
   } else if (
-    (left !== null && left < THRESHOLDS.warning) ||
+    (left !== null && left < limits.warning) ||
     anyAnyLongExhausted ||
     anyTransientExhausted ||
     unknown > 0
@@ -306,5 +333,6 @@ module.exports = {
   countingMetrics,
   SCOPED_WINDOW,
   THRESHOLDS,
+  resolveThresholds,
   WINDOW_WEIGHT,
 };

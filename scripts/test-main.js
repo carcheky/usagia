@@ -193,7 +193,7 @@ function makeElectron(userData, displays, { failTray = false } = {}) {
       }
       on(event, fn) { this.handlers[event] = fn; }
       setToolTip(text) { this.tip = text; }
-      setImage() {}
+      setImage(image) { this.images = (this.images || []).concat([image && image.file]); }
       popUpContextMenu(menu) { this.lastMenu = menu; }
     },
     BrowserWindow,
@@ -206,7 +206,7 @@ function makeElectron(userData, displays, { failTray = false } = {}) {
       getDisplayNearestPoint: (point) => nearest(point),
       on: (event, fn) => { fake.screenHandlers[event] = fn; },
     },
-    nativeImage: { createFromPath: () => ({ setTemplateImage() {} }) },
+    nativeImage: { createFromPath: (file) => ({ file: path.basename(String(file)), setTemplateImage() {} }) },
     // Desde AUD-14 cada canal mira quien lo llama (`event.senderFrame.url`).
     // Las llamadas de las pruebas van como si vinieran de la propia app; el
     // manejador crudo queda en raw* para probar la guarda con emisores ajenos.
@@ -2417,6 +2417,65 @@ t.check('guardar los ajustes aplica el atajo y devuelve el estado real del regis
   res = await h.handles['settings:save']({}, { accounts: BASE.accounts, general: { shortcut: { enabled: false, accelerator: 'Ctrl+Alt+K' } } });
   assert.strictEqual(res.shortcut.ok, true);
   assert.strictEqual(h.shortcuts.registered.size, 0);
+});
+
+/* ------------------------------------- umbrales de color y vista compacta (S7, S10) */
+
+t.section('umbrales de color (S7): se leen de la configuracion y guardar los aplica y repinta:');
+
+const lastIcon = (h) => h.tray().images[h.tray().images.length - 1];
+
+t.check('con la cuota al 30 %: de serie el icono y el punto son amarillos', async () => {
+  const h = await boot({ config: AVISOS(), fetch: quotaFetch({ left: 30 }) });
+  await click(h);
+  assert.strictEqual(h.lastState().providers[0].tone, 'warning');
+  assert.strictEqual(lastIcon(h), 'tray-warn.png');
+});
+
+t.check('thresholds en config.json cambian el icono y el punto de la tarjeta', async () => {
+  const h = await boot({ config: AVISOS({ thresholds: { warning: 0.25, critical: 0.1 } }), fetch: quotaFetch({ left: 30 }) });
+  await click(h);
+  assert.strictEqual(h.lastState().providers[0].tone, 'ok');
+  assert.strictEqual(lastIcon(h), 'tray-ok.png');
+  const rojo = await boot({ config: AVISOS({ thresholds: { warning: 0.6, critical: 0.35 } }), fetch: quotaFetch({ left: 30 }) });
+  await click(rojo);
+  assert.strictEqual(rojo.lastState().providers[0].tone, 'critical');
+  assert.strictEqual(lastIcon(rojo), 'tray-crit.png');
+});
+
+t.check('guardar los ajustes con otros umbrales aplica y repinta icono y tarjeta sin esperar', async () => {
+  const h = await boot({ config: AVISOS(), fetch: quotaFetch({ left: 30 }) });
+  await click(h);
+  assert.strictEqual(h.lastState().providers[0].tone, 'warning');
+  const snap = await h.handles['settings:get']({});
+  assert.deepStrictEqual({ ...snap.general.thresholds }, { warning: 0.5, critical: 0.2 });
+  const res = await h.handles['settings:save']({}, { accounts: AVISOS().accounts, general: { thresholds: { warning: 0.25, critical: 0.1 } } });
+  assert.strictEqual(res.ok, true);
+  assert.deepStrictEqual({ ...h.disk().thresholds }, { warning: 0.25, critical: 0.1 });
+  assert.strictEqual(h.lastState().providers[0].tone, 'ok');
+  assert.strictEqual(lastIcon(h), 'tray-ok.png');
+});
+
+t.check('guardar umbrales invalidos no cambia lo guardado', async () => {
+  const h = await boot({ config: AVISOS({ thresholds: { warning: 0.6, critical: 0.3 } }), fetch: quotaFetch({ left: 30 }) });
+  const res = await h.handles['settings:save']({}, { accounts: AVISOS().accounts, general: { thresholds: { warning: 0.2, critical: 0.5 } } });
+  assert.strictEqual(res.ok, true);
+  assert.deepStrictEqual({ ...h.disk().thresholds }, { warning: 0.6, critical: 0.3 });
+});
+
+t.check('los avisos de cuota usan los umbrales configurados (35 % critico: avisa con 30 %)', async () => {
+  const quota = { left: 90 };
+  const h = await boot({ config: AVISOS({ thresholds: { warning: 0.6, critical: 0.35 } }), packaged: true, fetch: quotaFetch(quota), notify: true });
+  Object.defineProperty(process, 'platform', { value: 'win32' });
+  try {
+    quota.left = 30;
+    await advance(120000);
+    await advance(120000);
+    await advance(120000);
+  } finally {
+    Object.defineProperty(process, 'platform', { value: 'linux' });
+  }
+  assert.strictEqual(h.notifications.length, 1, JSON.stringify(h.notifications));
 });
 
 t.finish('OK: el proceso principal hace lo que promete el panel', () => t.removeDir(home));

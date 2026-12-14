@@ -346,6 +346,53 @@ t.check('settings: generalPatch de los avisos solo deja pasar booleanos y comple
   assert.deepStrictEqual(settings.snapshot().general.alerts, { enabled: true, warning: true });
 });
 
+t.check('umbrales de color (S7): sin la clave o con basura valen los de serie; el invariante critical < warning', () => {
+  const porDefecto = { warning: 0.5, critical: 0.2 };
+  assert.deepStrictEqual({ ...config.DEFAULTS.thresholds }, porDefecto);
+  const leer = (file) => {
+    t.writeFile(config.configPath(), file);
+    config.invalidate();
+    return { ...config.load().thresholds };
+  };
+  for (const file of [
+    {},
+    { thresholds: 'x' },
+    { thresholds: [0.5, 0.2] },
+    { thresholds: null },
+    { thresholds: { warning: 'a', critical: 'b' } },
+    { thresholds: { warning: 0.99, critical: 0.2 } },
+    { thresholds: { warning: 0.5, critical: 0.01 } },
+    { thresholds: { warning: NaN, critical: Infinity } },
+    // Fuera del invariante: critico >= amarillo, o separados menos de 0,05.
+    { thresholds: { warning: 0.3, critical: 0.3 } },
+    { thresholds: { warning: 0.3, critical: 0.5 } },
+    { thresholds: { warning: 0.3, critical: 0.27 } },
+  ]) {
+    assert.deepStrictEqual(leer(file), porDefecto, JSON.stringify(file));
+  }
+  assert.deepStrictEqual(leer({ thresholds: { warning: 0.6, critical: 0.35 } }), { warning: 0.6, critical: 0.35 });
+  assert.deepStrictEqual(leer({ thresholds: { warning: 0.95, critical: 0.05 } }), { warning: 0.95, critical: 0.05 }, 'los extremos valen');
+  assert.deepStrictEqual(leer({ thresholds: { warning: 0.3, critical: 0.25 } }), { warning: 0.3, critical: 0.25 }, 'justo 0,05 de separacion');
+  // Lo que falta se completa con lo de serie (si el resultado cumple el invariante).
+  assert.deepStrictEqual(leer({ thresholds: { warning: 0.6 } }), { warning: 0.6, critical: 0.2 });
+  assert.deepStrictEqual(leer({ thresholds: { critical: 0.1 } }), { warning: 0.5, critical: 0.1 });
+  // Y no se comparte el objeto de serie.
+  leer({});
+  config.load().thresholds.warning = 0.9;
+  assert.strictEqual(config.DEFAULTS.thresholds.warning, 0.5);
+});
+
+t.check('umbrales de color (S7): generalPatch solo deja pasar un par valido; snapshot los lleva', () => {
+  t.writeFile(config.configPath(), { thresholds: { warning: 0.6, critical: 0.3 } });
+  config.invalidate();
+  assert.deepStrictEqual(settings.generalPatch({}), {}, 'sin thresholds no se toca');
+  assert.deepStrictEqual(settings.generalPatch({ thresholds: { warning: 0.7, critical: 0.4 } }), { thresholds: { warning: 0.7, critical: 0.4 } });
+  assert.deepStrictEqual(settings.generalPatch({ thresholds: { warning: 0.3, critical: 0.5 } }), {}, 'invariante roto: se conserva lo guardado');
+  assert.deepStrictEqual(settings.generalPatch({ thresholds: { warning: 'x', critical: null } }), {});
+  assert.deepStrictEqual(settings.generalPatch({ thresholds: 'x' }), {});
+  assert.deepStrictEqual({ ...settings.snapshot().general.thresholds }, { warning: 0.6, critical: 0.3 });
+});
+
 t.check('un canal de actualización desconocido vuelve al automático (y updateCheck solo acepta booleanos)', () => {
   t.writeFile(config.configPath(), { updateChannel: 'nightly', updateCheck: 'si' });
   config.invalidate();

@@ -170,6 +170,7 @@ function snapshot() {
       launchAtLogin: startup.enabled,
       history: { ...cfg.history },
       shortcut: { ...cfg.shortcut },
+      thresholds: { ...cfg.thresholds },
     },
     // Resultado del ultimo registro del atajo global (la ventana lo pinta al abrirse).
     shortcutStatus: shortcut.status(),
@@ -292,6 +293,13 @@ function generalPatch(raw) {
       enabled: typeof general.shortcut.enabled === 'boolean' ? general.shortcut.enabled : current.enabled,
       accelerator: shortcut.validate(general.shortcut.accelerator) ? general.shortcut.accelerator.trim() : current.accelerator,
     };
+  }
+  // Umbrales de color (S7): solo un par valido entra (rango e invariante
+  // critical < warning); si no, se conserva lo guardado. La ventana ya avisa.
+  const thr = general.thresholds;
+  if (thr && typeof thr === 'object' && !Array.isArray(thr)) {
+    const normalized = config.normalizeThresholds(thr);
+    if (normalized.warning === thr.warning && normalized.critical === thr.critical) patch.thresholds = normalized;
   }
   return patch;
 }

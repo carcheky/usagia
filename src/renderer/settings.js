@@ -15,6 +15,9 @@ const updateInstallOnQuitEl = document.getElementById('updateInstallOnQuit');
 const updateChannelEl = document.getElementById('updateChannel');
 const alertsEnabledEl = document.getElementById('alertsEnabled');
 const alertsWarningEl = document.getElementById('alertsWarning');
+const thresholdWarningEl = document.getElementById('thresholdWarning');
+const thresholdCriticalEl = document.getElementById('thresholdCritical');
+const thresholdsResetEl = document.getElementById('thresholdsReset');
 const launchAtLoginEl = document.getElementById('launchAtLogin');
 const launchAtLoginHintEl = document.getElementById('launchAtLoginHint');
 const historyEnabledEl = document.getElementById('historyEnabled');
@@ -94,6 +97,57 @@ historyConfirmEl.addEventListener('click', async () => {
     historyConfirmEl.disabled = false;
     pedirConfirmacionHistorial(false);
   }
+});
+
+/* --------------------------------------------- colores del icono (S7) */
+
+// Los de serie y los limites (los mismos que config.js: el renderer no puede require).
+const DEFAULT_THRESHOLDS = { warning: 50, critical: 20 };
+const MIN_THRESHOLD_PCT = 5;
+const MAX_THRESHOLD_PCT = 95;
+const MIN_THRESHOLD_GAP_PCT = 5;
+
+/** Un valor de campo como numero, o null si esta vacio o no es un numero. */
+function pctOrNull(value) {
+  if (value === null || value === undefined || String(value).trim() === '') return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+/**
+ * Valida el par de umbrales (en %). Devuelve `{ok: true, value}` con fracciones
+ * (0-1) o `{ok: false, error}` con el mensaje para el usuario.
+ */
+function validateThresholds(warningValue, criticalValue) {
+  const warning = pctOrNull(warningValue);
+  const critical = pctOrNull(criticalValue);
+  if (warning === null || critical === null) {
+    return { ok: false, error: 'Escribe un número en los dos umbrales de color (no pueden quedar vacíos).' };
+  }
+  const inRange = (n) => n >= MIN_THRESHOLD_PCT && n <= MAX_THRESHOLD_PCT;
+  if (!inRange(warning) || !inRange(critical)) {
+    return { ok: false, error: `Los umbrales de color van entre ${MIN_THRESHOLD_PCT} y ${MAX_THRESHOLD_PCT} %.` };
+  }
+  if (critical >= warning) {
+    return { ok: false, error: 'El umbral rojo tiene que ser menor que el amarillo.' };
+  }
+  if (warning - critical < MIN_THRESHOLD_GAP_PCT - 1e-9) {
+    return { ok: false, error: `Tiene que haber al menos ${MIN_THRESHOLD_GAP_PCT} puntos entre el rojo y el amarillo.` };
+  }
+  return { ok: true, value: { warning: warning / 100, critical: critical / 100 } };
+}
+
+/** Pinta el par de umbrales (fracciones) como porcentajes enteros. */
+function showThresholds(thresholds) {
+  const pct = (fraction, fallback) => (Number.isFinite(fraction) ? Math.round(fraction * 1000) / 10 : fallback);
+  thresholdWarningEl.value = pct(thresholds?.warning, DEFAULT_THRESHOLDS.warning);
+  thresholdCriticalEl.value = pct(thresholds?.critical, DEFAULT_THRESHOLDS.critical);
+  for (const input of [thresholdWarningEl, thresholdCriticalEl]) input.removeAttribute?.('aria-invalid');
+}
+
+thresholdsResetEl?.addEventListener('click', () => {
+  showThresholds({ warning: DEFAULT_THRESHOLDS.warning / 100, critical: DEFAULT_THRESHOLDS.critical / 100 });
+  setStatus('');
 });
 
 /* ------------------------------------------------------ actualizaciones */
@@ -593,6 +647,17 @@ function numberOrNull(value) {
 }
 
 document.getElementById('save').addEventListener('click', async () => {
+  // Los umbrales se validan AQUI, antes de mandar nada: un par malo no se guarda.
+  const thresholds = validateThresholds(thresholdWarningEl.value, thresholdCriticalEl.value);
+  for (const input of [thresholdWarningEl, thresholdCriticalEl]) {
+    if (thresholds.ok) input.removeAttribute?.('aria-invalid');
+    else input.setAttribute?.('aria-invalid', 'true');
+  }
+  if (!thresholds.ok) {
+    setStatus(thresholds.error, 'error');
+    thresholdWarningEl.focus?.();
+    return;
+  }
   setStatus('Guardando…');
   try {
     const result = await window.usagiaSettings.save({
@@ -607,6 +672,7 @@ document.getElementById('save').addEventListener('click', async () => {
         updateInstallOnQuit: updateInstallOnQuitEl.checked,
         updateChannel: updateChannelEl.value,
         alerts: { enabled: alertsEnabledEl.checked, warning: alertsWarningEl.checked },
+        thresholds: thresholds.value,
         // Solo si se puede cambiar: fuera de Windows instalado no se manda nada.
         ...(launchAtLoginEl && !launchAtLoginEl.disabled ? { launchAtLogin: launchAtLoginEl.checked } : {}),
         // Dias vacios = no cambiar (null), como el refresco.
@@ -711,6 +777,7 @@ async function init() {
     updateChannelEl.value = general.updateChannel || 'auto';
     alertsEnabledEl.checked = general.alerts?.enabled !== false;
     alertsWarningEl.checked = general.alerts?.warning === true;
+    showThresholds(general.thresholds);
     // Iniciar con Windows: lo que dice el registro; fuera de Windows instalado, la casilla se deshabilita con su motivo.
     if (launchAtLoginEl) {
       const startup = data.startup || {};

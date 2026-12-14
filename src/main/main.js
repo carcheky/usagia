@@ -259,7 +259,7 @@ function globalTone() {
   const results = orderedResults()
     .map(({ result }) => result)
     .filter(Boolean);
-  return availability.computeAvailability(results).tone;
+  return availability.computeAvailability(results, config.load().thresholds).tone;
 }
 
 /* ---------------------------------------------------------- actualizaciones */
@@ -678,6 +678,8 @@ function notifyUpdate(info) {
 const quotaAlerts = createAlerts({
   enabled: () => config.load().alerts.enabled,
   warning: () => config.load().alerts.warning,
+  // Los umbrales de color (S7), leidos en cada lectura.
+  thresholds: () => config.load().thresholds,
 });
 
 // Historial local de consumo (S3): history.jsonl en la carpeta de datos. El
@@ -1179,6 +1181,8 @@ function cardMaxHeight() {
  */
 function broadcast(force = false) {
   const sparks = sparkSeriesMap();
+  // Umbrales de color del punto de cada cuenta (S7): los de config.json.
+  const thresholds = config.load().thresholds;
   const payload = {
     updatedAt: state.updatedAt,
     refreshing: state.refreshing,
@@ -1217,7 +1221,7 @@ function broadcast(force = false) {
       // El punto refleja la CUOTA de ese proveedor, no el estado de la
       // consulta: una ventana larga agotada tiene que salir en rojo, y una
       // de 5 h (que se repone en un rato) en amarillo.
-      tone: result?.status === 'ok' ? availability.providerTone(result) : 'neutral',
+      tone: result?.status === 'ok' ? availability.providerTone(result, thresholds) : 'neutral',
       metrics: withSparks(instance.id, result, sparks),
       note: result?.note || '',
       error: result?.error || '',
@@ -1684,6 +1688,8 @@ app.whenReady().then(async () => {
       // los datos que hay: el tooltip y la tarjeta se rehacen sin esperar al
       // refresco (que puede tardar, o ya estar en marcha y no repintar).
       updateTooltip();
+      // Los umbrales de color (S7) se aplican ya, sin esperar al refresco.
+      updateTrayIcon();
       broadcast();
       refresh();
     },

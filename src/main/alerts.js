@@ -22,7 +22,9 @@
 //  - Lo que es «critico» lo decide availability.js (providerTone): la
 //    ventana de 5 h agotada con cuota larga no lo es; un saldo bajo, si.
 //
-// Los umbrales se leen de availability.THRESHOLDS: no se copian.
+// Los umbrales (S7) son los de `options.thresholds` (objeto o funcion que se
+// lee en cada lectura: main.js pasa los de config.json) y, sin ellos, los de
+// availability.THRESHOLDS: no se copian.
 
 const availability = require('./availability');
 
@@ -39,7 +41,7 @@ const percent = (left) => `${Math.round(left * 100)} %`;
 /**
  * @param {object} [options]
  * @param {() => number} [options.now] reloj (ms)
- * @param {{critical: number, warning: number}} [options.thresholds]
+ * @param {{critical: number, warning: number}|(() => {critical: number, warning: number})} [options.thresholds]
  * @param {number} [options.cooldownMs]
  * @param {number} [options.confirmReadings]
  * @param {boolean|(() => boolean)} [options.enabled] por defecto true
@@ -47,13 +49,14 @@ const percent = (left) => `${Math.round(left * 100)} %`;
  */
 function createAlerts(options = {}) {
   const now = options.now || Date.now;
-  const thresholds = { ...availability.THRESHOLDS, ...(options.thresholds || {}) };
+  const thresholdsOf = () =>
+    availability.resolveThresholds(typeof options.thresholds === 'function' ? options.thresholds() : options.thresholds);
   const cooldownMs = Number.isFinite(options.cooldownMs) ? options.cooldownMs : DEFAULTS.cooldownMs;
   const confirmReadings = Math.max(1, options.confirmReadings || DEFAULTS.confirmReadings);
   const flag = (value, fallback) => () => (typeof value === 'function' ? Boolean(value()) : value === undefined ? fallback : Boolean(value));
   const isEnabled = flag(options.enabled, true);
   const isWarningOn = flag(options.warning, false);
-  const exitAt = thresholds.critical + (Number.isFinite(options.hysteresis) ? options.hysteresis : DEFAULTS.hysteresis);
+  const hysteresis = Number.isFinite(options.hysteresis) ? options.hysteresis : DEFAULTS.hysteresis;
 
   // id -> { stable, candidate, count }
   const states = new Map();
@@ -61,9 +64,10 @@ function createAlerts(options = {}) {
   const lastAt = new Map();
 
   /** 'ok' | 'warning' | 'critical' de una lectura, o null si no cuenta. */
-  function levelOf(result, previous) {
+  function levelOf(result, previous, thresholds) {
     if (!result || result.status !== 'ok') return null;
-    const tone = availability.providerTone(result);
+    const tone = availability.providerTone(result, thresholds);
+    const exitAt = thresholds.critical + hysteresis;
     const { left } = availability.providerState(result);
     if (tone === 'critical') return 'critical';
     // Histeresis: recien salido del critico, hasta el 25 % sigue contando.
@@ -72,7 +76,7 @@ function createAlerts(options = {}) {
     return 'ok';
   }
 
-  function message(kind, label, result) {
+  function message(kind, label, result, thresholds) {
     const { left } = availability.providerState(result);
     const quota = left === null ? '' : ` (queda ${percent(left)})`;
     if (kind === 'critical') {
@@ -84,7 +88,8 @@ function createAlerts(options = {}) {
     if (kind === 'recovered') {
       return { title: `${label}: cuota repuesta`, body: left === null ? 'Ya hay saldo otra vez.' : `Ya hay cuota otra vez${quota}.` };
     }
-    return { title: `${label}: la cuota baja`, body: `Queda menos de la mitad${quota}.` };
+    const limit = thresholds.warning === 0.5 ? 'la mitad' : `el ${percent(thresholds.warning)}`;
+    return { title: `${label}: la cuota baja`, body: `Queda menos de ${limit}${quota}.` };
   }
 
   /** Que aviso (si alguno) corresponde a pasar de `from` a `to`. */
@@ -109,11 +114,12 @@ function createAlerts(options = {}) {
       }
     }
 
+    const thresholds = thresholdsOf();
     const out = [];
     for (const entry of list) {
       if (!entry || entry.id === undefined || entry.id === null) continue;
       const prev = states.get(entry.id);
-      const level = levelOf(entry.result, prev && prev.stable);
+      const level = levelOf(entry.result, prev && prev.stable, thresholds);
       if (level === null) continue;
 
       if (!prev) {
@@ -143,7 +149,7 @@ function createAlerts(options = {}) {
       const t = now();
       if (lastAt.has(key) && t - lastAt.get(key) < cooldownMs) continue;
       lastAt.set(key, t);
-      out.push({ id: entry.id, kind, ...message(kind, entry.label || String(entry.id), entry.result) });
+      out.push({ id: entry.id, kind, ...message(kind, entry.label || String(entry.id), entry.result, thresholds) });
     }
     return out;
   }

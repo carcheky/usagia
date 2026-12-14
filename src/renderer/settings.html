@@ -70,6 +70,25 @@
       </section>
 
       <section class="block">
+        <h2>Colores del icono</h2>
+        <label class="field">
+          <span>Amarillo cuando quede menos de (%)</span>
+          <input type="number" id="thresholdWarning" min="5" max="95" step="1" />
+        </label>
+        <label class="field">
+          <span>Rojo cuando quede menos de (%)</span>
+          <input type="number" id="thresholdCritical" min="5" max="95" step="1" />
+        </label>
+        <p class="hint">
+          Entre 5 y 95, con el rojo al menos 5 puntos por debajo del amarillo. Solo cambia el color
+          del icono y del punto de cada cuenta; las barras de cada ventana conservan su escala.
+        </p>
+        <div class="update-row">
+          <button class="btn tiny" id="thresholdsReset" type="button">Valores por defecto</button>
+        </div>
+      </section>
+
+      <section class="block">
         <h2>Sistema</h2>
         <label class="check">
           <input type="checkbox" id="launchAtLogin" />

@@ -1440,7 +1440,7 @@ function loadSettings({
   const ids = [
     'accounts', 'empty', 'status', 'refresh', 'fastRefresh', 'debug',
     'updateCheck', 'updateAutoDownload', 'updateInstallOnQuit', 'updateChannel',
-    'alertsEnabled', 'alertsWarning', 'launchAtLogin', 'launchAtLoginHint', 'historyEnabled', 'historySpark', 'historyDays', 'historySize', 'historyClear', 'historyClearConfirm', 'historyClearCancel', 'shortcutEnabled', 'shortcutAccelerator', 'shortcutStatus', 'checkNow', 'applyUpdate', 'versionInfo', 'updateStatus', 'add', 'save', 'cancel', 'reveal',
+    'alertsEnabled', 'alertsWarning', 'thresholdWarning', 'thresholdCritical', 'thresholdsReset', 'compact', 'launchAtLogin', 'launchAtLoginHint', 'historyEnabled', 'historySpark', 'historyDays', 'historySize', 'historyClear', 'historyClearConfirm', 'historyClearCancel', 'shortcutEnabled', 'shortcutAccelerator', 'shortcutStatus', 'checkNow', 'applyUpdate', 'versionInfo', 'updateStatus', 'add', 'save', 'cancel', 'reveal',
   ];
   const byId = {};
   for (const id of ids) {
@@ -1586,6 +1586,73 @@ t.check('avisos de cuota en los ajustes: se pintan, se guardan y la casilla amar
   const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'settings.html'), 'utf8');
   assert.ok(/id="alertsEnabled"/.test(html) && /Avisarme cuando una cuota esté a punto de agotarse/.test(html), 'la casilla');
   assert.ok(/id="alertsWarning"/.test(html) && /también en amarillo/.test(html), 'la casilla amarilla');
+});
+
+t.section('ventana de configuracion (Colores del icono, S7):');
+
+t.check('colores del icono: los campos salen en % (50 y 20 de serie), se guardan como fraccion y el boton restaura', async () => {
+  const world = loadSettings();
+  await settle();
+  assert.strictEqual(world.byId.thresholdWarning.value, 50);
+  assert.strictEqual(world.byId.thresholdCritical.value, 20);
+  await world.byId.save.listeners.click({});
+  await settle();
+  assert.deepStrictEqual({ ...world.bridge.saved.general.thresholds }, { warning: 0.5, critical: 0.2 });
+  world.byId.thresholdWarning.value = '60';
+  world.byId.thresholdCritical.value = '35';
+  await world.byId.save.listeners.click({});
+  await settle();
+  assert.deepStrictEqual({ ...world.bridge.saved.general.thresholds }, { warning: 0.6, critical: 0.35 });
+  world.byId.thresholdsReset.listeners.click({});
+  assert.strictEqual(world.byId.thresholdWarning.value, 50);
+  assert.strictEqual(world.byId.thresholdCritical.value, 20);
+  const dado = loadSettings({ general: { thresholds: { warning: 0.7, critical: 0.35 } } });
+  await settle();
+  assert.strictEqual(dado.byId.thresholdWarning.value, 70);
+  assert.strictEqual(dado.byId.thresholdCritical.value, 35);
+});
+
+t.check('colores del icono: un par invalido no se guarda y la propia ventana dice por que', async () => {
+  const mal = [
+    ['30', '30', /menor/i],
+    ['20', '40', /menor/i],
+    ['40', '38', /5/],
+    ['99', '20', /entre 5 y 95/i],
+    ['50', '2', /entre 5 y 95/i],
+    ['', '20', /n[uú]mero|vac/i],
+    ['abc', '20', /n[uú]mero|vac/i],
+  ];
+  for (const [warning, critical, mensaje] of mal) {
+    const world = loadSettings();
+    await settle();
+    world.byId.thresholdWarning.value = warning;
+    world.byId.thresholdCritical.value = critical;
+    await world.byId.save.listeners.click({});
+    await settle();
+    assert.strictEqual(world.bridge.saved, null, `${warning}/${critical}: no se manda nada`);
+    assert.ok(/error/.test(world.byId.status.className), `${warning}/${critical}: ${world.byId.status.className}`);
+    assert.ok(mensaje.test(world.byId.status.textContent), `${warning}/${critical}: ${world.byId.status.textContent}`);
+  }
+  // Corregido el par, se guarda.
+  const world = loadSettings();
+  await settle();
+  world.byId.thresholdCritical.value = '60';
+  await world.byId.save.listeners.click({});
+  await settle();
+  assert.strictEqual(world.bridge.saved, null);
+  world.byId.thresholdCritical.value = '25';
+  await world.byId.save.listeners.click({});
+  await settle();
+  assert.deepStrictEqual({ ...world.bridge.saved.general.thresholds }, { warning: 0.5, critical: 0.25 });
+});
+
+t.check('colores del icono: el HTML tiene el bloque, los campos 5-95 y «Valores por defecto»', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'settings.html'), 'utf8');
+  assert.ok(/<h2>Colores del icono<\/h2>/.test(html));
+  assert.ok(/id="thresholdWarning"[^>]*min="5"[^>]*max="95"/.test(html), 'amarillo entre 5 y 95');
+  assert.ok(/id="thresholdCritical"[^>]*min="5"[^>]*max="95"/.test(html), 'rojo entre 5 y 95');
+  assert.ok(/id="thresholdsReset"[^>]*>\s*Valores por defecto/.test(html), 'boton de restaurar');
+  assert.ok(/solo el icono|solo cambia/i.test(html), 'dice que no cambia el color de las barras');
 });
 
 t.section('ventana de configuracion (Sistema: iniciar con Windows, S6):');

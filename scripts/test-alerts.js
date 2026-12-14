@@ -254,4 +254,47 @@ t.check('los umbrales salen de availability.THRESHOLDS, no de una copia', () => 
   assert.deepStrictEqual(kinds(a.observe([entry('a', weekly(0.19))])), ['critical']);
 });
 
+t.section('umbrales configurados (S7):');
+
+t.check('con otro umbral critico, avisa con lo configurado y no con el 20 % fijo', () => {
+  const thresholds = { warning: 0.6, critical: 0.35 };
+  const a = make({ thresholds });
+  a.observe([entry('a', OK())]);
+  // Queda el 30 %: con el 35 % configurado ya es critico (con el 20 % no lo seria).
+  a.observe([entry('a', weekly(0.3))]);
+  assert.deepStrictEqual(kinds(a.observe([entry('a', weekly(0.3))])), ['critical']);
+});
+
+t.check('la histeresis sigue al umbral configurado (+5 puntos)', () => {
+  const a = make({ thresholds: { warning: 0.6, critical: 0.35 } });
+  a.observe([entry('a', OK())]);
+  a.observe([entry('a', weekly(0.3))]);
+  a.observe([entry('a', weekly(0.3))]);
+  // 38 %: ya no es critico, pero no ha llegado al 40 %.
+  for (let i = 0; i < 3; i += 1) assert.deepStrictEqual(a.observe([entry('a', weekly(0.38))]), [], 'sigue critico');
+  a.observe([entry('a', weekly(0.41))]);
+  assert.deepStrictEqual(kinds(a.observe([entry('a', weekly(0.41))])), ['recovered']);
+});
+
+t.check('los umbrales pueden ser una funcion y se leen en cada lectura (el usuario los cambia sin reiniciar)', () => {
+  let thresholds = { warning: 0.5, critical: 0.2 };
+  const a = make({ thresholds: () => thresholds });
+  a.observe([entry('a', OK())]);
+  a.observe([entry('a', weekly(0.3))]);
+  assert.deepStrictEqual(a.observe([entry('a', weekly(0.3))]), [], 'con el 20 % el 30 % no es critico');
+  thresholds = { warning: 0.6, critical: 0.35 };
+  a.observe([entry('a', weekly(0.3))]);
+  assert.deepStrictEqual(kinds(a.observe([entry('a', weekly(0.3))])), ['critical'], 'con el 35 % si');
+});
+
+t.check('el aviso amarillo dice el umbral configurado', () => {
+  const a = make({ warning: true, thresholds: { warning: 0.3, critical: 0.1 } });
+  a.observe([entry('a', OK(), 'Claude')]);
+  a.observe([entry('a', weekly(0.25), 'Claude')]);
+  const out = a.observe([entry('a', weekly(0.25), 'Claude')]);
+  assert.deepStrictEqual(kinds(out), ['warning']);
+  assert.ok(out[0].body.includes('30 %'), out[0].body);
+  assert.ok(!/mitad/.test(out[0].body), out[0].body);
+});
+
 t.finish('avisos de cuota ok');
