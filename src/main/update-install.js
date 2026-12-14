@@ -118,7 +118,7 @@ function installScript(opts) {
   lines.push('if errorlevel 1 goto fallo');
   if (log) lines.push(`echo [%DATE% %TIME%] instalado>>"${log}"`);
   if (relaunch && exe) lines.push(`start "" "${exe}"`);
-  lines.push('exit /b 0');
+  lines.push('del "%~f0" >nul 2>&1 & exit /b 0');
   lines.push(':fallo');
   if (log) lines.push(`echo [%DATE% %TIME%] el instalador FALLO (errorlevel %ERRORLEVEL%)>>"${log}"`);
   if (failMarker) lines.push(`echo ${version || 'desconocida'}>"${failMarker}"`);
@@ -126,7 +126,7 @@ function installScript(opts) {
   // instalador falle: si no, se queda sin bandeja y sin saber por qué. Si era
   // la instalación al salir, no se relanza (el usuario está cerrando).
   if (relaunch && exe) lines.push(`start "" "${exe}"`);
-  lines.push('exit /b 1');
+  lines.push('del "%~f0" >nul 2>&1 & exit /b 1');
   return `${lines.join('\r\n')}\r\n`;
 }
 

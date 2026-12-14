@@ -713,6 +713,21 @@ t.check('si el instalador falla: deja marcador, rastro y vuelve a abrir la app',
   assert.ok(fallo.trim().endsWith('exit /b 1'));
 });
 
+t.check('B-7: el .cmd se borra a si mismo en la salida correcta y en la de fallo', () => {
+  const script = updateInstall.installScript({
+    installer: 'C:\\Temp\\Usagia-Setup.exe',
+    exe: 'C:\\Programs\\Usagia\\Usagia.exe',
+    relaunch: true,
+    failMarker: 'C:\\Temp\\failed-1.2.0',
+  });
+  const salidas = script.split('\r\n').filter((l) => /exit \/b/.test(l));
+  assert.strictEqual(salidas.length, 2);
+  for (const l of salidas) {
+    // En la MISMA linea que el exit: cmd ya la tiene leida y no busca mas lineas en un fichero borrado.
+    assert.ok(l.includes('del "%~f0"'), `la salida no borra el script: ${l}`);
+  }
+  assert.ok(salidas[0].endsWith('exit /b 0') && salidas[1].endsWith('exit /b 1'), 'conserva los codigos de salida');
+});
 t.check('el VBScript que oculta el .cmd compila: comillas dobladas, no \\" (regresion 800A0401)', () => {
   const cmdFile = 'C:\\Users\\Jose Núñez (pc)\\AppData\\Local\\Temp\\usagia-update-1.cmd';
   let vbs;
