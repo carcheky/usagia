@@ -83,6 +83,7 @@ const ENV_KEYS = {
   minimax: ['MINIMAX_API_KEY', 'MINIMAX_KEY'],
   claude: ['ANTHROPIC_API_KEY', 'CLAUDE_API_KEY'],
   deepseek: ['DEEPSEEK_API_KEY'],
+  openrouter: ['OPENROUTER_API_KEY'],
   antigravity: ['ANTIGRAVITY_TOKEN', 'ANTIGRAVITY_API_KEY', 'GOOGLE_ANTIGRAVITY_TOKEN'],
 };
 

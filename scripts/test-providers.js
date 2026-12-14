@@ -1,6 +1,6 @@
 'use strict';
 
-// Pruebas de `fetchUsage` de los CUATRO proveedores, de extremo a extremo
+// Pruebas de `fetchUsage` de los CINCO proveedores, de extremo a extremo
 // pero sin red: `fetch` se simula y el HOME es falso. Aqui se fija lo que
 // hace cada proveedor con la respuesta REAL de su API (la forma de las
 // respuestas esta en FINDINGS.md) y, sobre todo, como se comporta cuando
@@ -23,6 +23,7 @@ const minimax = require(path.join(root, 'providers', 'minimax'));
 const claude = require(path.join(root, 'providers', 'claude'));
 const antigravity = require(path.join(root, 'providers', 'antigravity'));
 const deepseek = require(path.join(root, 'providers', 'deepseek'));
+const openrouter = require(path.join(root, 'providers', 'openrouter'));
 
 const { assert } = t;
 
@@ -831,6 +832,135 @@ t.check('sin desglose de gasto no hay autonomia, pero el saldo sigue saliendo', 
   // Saldo bajo: critico aunque no haya ritmo.
   assert.strictEqual(r.metrics[0].tone, 'critical');
   assert.strictEqual(r.headline, '$3.00');
+});
+
+/* ------------------------------------------------------------ openrouter */
+
+t.section('openrouter:');
+
+const ORKEY = 'sk-or-v1-secreta-0123456789';
+/** Sobre real de GET /api/v1/key (campos de la documentacion oficial). */
+function orBody(over = {}) {
+  return {
+    data: {
+      label: 'sk-or-v1-...abc',
+      limit: 500,
+      limit_reset: 'weekly',
+      limit_remaining: 400,
+      usage: 420.5,
+      usage_daily: 10,
+      usage_weekly: 100,
+      usage_monthly: 420,
+      is_free_tier: false,
+      ...over,
+    },
+  };
+}
+
+t.check('con limite: GET /api/v1/key con Bearer y la barra es lo CONSUMIDO del limite', async () => {
+  const calls = t.mockFetch(() => ({ body: orBody() }));
+  const r = await openrouter.fetchUsage(ctx('openrouter', { apiKey: ORKEY }));
+  assert.strictEqual(r.status, 'ok', r.error);
+  assert.strictEqual(calls.length, 1);
+  assert.strictEqual(calls[0].url, 'https://openrouter.ai/api/v1/key');
+  assert.strictEqual(calls[0].headers.Authorization, `Bearer ${ORKEY}`);
+  const limit = r.metrics.find((m) => m.kind === 'limit');
+  assert.ok(limit, 'hay metrica de limite');
+  assert.ok(Math.abs(limit.pct - 0.2) < 1e-9, `pct=${limit.pct}`); // 100 usados de 500
+  assert.strictEqual(limit.window, 'weekly');
+  assert.strictEqual(limit.tone, 'ok');
+  assert.ok(limit.value.includes('$400.00'), limit.value);
+  assert.ok(!JSON.stringify(r).includes(ORKEY), 'la clave no sale en el resultado');
+});
+
+t.check('limite casi agotado: tono critico y 100 % como maximo', async () => {
+  t.mockFetch(() => ({ body: orBody({ limit_remaining: 20 }) }));
+  const r = await openrouter.fetchUsage(ctx('openrouter', { apiKey: ORKEY }));
+  const limit = r.metrics.find((m) => m.kind === 'limit');
+  assert.ok(Math.abs(limit.pct - 0.96) < 1e-9);
+  assert.strictEqual(limit.tone, 'critical');
+  t.mockFetch(() => ({ body: orBody({ limit_remaining: -5 }) }));
+  const r2 = await openrouter.fetchUsage(ctx('openrouter', { apiKey: ORKEY }));
+  assert.strictEqual(r2.metrics.find((m) => m.kind === 'limit').pct, 1);
+});
+
+t.check('sin limite (null): NO hay porcentaje ni un 0 % inventado; solo gasto', async () => {
+  t.mockFetch(() => ({ body: orBody({ limit: null, limit_remaining: null, limit_reset: null }) }));
+  const r = await openrouter.fetchUsage(ctx('openrouter', { apiKey: ORKEY }));
+  assert.strictEqual(r.status, 'ok', r.error);
+  assert.ok(r.metrics.length > 0);
+  for (const m of r.metrics) {
+    assert.strictEqual(m.pct, null, `${m.label} no debe llevar pct`);
+    assert.strictEqual(m.window, undefined, `${m.label} no es una ventana`);
+  }
+  assert.ok(r.metrics.some((m) => m.value === '$420.50'), JSON.stringify(r.metrics));
+});
+
+t.check('limit_remaining ausente con limit presente: sin pct, no 0', async () => {
+  t.mockFetch(() => ({ body: orBody({ limit_remaining: undefined }) }));
+  const r = await openrouter.fetchUsage(ctx('openrouter', { apiKey: ORKEY }));
+  assert.strictEqual(r.status, 'ok');
+  assert.ok(!r.metrics.some((m) => typeof m.pct === 'number'));
+});
+
+t.check('sin credencial: unconfigured y no llama a la red', async () => {
+  delete process.env.OPENROUTER_API_KEY;
+  const calls = t.mockFetch(() => ({ body: orBody() }));
+  const r = await openrouter.fetchUsage(ctx('openrouter'));
+  assert.strictEqual(r.status, 'unconfigured');
+  assert.strictEqual(calls.length, 0);
+});
+
+t.check('la variable OPENROUTER_API_KEY sirve si la cuenta no trae clave', async () => {
+  process.env.OPENROUTER_API_KEY = 'sk-or-v1-entorno';
+  try {
+    const calls = t.mockFetch(() => ({ body: orBody() }));
+    const r = await openrouter.fetchUsage(ctx('openrouter'));
+    assert.strictEqual(r.status, 'ok', r.error);
+    assert.strictEqual(calls[0].headers.Authorization, 'Bearer sk-or-v1-entorno');
+  } finally {
+    delete process.env.OPENROUTER_API_KEY;
+  }
+});
+
+t.check('401: error claro y la clave no aparece (ni aunque el servidor la repita)', async () => {
+  t.mockFetch(() => ({ status: 401, body: { error: { message: `No auth credentials found for ${ORKEY}` } } }));
+  const r = await openrouter.fetchUsage(ctx('openrouter', { apiKey: ORKEY }));
+  assert.strictEqual(r.status, 'error');
+  assert.ok(r.error && r.error.length > 3);
+  assert.ok(!JSON.stringify(r).includes(ORKEY), JSON.stringify(r));
+});
+
+t.check('429 y red caida: error, no excepcion', async () => {
+  t.mockFetch(() => ({ status: 429, body: { error: { message: 'Rate limit exceeded' } } }));
+  const r = await openrouter.fetchUsage(ctx('openrouter', { apiKey: ORKEY }));
+  assert.strictEqual(r.status, 'error');
+  assert.ok(r.error.includes('Rate limit'), r.error);
+  t.mockFetch(() => {
+    throw new Error(`fetch failed for Bearer ${ORKEY}`);
+  });
+  const r2 = await openrouter.fetchUsage(ctx('openrouter', { apiKey: ORKEY }));
+  assert.strictEqual(r2.status, 'error');
+  assert.ok(!JSON.stringify(r2).includes(ORKEY), JSON.stringify(r2));
+});
+
+t.check('JSON raro (sin data, texto, array): error de respuesta, sin excepcion', async () => {
+  for (const body of [{}, { data: null }, 'no soy json', [1, 2], { data: { usage: 'x' } }]) {
+    t.mockFetch(() => ({ body }));
+    const r = await openrouter.fetchUsage(ctx('openrouter', { apiKey: ORKEY }));
+    assert.strictEqual(r.status, 'error', JSON.stringify(body));
+    assert.ok(r.error, JSON.stringify(body));
+  }
+});
+
+t.check('cada cuenta usa SU clave (sin cache compartida entre cuentas)', async () => {
+  const calls = t.mockFetch((url, options) =>
+    ({ body: orBody({ limit_remaining: options.headers.Authorization.endsWith('A') ? 100 : 450 }) })
+  );
+  const a = await openrouter.fetchUsage(ctx('openrouter', { apiKey: 'sk-or-v1-A' }, 'openrouter:a'));
+  const b = await openrouter.fetchUsage(ctx('openrouter', { apiKey: 'sk-or-v1-B' }, 'openrouter:b'));
+  assert.strictEqual(calls.length, 2);
+  assert.notStrictEqual(a.metrics.find((m) => m.kind === 'limit').pct, b.metrics.find((m) => m.kind === 'limit').pct);
 });
 
 t.finish('OK: los proveedores pasan', () => {

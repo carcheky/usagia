@@ -157,6 +157,19 @@ function sortMetrics(metrics) {
     .map((entry) => entry.metric);
 }
 
+/**
+ * Quita una credencial de un texto (mensajes de error del servidor o de la red,
+ * que a veces repiten la cabecera Authorization). Nunca debe salir una clave
+ * en un resultado ni en un log.
+ */
+function scrub(text, ...secrets) {
+  let out = String(text ?? '');
+  for (const secret of secrets) {
+    if (secret && String(secret).length >= 4) out = out.split(String(secret)).join('***');
+  }
+  return out;
+}
+
 function fmtPercent(p) {
   if (p === null || p === undefined) return '—';
   return `${Math.round(p * 100)}%`;
@@ -184,4 +197,4 @@ function formatTokens(n) {
   return String(n);
 }
 
-module.exports = { fetchJson, pct100, used, tone, fmtPercent, fmtPercent1, fmtDuration, sortMetrics, formatTokens, WINDOW_ORDER };
+module.exports = { fetchJson, scrub, pct100, used, tone, fmtPercent, fmtPercent1, fmtDuration, sortMetrics, formatTokens, WINDOW_ORDER };

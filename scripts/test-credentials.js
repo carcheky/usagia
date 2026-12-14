@@ -67,6 +67,38 @@ t.check('Antigravity acepta cualquiera de sus tres variables', () => {
   }
 });
 
+t.section('proveedores de saldo (OpenRouter):');
+
+t.check('fromEnv: OPENROUTER_API_KEY', () => {
+  process.env.OPENROUTER_API_KEY = ' sk-or-v1-env ';
+  try {
+    const o = creds.fromEnv('openrouter');
+    assert.strictEqual(o.value, 'sk-or-v1-env');
+    assert.strictEqual(o.hint, 'OPENROUTER_API_KEY');
+  } finally {
+    delete process.env.OPENROUTER_API_KEY;
+  }
+  assert.strictEqual(creds.fromEnv('openrouter'), null);
+});
+
+t.check('la credencial de la cuenta gana a la variable de entorno', () => {
+  process.env.OPENROUTER_API_KEY = 'sk-or-v1-env';
+  try {
+    const instance = { credentials: { apiKey: 'sk-or-v1-cuenta' } };
+    const c = creds.firstValid([
+      creds.fromUserConfig({}, 'openrouter', 'apiKey', instance),
+      creds.fromEnv('openrouter'),
+    ]);
+    assert.strictEqual(c.value, 'sk-or-v1-cuenta');
+    assert.strictEqual(c.source, 'configuración de la app');
+  } finally {
+    delete process.env.OPENROUTER_API_KEY;
+  }
+});
+
+t.check('el harness DSH no guarda estas claves: fromDsh devuelve null', () => {
+  assert.strictEqual(creds.fromDsh('openrouter'), null);
+});
 t.section('configuracion de la app:');
 
 t.check('la credencial de la cuenta manda sobre la global, y la global sobre nada', () => {

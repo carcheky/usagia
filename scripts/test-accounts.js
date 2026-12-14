@@ -45,16 +45,30 @@ function writeConfig(data) {
 
 console.log('cuentas:');
 
-check('sin configuracion hay una instancia por proveedor', () => {
+check('sin configuracion hay una instancia por proveedor de cuota (los de saldo con clave propia no)', () => {
   writeConfig({});
   const list = instances.list();
   assert.strictEqual(list.length, 4, `esperaba 4 instancias, hay ${list.length}`);
+  for (const p of ['openrouter']) {
+    assert.ok(!list.some((i) => i.provider === p), `${p} no se autodetecta`);
+  }
   const ids = list.map((i) => i.provider);
   for (const p of ['minimax', 'claude', 'antigravity', 'deepseek']) {
     assert.ok(ids.includes(p), `falta el proveedor ${p}`);
   }
   // En autodeteccion las credenciales estan vacias: las busca el sistema.
   assert.deepStrictEqual(list[0].credentials, {});
+});
+
+check('una cuenta de OpenRouter o Moonshot anadida a mano se lista, con su clave y su id', () => {
+  writeConfig({
+    accounts: [
+      { id: 'or1', provider: 'openrouter', label: 'OR', credentials: { apiKey: 'sk-or-v1-x' } },
+    ],
+  });
+  const list = instances.list();
+  assert.deepStrictEqual(list.map((i) => [i.id, i.provider, i.label, i.enabled]), [['or1', 'openrouter', 'OR', true]]);
+  assert.strictEqual(list[0].credentials.apiKey, 'sk-or-v1-x');
 });
 
 check('se admiten varias cuentas del mismo proveedor', () => {
@@ -295,7 +309,8 @@ check('borrar todas las cuentas vuelve a la autodeteccion', () => {
 
 check('el catalogo expone los proveedores con su campo de credencial', () => {
   const catalog = instances.catalog();
-  assert.strictEqual(catalog.length, 4);
+  assert.strictEqual(catalog.length, 5);
+  assert.ok(catalog.some((c) => c.id === 'openrouter'), 'el selector los ofrece');
   for (const item of catalog) {
     assert.ok(item.label, `el proveedor ${item.id} no tiene etiqueta`);
     assert.ok(item.credential.field, `el proveedor ${item.id} no tiene campo de credencial`);
@@ -384,9 +399,9 @@ check('tooltipWindow: guardar, leer y reordenar no pierde la clave', () => {
   );
 });
 
-check('el catalogo dice que proveedores tienen ventanas de 5 h y semanal (Claude, Minimax, Antigravity; no DeepSeek)', () => {
+check('el catalogo dice que proveedores tienen ventanas de 5 h y semanal (Claude, Minimax, Antigravity; no DeepSeek ni los de saldo)', () => {
   const byId = Object.fromEntries(instances.catalog().map((c) => [c.id, c.tooltipWindows]));
-  assert.deepStrictEqual(byId, { minimax: true, claude: true, antigravity: true, deepseek: false });
+  assert.deepStrictEqual(byId, { minimax: true, claude: true, antigravity: true, deepseek: false, openrouter: false });
 });
 fs.rmSync(fakeHome, { recursive: true, force: true });
 

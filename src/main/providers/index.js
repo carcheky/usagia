@@ -7,8 +7,9 @@ const minimax = require('./minimax');
 const claude = require('./claude');
 const antigravity = require('./antigravity');
 const deepseek = require('./deepseek');
+const openrouter = require('./openrouter');
 
-const providers = [minimax, claude, antigravity, deepseek];
+const providers = [minimax, claude, antigravity, deepseek, openrouter];
 
 function byId(id) {
   return providers.find((p) => p.id === id) || null;
