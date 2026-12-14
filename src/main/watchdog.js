@@ -104,7 +104,13 @@ function guardianScript() {
     'if ($p) { $p.WaitForExit() }',
     'Start-Sleep -Seconds 2',
     'if ((Test-Path -LiteralPath $env:USAGIA_WD_MARKER) -and ((Get-Content -LiteralPath $env:USAGIA_WD_MARKER -Raw).Trim() -eq $env:USAGIA_WD_PID)) {',
-    `  Start-Process -FilePath $env:USAGIA_WD_EXE -ArgumentList '${RELAUNCH_FLAG}'`,
+    // Los argumentos originales (--verbose...) viajan como JSON en el entorno,
+    // nunca dentro del texto; Start-Process no cita, asi que cada uno va entre comillas.
+    '  $a = @()',
+    '  if ($env:USAGIA_WD_ARGS) { $a = @(ConvertFrom-Json $env:USAGIA_WD_ARGS) }',
+    `  $a += '${RELAUNCH_FLAG}'`,
+    '  $q = @($a | ForEach-Object { \'"\' + ([string]$_ -replace \'"\', \'\\"\') + \'"\' })',
+    '  Start-Process -FilePath $env:USAGIA_WD_EXE -ArgumentList $q',
     '}',
   ].join('\n');
 }
@@ -193,7 +199,7 @@ function createRuntime(deps) {
       let armed = false;
       if (platform === 'win32') {
         if (shouldArm(state, t)) {
-          spawnGuardian({ USAGIA_WD_PID: String(pid), USAGIA_WD_MARKER: marker, USAGIA_WD_EXE: execPath });
+          spawnGuardian({ USAGIA_WD_PID: String(pid), USAGIA_WD_MARKER: marker, USAGIA_WD_EXE: execPath, USAGIA_WD_ARGS: JSON.stringify(args().filter((a) => a !== RELAUNCH_FLAG)) });
           armed = true;
         } else {
           log(`tope de ${MAX_RELAUNCHES} relanzamientos en 15 min alcanzado: si vuelve a caer, no se relanza`);

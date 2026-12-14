@@ -1290,6 +1290,17 @@ t.check('runtime: un fallo de disco al arrancar no tira el arranque: guardian si
   assert.strictEqual(did.guardians, 0);
   assert.ok(did.logs.some((l) => /disco lleno/.test(l)), did.logs.join('\n'));
 });
+t.check('guardian: reenvia los argumentos originales (por el entorno, citados, sin inyeccion)', () => {
+  const wd = require(path.join(root, 'watchdog'));
+  const script = wd.guardianScript();
+  assert.ok(script.includes('$env:USAGIA_WD_ARGS'), 'lee los argumentos del entorno');
+  assert.match(script, /ConvertFrom-Json/);
+  assert.match(script, /--relanzada/);
+  assert.doesNotMatch(script, /--verbose/, 'ningun argumento va dentro del texto del script');
+  const { rt, did } = watchdogRuntime({ argv: ['--verbose', '--dir=a b', '--relanzada'] });
+  rt.start();
+  assert.deepStrictEqual(JSON.parse(did.guardians[0].USAGIA_WD_ARGS), ['--verbose', '--dir=a b']);
+});
 t.check('runtime: cierre a proposito -> quita su marcador y no relanza nada', () => {
   const { rt, did, dir } = watchdogRuntime();
   rt.start();
