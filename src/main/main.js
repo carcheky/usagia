@@ -2,7 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { app, Tray, Menu, screen, nativeImage, ipcMain, shell, protocol, clipboard } = require('electron');
+const { app, Tray, Menu, screen, nativeImage, ipcMain, shell, protocol, clipboard, dialog } = require('electron');
 
 const config = require('./config');
 const logFile = require('./log-file');
@@ -33,7 +33,8 @@ const install = require('./update-install');
 const manifest = require('./update-manifest');
 // La cabecera de la fila y la linea del menu: funciones puras, probadas en
 // scripts/test-local.js.
-const { shortSummary, primarySummary } = require('./summary');
+const { shortSummary, primarySummary, fullSummary } = require('./summary');
+const historyExport = require('./export');
 const { byId } = require('./providers');
 
 const MARKER = 'Usagia';
@@ -853,6 +854,34 @@ function copyErrorReport() {
   clipboard.writeText(text);
 }
 
+/** Copia al portapapeles el resumen de cuotas (etiquetas enmascaradas, texto redactado). */
+function copySummary() {
+  clipboard.writeText(fullSummary(orderedResults()));
+}
+
+/**
+ * Guarda el historial en CSV o JSON (segun la extension elegida). Cancelar no
+ * hace nada; un fallo de escritura se anota sin romper la app.
+ */
+async function exportHistory() {
+  const rows = usageHistory.read();
+  if (!rows.length) return;
+  const stamp = new Date().toISOString().slice(0, 10);
+  const { canceled, filePath } = (await dialog.showSaveDialog({
+    title: 'Exportar historial',
+    defaultPath: `usagia-historial-${stamp}.csv`,
+    filters: [{ name: 'CSV', extensions: ['csv'] }, { name: 'JSON', extensions: ['json'] }],
+  })) || {};
+  if (canceled || !filePath) return;
+  try {
+    const text = path.extname(filePath).toLowerCase() === '.json' ? historyExport.toJson(rows) : historyExport.toCsv(rows);
+    fs.writeFileSync(filePath, text, 'utf8');
+  } catch (err) {
+    console.error(`[usagia] no se pudo exportar el historial: ${err.message}`);
+    crashLog.note(`exportar historial: ${err.message}`);
+  }
+}
+
 function buildMenu() {
   const items = [];
   for (const { instance, provider, result } of orderedResults()) {
@@ -887,6 +916,18 @@ function buildMenu() {
   items.push({
     label: 'Copiar informe de errores',
     click: () => guard.safely('copiar informe', () => copyErrorReport()),
+  });
+  items.push({
+    label: 'Copiar resumen',
+    click: () => guard.safely('copiar resumen', () => copySummary()),
+  });
+  // Sin historial (vacio o desactivado) no hay nada que guardar: la entrada
+  // se ve apagada en vez de abrir un dialogo para un fichero vacio.
+  const hasHistory = usageHistory.read().length > 0;
+  items.push({
+    label: hasHistory ? 'Exportar historial…' : 'Exportar historial (sin datos)',
+    enabled: hasHistory,
+    click: () => guard.safely('exportar historial', () => exportHistory()),
   });
 
   // Mostrar la versión actual y, si hay actualización, lo que toca hacer:

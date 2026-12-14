@@ -92,7 +92,7 @@ const inArea = (box, area) =>
   box.y + box.height <= area.y + area.height;
 
 function makeElectron(userData, displays, { failTray = false } = {}) {
-  const fake = { ipc: {}, handles: {}, rawIpc: {}, rawHandles: {}, protocols: {}, appHandlers: {}, exits: [], relaunches: [], downloads: [], opened: [], clipboard: [], windows: [], trays: [], notifications: [], notificationsSupported: false, login: { open: false, gets: [], sets: [] }, powerHandlers: {}, screenHandlers: {}, displays, cursor: { x: 300, y: 300 } };
+  const fake = { ipc: {}, handles: {}, rawIpc: {}, rawHandles: {}, protocols: {}, appHandlers: {}, exits: [], relaunches: [], downloads: [], opened: [], clipboard: [], dialog: { calls: [], result: { canceled: true } }, windows: [], trays: [], notifications: [], notificationsSupported: false, login: { open: false, gets: [], sets: [] }, powerHandlers: {}, screenHandlers: {}, displays, cursor: { x: 300, y: 300 } };
   const nearest = (point) =>
     fake.displays.find((d) => point.x >= d.bounds.x && point.x < d.bounds.x + d.bounds.width &&
       point.y >= d.bounds.y && point.y < d.bounds.y + d.bounds.height) || fake.displays[0];
@@ -211,6 +211,7 @@ function makeElectron(userData, displays, { failTray = false } = {}) {
     },
     shell: { openExternal: (url) => fake.opened.push(url), openPath() {}, showItemInFolder() {} },
     clipboard: { writeText: (text) => fake.clipboard.push(text) },
+    dialog: { showSaveDialog: async (...args) => { fake.dialog.calls.push(args); return fake.dialog.result; } },
     // El manejador de `app://` se guarda para probar su guarda de rutas.
     protocol: { registerSchemesAsPrivileged() {}, handle: (scheme, fn) => { fake.protocols[scheme] = fn; } },
     // La descarga de la actualizacion: una peticion que no termina nunca (se
@@ -998,6 +999,72 @@ t.check('sin entradas duplicadas: un solo "Refrescar ahora" y ningun "Actualizar
   assert.strictEqual(new Set(labels).size, labels.length, `repetidas: ${labels.join(' | ')}`);
 });
 
+t.section('Copiar resumen y exportar historial (S5):');
+
+t.check('menu "Copiar resumen": copia una linea por cuenta, con el correo enmascarado', async () => {
+  const h = await boot({ config: AVISOS({ accounts: [{ id: 'a', provider: 'minimax', label: 'carlos@ejemplo.com', credentials: { apiKey: 'ka' } }] }), fetch: quotaFetch({ left: 90 }) });
+  await flush();
+  const item = h.menuItem(/^Copiar resumen$/);
+  assert.ok(item, 'el menu tiene la entrada');
+  item.click();
+  assert.strictEqual(h.clipboard.length, 1);
+  const text = h.clipboard[0];
+  assert.ok(text.includes('c***@ejemplo.com: '), text);
+  assert.ok(!text.includes('carlos@') && !text.includes('ka\n'), text);
+  assert.ok(/10 ?% usado/.test(text), text);
+});
+
+t.check('menu "Exportar historial...": cancelar el dialogo no escribe nada', async () => {
+  const h = await boot({ config: AVISOS(), fetch: quotaFetch({ left: 90 }) });
+  await flush();
+  h.dialog.result = { canceled: true };
+  const item = h.menuItem(/^Exportar historial/);
+  assert.ok(item && item.enabled !== false, 'hay historial: entrada activa');
+  await item.click();
+  await flush();
+  assert.strictEqual(h.dialog.calls.length, 1);
+  assert.deepStrictEqual(fs.readdirSync(h.userData).filter((n) => /\.(csv|json)$/.test(n) && n !== 'config.json'), []);
+});
+
+t.check('menu "Exportar historial...": con ruta .csv escribe las filas; con .json, un array', async () => {
+  const h = await boot({ config: AVISOS(), fetch: quotaFetch({ left: 90 }) });
+  await flush();
+  const csvPath = path.join(h.userData, 'sal.csv');
+  h.dialog.result = { canceled: false, filePath: csvPath };
+  await h.menuItem(/^Exportar historial/).click();
+  await flush();
+  const csv = fs.readFileSync(csvPath, 'utf8').split('\n').filter(Boolean);
+  assert.strictEqual(csv[0], 't_iso,id,window,pct,value,unit');
+  assert.strictEqual(csv.length, 1 + historyRows().length);
+  assert.ok(csv.every((l) => !l.includes('Aaa')), 'sin etiquetas');
+  const jsonPath = path.join(h.userData, 'sal.json');
+  h.dialog.result = { canceled: false, filePath: jsonPath };
+  await h.menuItem(/^Exportar historial/).click();
+  await flush();
+  const json = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
+  assert.deepStrictEqual(json.map((r) => [r.id, r.window, r.pct]).sort(), [['a', '5h', 10], ['a', 'weekly', 10]]);
+});
+
+t.check('menu "Exportar historial...": sin historial o desactivado, entrada inactiva y sin dialogo', async () => {
+  const h = await boot({ config: AVISOS({ history: { enabled: false, days: 60 } }), fetch: quotaFetch({ left: 90 }) });
+  await flush();
+  const item = h.menuItem(/^Exportar historial/);
+  assert.ok(item, 'la entrada sigue en el menu');
+  assert.strictEqual(item.enabled, false);
+  assert.ok(/sin datos/.test(item.label), item.label);
+  await item.click();
+  assert.strictEqual(h.dialog.calls.length, 0);
+});
+
+t.check('exportar: un fallo de escritura no rompe la app', async () => {
+  const h = await boot({ config: AVISOS(), fetch: quotaFetch({ left: 90 }) });
+  await flush();
+  h.dialog.result = { canceled: false, filePath: path.join(h.userData, 'no-existe', 'x', 'a.csv') };
+  fs.writeFileSync(path.join(h.userData, 'no-existe'), 'es un fichero');
+  await h.menuItem(/^Exportar historial/).click();
+  await flush();
+  assert.ok(h.menu().length > 0, 'el menu sigue funcionando');
+});
 /* -------------------------------------------------- actualizaciones */
 
 t.section('actualizaciones (menu y ventana de ajustes):');
