@@ -424,12 +424,26 @@ function installWindows(opts) {
  * @returns {{ok: boolean, file: string}}
  */
 function installAppImage(opts) {
-  const { downloaded, current } = opts || {};
-  fs.chmodSync(downloaded, 0o755);
-  fs.renameSync(downloaded, current);
+  const { downloaded, current, fsImpl = fs } = opts || {};
+  const updaterRoot = opts && opts.updaterRoot ? opts.updaterRoot : path.dirname(String(downloaded || ''));
+  fsImpl.chmodSync(downloaded, 0o755);
+  try {
+    fsImpl.renameSync(downloaded, current);
+  } catch (err) {
+    if (!err || err.code !== 'EXDEV') throw err;
+    // La carpeta de datos y el AppImage estan en sistemas de ficheros
+    // distintos: `rename` no puede cruzarlos. Se copia al lado del destino
+    // (mismo sistema de ficheros) y se renombra, que es atomico.
+    const staging = `${current}.new`;
+    fsImpl.copyFileSync(downloaded, staging);
+    fsImpl.chmodSync(staging, 0o755);
+    fsImpl.renameSync(staging, current);
+    // Solo se borra la descarga, y solo si esta dentro de la carpeta del actualizador.
+    const inside = downloaded && updaterRoot && path.resolve(path.dirname(downloaded)) === path.resolve(updaterRoot);
+    if (inside) fsImpl.unlinkSync(downloaded);
+  }
   return { ok: true, file: current };
 }
-
 /** Relanza la app (un binario nuevo) sin esperar a que termine. */
 function relaunch(exePath, args = []) {
   const child = spawn(exePath, args, { detached: true, stdio: 'ignore', windowsHide: true });

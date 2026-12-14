@@ -766,6 +766,44 @@ t.check('B-8: el marcador de fallo caduca a las 24 h y la version se reintenta',
   assert.strictEqual(updateInstall.hasFailed(dir, '1.2.0', { now: mtime + 23 * HORA }), true, 'a las 23 h sigue vigente');
   assert.strictEqual(updateInstall.hasFailed(dir, '1.2.0', { now: mtime + 25 * HORA }), false, 'a las 25 h caduca');
 });
+t.check('B-1: installAppImage copia y borra la descarga si renameSync da EXDEV', () => {
+  const dir = updateInstall.updaterDir(path.join(home, 'datos-appimage'));
+  const downloaded = path.join(dir, 'Usagia.AppImage');
+  const current = path.join(home, 'otro-fs', 'Usagia.AppImage');
+  const calls = [];
+  const fsImpl = {
+    chmodSync: (f, m) => calls.push(`chmod ${path.basename(f)} ${m.toString(8)}`),
+    renameSync: (from) => {
+      if (from !== downloaded) return calls.push('rename-final');
+      const e = new Error('EXDEV: cross-device link not permitted');
+      e.code = 'EXDEV';
+      throw e;
+    },
+    copyFileSync: (a, b) => calls.push(`copy ${path.basename(a)}->${b === `${current}.new` ? 'nuevo' : b}`),
+    unlinkSync: (f) => calls.push(`unlink ${path.basename(f)}`),
+  };
+  const r = updateInstall.installAppImage({ downloaded, current, fsImpl, updaterRoot: dir });
+  assert.strictEqual(r.ok, true);
+  assert.ok(calls.some((c) => c.startsWith('copy Usagia.AppImage')), calls.join(' | '));
+  assert.ok(calls.includes('unlink Usagia.AppImage'), 'se borra la descarga original');
+  // Fuera de la carpeta del actualizador (o vacia) no se borra nada.
+  const fuera = [];
+  const fsFuera = { ...fsImpl, unlinkSync: (f) => fuera.push(f) };
+  updateInstall.installAppImage({ downloaded: path.join(home, 'ajeno', 'x.AppImage'), current, fsImpl: fsFuera, updaterRoot: dir });
+  assert.deepStrictEqual(fuera, [], 'no borra ficheros ajenos a la carpeta de actualizacion');
+});
+
+t.check('B-1: un error distinto de EXDEV se propaga', () => {
+  const fsImpl = {
+    chmodSync() {},
+    renameSync() {
+      const e = new Error('EACCES');
+      e.code = 'EACCES';
+      throw e;
+    },
+  };
+  assert.throws(() => updateInstall.installAppImage({ downloaded: 'a', current: 'b', fsImpl }), /EACCES/);
+});
 t.check('las rutas de descarga no se pueden escapar de la carpeta del actualizador', () => {
   const dir = updateInstall.updaterDir('C:\\datos');
   assert.strictEqual(dir, path.join('C:\\datos', 'updater'));
