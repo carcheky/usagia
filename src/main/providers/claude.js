@@ -470,7 +470,9 @@ function localTokens() {
 
 async function fetchUsage(ctx) {
   const key = cacheKey(ctx);
-  const hit = cache.get(key);
+  // Una prueba (ctx.noCache) ni lee ni escribe la cache: no sirve el resultado
+  // de otra prueba ni gasta el margen de 429 de una cuenta real.
+  const hit = ctx.noCache ? null : cache.get(key);
   if (hit && Date.now() - hit.at < hit.ttl) {
     return hit.result;
   }
@@ -553,7 +555,7 @@ async function fetchUsage(ctx) {
   } else if (result.status !== 'ok') {
     ttl = CACHE_FAIL_MS;
   }
-  cache.set(key, { at: Date.now(), result, ttl });
+  if (!ctx.noCache) cache.set(key, { at: Date.now(), result, ttl });
   return result;
 }
 

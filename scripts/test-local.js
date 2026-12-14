@@ -518,6 +518,17 @@ t.check('test() prueba una credencial sin guardarla y no revienta con un proveed
   assert.ok(!JSON.stringify(config.load()).includes('sk-cp-prueba'));
 });
 
+t.check('test() de Claude no sirve el resultado cacheado de la prueba anterior ni usa la cache de cuentas', async () => {
+  const body = { five_hour: { utilization: 10, resets_at: null }, seven_day: { utilization: 20, resets_at: null } };
+  const calls = t.mockFetch(() => ({ body }));
+  const a = await settings.test({ provider: 'claude', credentials: { apiKey: 'sk-ant-oat01-aaaa' } });
+  const b = await settings.test({ provider: 'claude', credentials: { apiKey: 'sk-ant-oat01-bbbb' } });
+  assert.strictEqual(a.status, 'ok', a.error);
+  assert.strictEqual(b.status, 'ok', b.error);
+  const tokens = calls.map((c) => c.headers.Authorization);
+  assert.ok(tokens.includes('Bearer sk-ant-oat01-aaaa'), 'primera prueba: ' + tokens);
+  assert.ok(tokens.includes('Bearer sk-ant-oat01-bbbb'), 'la segunda prueba no hizo su peticion: ' + tokens);
+});
 /* ------------------------------------------- claude-cli (renovar el token) */
 
 t.section('claude-cli:');

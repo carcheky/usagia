@@ -254,7 +254,7 @@ async function test(payload) {
   };
 
   try {
-    const result = await provider.fetchUsage({ config: config.load(), instance });
+    const result = await provider.fetchUsage({ config: config.load(), instance, noCache: true });
     return {
       status: result.status || 'error',
       summary: result.summary || '',
