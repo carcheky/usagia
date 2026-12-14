@@ -133,7 +133,7 @@ function spawnGuardianProcess(env, { dir, spawnImpl = require('child_process').s
  * le pasan falsos). main.js lo crea con las de Electron.
  */
 function createRuntime(deps) {
-  const { userDataDir, execPath, pid, argv = [], platform, packaged, now = Date.now, log, spawnGuardian, relaunch, exit, fsImpl = fs } = deps;
+  const { userDataDir, execPath, pid, argv = [], platform, packaged, now = Date.now, log, spawnGuardian, relaunch, exit, dropHandlers, fsImpl = fs } = deps;
   const stateFile = path.join(userDataDir, 'watchdog.json');
   const marker = path.join(userDataDir, 'watchdog.running');
   const recreations = new Map();
@@ -206,7 +206,14 @@ function createRuntime(deps) {
     onFatal(err) {
       if (!active) return false;
       const why = `el proceso principal fallo: ${(err && err.message) || err}`;
-      return doRelaunch(why, decide({ kind: 'main-fatal', state: readState(stateFile, fsImpl), now: now() }));
+      const done = doRelaunch(why, decide({ kind: 'main-fatal', state: readState(stateFile, fsImpl), now: now() }));
+      if (!done) {
+        // Sin margen para relanzar y con el estado ya no fiable: se sale en vez de seguir vivo.
+        removeMarker();
+        if (typeof dropHandlers === 'function') dropHandlers();
+        exit(1);
+      }
+      return done;
     },
 
     /** Promesa rechazada sin capturar: solo se anota. */

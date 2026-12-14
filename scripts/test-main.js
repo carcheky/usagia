@@ -1789,6 +1789,20 @@ t.check('en desarrollo (sin empaquetar) el watchdog no hace nada: manda scripts/
   }
 });
 
+t.check('instalada: con el tope de relanzamientos alcanzado, una excepcion anota, quita los manejadores y sale con 1 (B-3)', async () => {
+  try {
+    const h = await boot({ packaged: true });
+    const ts = Array.from({ length: 3 }, (_, i) => now - i * 1000);
+    fs.writeFileSync(path.join(userData, 'watchdog.json'), JSON.stringify({ relaunches: ts }));
+    process.emit('uncaughtException', new Error('otra vez'));
+    assert.deepStrictEqual(h.relaunches, []);
+    assert.deepStrictEqual(h.exits, [1]);
+    assert.match(crashText(), /tope de 3 relanzamientos/);
+    assert.strictEqual(process.listenerCount('uncaughtException'), 0, 'ya no queda el manejador');
+  } finally {
+    sinManejadoresDeProceso();
+  }
+});
 t.section('refresco: guardar mientras hay uno en curso (M-1):');
 
 t.check('guardar con un refresco en vuelo lanza otro despues, con la config nueva', async () => {

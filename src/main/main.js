@@ -1577,6 +1577,15 @@ app.whenReady().then(async () => {
 let watchdogRuntime = null;
 const PROCESS_HANDLERS = Symbol.for('usagia.watchdog.process');
 
+/** Quita los manejadores de proceso del watchdog (al recargar main.js y al rendirse). */
+function removeProcessHandlers() {
+  const previous = process[PROCESS_HANDLERS];
+  if (!previous) return;
+  process.removeListener('uncaughtException', previous.fatal);
+  process.removeListener('unhandledRejection', previous.rejection);
+  process[PROCESS_HANDLERS] = null;
+}
+
 /**
  * Arranca el watchdog (AUD-07, decision del usuario): relanza la app si el
  * proceso principal falla o muere de golpe, recarga una ventana si se cae su
@@ -1595,17 +1604,14 @@ function startWatchdog() {
     spawnGuardian: (env) => watchdog.spawnGuardianProcess(env, { dir: app.getPath('userData') }),
     relaunch: (args) => app.relaunch({ args }),
     exit: (code) => app.exit(code),
+    dropHandlers: removeProcessHandlers,
   });
   const { armed, relaunched } = watchdogRuntime.start();
   if (!app.isPackaged) return;
   console.log(`[usagia] watchdog: guardian ${armed ? 'armado' : 'sin armar'}${relaunched ? ' (arranque tras una caida)' : ''}`);
   crashLog.onGone((name, details, win) => watchdogRuntime.onRendererGone(name, details, win));
   // Un solo par de manejadores por proceso (si se vuelve a cargar main.js, se cambian).
-  const previous = process[PROCESS_HANDLERS];
-  if (previous) {
-    process.removeListener('uncaughtException', previous.fatal);
-    process.removeListener('unhandledRejection', previous.rejection);
-  }
+  removeProcessHandlers();
   const handlers = {
     fatal: (err) => watchdogRuntime.onFatal(err),
     rejection: (reason) => watchdogRuntime.onRejection(reason),
