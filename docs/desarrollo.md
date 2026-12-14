@@ -88,6 +88,8 @@ Todo se guarda en `%APPDATA%\Usagia\config.json` (ruta exacta en
   "updateChannel": "auto",
   "updateAutoDownload": true,
   "updateInstallOnQuit": true,
+  "alerts": { "enabled": true, "warning": false },
+  "history": { "enabled": true, "days": 60 },
   "accounts": [
     {
       "id": "a1b2c3",
@@ -140,6 +142,11 @@ Todo se guarda en `%APPDATA%\Usagia\config.json` (ruta exacta en
   arrastrarlo (`null` = junto al icono); `fastRefresh` y `fastRefreshSeconds`
   son el refresco rápido (30 s por defecto, mínimo 15). Un campo vacío en la
   ventana de configuración no cambia el valor guardado.
+- `alerts` (`enabled` y `warning`, booleanos; si no lo son, vale el valor por
+  defecto): avisos de umbral y reposición (`src/main/alerts.js`); `warning` añade el amarillo.
+- `history` (`enabled` booleano y `days` entero, saneado a 7-365 con
+  `config.normalizeHistory`): el historial local (`src/main/history.js`).
+- *Iniciar con Windows* no está en `config.json`: se lee del registro (`autostart.js`).
 - El modo debug (`debug`) escribe `debug.log` en la misma carpeta, y el
   actualizador su registro en `updater\update.log`.
 
@@ -214,6 +221,21 @@ El contrato de una métrica:
 Recordatorio: si tu API devuelve lo que **queda**, invierte tú el valor
 (`pct = 1 - restante`) para que la barra se llene como en los paneles del
 proveedor. Está explicado en detalle en [FINDINGS.md](../FINDINGS.md).
+
+## Módulos de las features recientes
+
+`alerts.js` e `history.js` enganchan en el refresco de `main.js`, tras cada lectura
+(`recordHistory()` y `quotaAlerts.observe(...)`), y trabajan sobre `orderedResults()`.
+
+| Módulo | Qué hace | Dónde engancha |
+|---|---|---|
+| `alerts.js` | Avisos de umbral (rojo, con histéresis 20 → 25 %) y de reposición. Puro: estado por `instance.id`, 2 lecturas seguidas iguales, enfriamiento de 30 min, la primera lectura no avisa y solo cuenta `status: 'ok'`. La notificación nativa solo sale en Windows empaquetado | `quotaAlerts` en `main.js` |
+| `history.js` | `history.jsonl` en la carpeta de datos: solo muestras `ok`, una por cambio o cada 10 min; poda por días y tope de 5 MB | `usageHistory`; poda al arrancar y cada 24 h (`scheduleHistoryPrune`); `historySize` / `historyClear` en los IPC de ajustes |
+| `autostart.js` | `app.setLoginItemSettings` / `getLoginItemSettings` con la ruta correcta (el portable usa `PORTABLE_EXECUTABLE_FILE`) | IPC de ajustes (casilla de «Sistema») |
+| `report.js` | `buildReport`: versión + últimas ~40 líneas de `crash.log`, `debug.log` y `update.log`, con `redact` de credenciales y `maskLabel` de correos | `copyErrorReport()`, menú de la bandeja |
+| `refreshAfterPower` (`main.js`) | Refresco a los 5 s de `resume` y `unlock-screen` (un solo temporizador) | `powerMonitor` |
+La migración de claves heredadas de la 1.0.0 (`config.js`) borra la copia
+`config.pre-cifrado-<fecha>.json` si se descifra igual; si no, la conserva y lo anota.
 
 ## Estructura
 

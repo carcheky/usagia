@@ -48,7 +48,7 @@ justo encima.
 | Haces doble clic en ↻ | Activa el **refresco rápido**: los datos se actualizan cada 30 segundos y el botón queda marcado. Otro doble clic lo apaga |
 | Pulsas el nombre de una IA | Abre su página de uso en el navegador |
 | Pulsas ⚙ | Abre la configuración |
-| Haces clic derecho en el icono | Menú con el resumen, *Refrescar ahora*, *Buscar actualizaciones*, *Colocar junto al icono* (devuelve el panel a su sitio), configuración y salir |
+| Haces clic derecho en el icono | Menú con el resumen, *Refrescar ahora*, *Buscar actualizaciones*, *Colocar junto al icono* (devuelve el panel a su sitio), *Copiar informe de errores*, configuración y salir |
 
 Cuando llegan datos nuevos, las barras y los números se mueven desde el valor
 anterior para que veas qué ha cambiado. Al lado de cada porcentaje que sube
@@ -100,6 +100,9 @@ pista de qué hacer.
   sistema; nunca en texto plano.
 - Usagia lee las sesiones de otras herramientas, pero no escribe en ellas. Si
   la de Claude Code ha caducado, le pide a Claude Code que la renueve.
+- El **historial de consumo** (ver [Historial](#historial-local-de-consumo)) se
+  queda en un fichero de tu carpeta de datos: no se envía a ningún sitio, se
+  puede desactivar y se puede borrar entero desde la configuración.
 
 ## Ajustes
 
@@ -116,8 +119,47 @@ En la ventana de configuración (⚙):
 | Bajarla en cuanto haya una | Descarga la versión nueva sin preguntar |
 | Instalarla sola al cerrar la app | Instala lo descargado cuando cierras Usagia |
 | Canal de actualización | Automático (el mismo tipo que tu versión), solo estables o solo betas |
+| Avisos de cuota | Notificación cuando una cuota está a punto de agotarse y cuando se repone (ver [Avisos](#avisos-de-cuota)). Un segundo interruptor añade el aviso «en amarillo» |
+| Iniciar con Windows | Arranca Usagia al iniciar sesión, en la bandeja y sin abrir el panel. Desactivado de serie |
+| Historial | Guardar el consumo en tu equipo, cuántos días conservarlo y el botón *Borrar historial* (ver [Historial](#historial-local-de-consumo)) |
 
 Si dejas un campo vacío, se queda el valor que tenía.
+
+### Avisos de cuota
+
+Usagia puede avisarte con una notificación de Windows cuando una cuenta entra en
+rojo (le queda menos del 20 %) y cuando **se repone**. Está activado de serie; la
+casilla de *Avisos de cuota* también permite avisar en amarillo (menos de la mitad).
+
+- Solo en la app **instalada en Windows**: con el portable, desde las fuentes o en
+  Linux no sale ninguna notificación.
+- No avisa al arrancar con la cuota ya baja, ni por una lectura aislada rara, ni
+  por un fallo de red. El mismo aviso de la misma cuenta no se repite antes de
+  30 minutos.
+
+### Historial local de consumo
+
+Usagia apunta cuánto llevas gastado de cada cuenta para poder verlo después.
+**Todo se queda en tu equipo** (`history.jsonl` en la carpeta de datos): no se
+envía a ningún sitio. Solo guarda lecturas correctas, una por cada cambio o cada
+10 minutos, y borra lo que pasa de los días elegidos (60 de serie) o de 5 MB.
+
+Se desactiva con la casilla *Guardar el historial…* y *Borrar historial* lo vacía
+(pide confirmación). Por ahora no hay gráfica en el panel: el historial se
+acumula para lo que venga después.
+
+### Informe de errores
+
+*Copiar informe de errores* (menú del clic derecho) deja en el portapapeles la
+versión y las últimas líneas de los registros, para pegarlo en una incidencia.
+Las claves y credenciales salen tachadas y los correos, enmascarados; aun así,
+**léelo antes de pegarlo**.
+
+### Accesibilidad
+
+La tarjeta se puede leer con un lector de pantalla (cada barra anuncia su cuenta y
+su porcentaje, y el pie anuncia los cambios) y recorrer con el teclado: Tab pasa
+por ⚙, ↻ y 📌, con un contorno visible en el que está activo.
 
 ## Actualizaciones
 
@@ -161,7 +203,11 @@ sitio, usa *Colocar junto al icono* en el menú del clic derecho.
 **Usagia se cerró sola y volvió a abrirse.** Es el watchdog: si la app falla, se
 relanza sola (como mucho 3 veces en 15 minutos, para no entrar en bucle). Si se
 cae solo el panel o la configuración, se recarga esa ventana. El motivo queda en
-`%APPDATA%\Usagia\crash.log`. Cerrarla con *Salir* no la relanza.
+`%APPDATA%\Usagia\crash.log`. Cerrarla con *Salir* no la relanza. Si el panel no
+se recupera, el tooltip del icono lo avisa y el menú ofrece *Reiniciar Usagia*.
+
+**Al volver de suspender el equipo** (o desbloquearlo), Usagia refresca sola a los
+5 segundos, para no enseñarte datos viejos.
 
 **El panel se cierra solo.** Es normal sin la chincheta: se oculta a los 10
 segundos sin el ratón encima. Pulsa 📌 para dejarlo fijo.

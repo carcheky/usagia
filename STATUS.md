@@ -1,6 +1,6 @@
 # Estado de Usagia
 
-> **Última actualización:** 2026-12-14 (Europe/Madrid).
+> **Última actualización:** 2026-12-14 (Europe/Madrid), tras entrar S1, S3, S6, S8a, S9 y S11 en `beta`.
 > Foto del proyecto *ahora mismo*: qué hay publicado, qué está a medias y qué toca después. La actualiza la sesión que trabaja en el repo (ver [Cómo mantener este fichero](#cómo-mantener-este-fichero)).
 > Semántica de los endpoints: [FINDINGS.md](FINDINGS.md). Ramas, releases y reparto entre sesiones: [AGENTS.md](AGENTS.md). Método de documentación: [docs/README.md](docs/README.md).
 > El **historial cerrado** (las secciones «Lo último» anteriores a la v1.1.0, las sesiones caducadas y la cola de la revisión a fondo) está en [docs/historial.md](docs/historial.md#status-archivado-2026-12-12).
@@ -14,7 +14,7 @@
 | Sesiones activas | 130 |
 | Versiones | 137 |
 | Pendiente / siguiente | 151 |
-| Puntos abiertos y riesgos conocidos | 172 |
+| Puntos abiertos y riesgos conocidos | 171 |
 | Cómo mantener este fichero | 200 |
 | Decisiones que son del usuario | 213 |
 | Notas para quien siga | 218 |
@@ -36,17 +36,17 @@ solo lectura: no se llamó a ningún endpoint).
 
 | id | Idea | Esfuerzo | Viabilidad | Riesgos / dependencias |
 |---|---|---|---|---|
-| S1 | Avisos de umbral y de reposición (notificación nativa) | S–M | Viable con cambios · M | Estado por `instance.id`, histéresis, no avisar al arrancar con cuota baja, límite de frecuencia. Hoy solo hay una `Notification`, la de actualización (`main.js:614`), que excluye Linux (`:617`) |
+| S1 | **Hecho** (`e0ea551`): avisos de umbral y de reposición (notificación nativa) | S–M | Viable con cambios · M | Estado por `instance.id`, histéresis, no avisar al arrancar con cuota baja, límite de frecuencia. Hoy solo hay una `Notification`, la de actualización (`main.js:614`), que excluye Linux (`:617`) |
 | S2 | Predicción de agotamiento («te quedas sin cuota antes del reinicio») | M | Dudosa · L (depende de S3) | Muestra mínima, suavizado y detectar reinicios de ventana; **depende de S3**. Hoy el %/h es del renderer contra una base en memoria |
-| S3 | Historial local de consumo en JSONL, con poda de 30–90 días y sparkline | M | Viable con cambios · M | Privacidad: el README promete «todo se queda en tu equipo» (documentar + botón de borrar); tamaño con refresco de 30 s; `max-height` de la tarjeta; reutilizar la escritura atómica (M-2) |
+| S3 | **Hecho, sin gráfica** (`72eabf7`): historial local de consumo en JSONL, con poda de 30–90 días y sparkline | M | Viable con cambios · M | Privacidad: el README promete «todo se queda en tu equipo» (documentar + botón de borrar); tamaño con refresco de 30 s; `max-height` de la tarjeta; reutilizar la escritura atómica (M-2) |
 | S4 | Nuevos proveedores: OpenRouter, GitHub Copilot, OpenAI/Codex, Z.ai/GLM y Kimi | M cada uno | Viable con cambios · M cada uno | Endpoints **sin medir**: hay que medirlos con GET reales antes; cachear por `ctx.instance.id`; escalar con `pct100()`; documentar en `FINDINGS.md`. Google AI Studio descartado (FINDINGS §4.6) |
 | S5 | Exportar CSV/JSON y «Copiar resumen» en el menú del icono | S | Copiar resumen viable · S; exportar depende de S3 · M | Depende de S3; `summary.js` |
-| S6 | Iniciar con el sistema (`setLoginItemSettings`) | S | Viable con cambios · S (Windows) | El AppImage cambia de ruta; el portable de Windows no debe registrarse; por defecto desactivado |
+| S6 | **Hecho** (`fdb5830`): iniciar con el sistema (`setLoginItemSettings`) | S | Viable con cambios · S (Windows) | El AppImage cambia de ruta; el portable de Windows no debe registrarse; por defecto desactivado |
 | S7 | Umbrales y política de color configurables (`THRESHOLDS` 20 %/50 % de `availability.js`) | S | Viable con cambios · S–M, valor bajo | Más superficie de pruebas; mantener la migración de `config.json` |
-| S8 | Atajo global de teclado y accesibilidad (`aria-progressbar`, foco en el pie, color no única señal) | S–M | aria viable · S; atajo dudoso · M | Choque de atajos; el foco real y el lector de pantalla solo se ven con la app en marcha |
-| S9 | Sondeo adaptativo (`powerMonitor`) y botón de pausar | S | Viable con cambios · S, valor bajo | No dejar datos obsoletos al abrir el panel |
+| S8 | **Hecho solo el aria** (`6796ba9`; atajo global pendiente): atajo global de teclado y accesibilidad (`aria-progressbar`, foco en el pie, color no única señal) | S–M | aria viable · S; atajo dudoso · M | Choque de atajos; el foco real y el lector de pantalla solo se ven con la app en marcha |
+| S9 | **Hecho** (`51faa83`, al reanudar/desbloquear; sin botón de pausar): sondeo adaptativo (`powerMonitor`) y botón de pausar | S | Viable con cambios · S, valor bajo | No dejar datos obsoletos al abrir el panel |
 | S10 | Vista compacta y ocultar cuentas del panel | S | Compacta viable · S–M; ocultar no | Mantener el orden único (panel, tooltip, menú) |
-| S11 | Botón «Copiar informe de errores» con credenciales redactadas | S | Viable · S–M | La redacción debe tener prueba (`sk-…`, `ya29…`) |
+| S11 | **Hecho** (`cbfee88`): botón «Copiar informe de errores» con credenciales redactadas | S | Viable · S–M | La redacción debe tener prueba (`sk-…`, `ya29…`) |
 | S12 | Paridad en Linux (notificaciones y hover) | M | Descartar de momento · L | Necesita máquina Linux real; ver también M-5 |
 
 ### Orden recomendado
@@ -138,9 +138,9 @@ Ninguna registrada; **añade tu fila al empezar** (un fichero, un dueño: ver [A
 
 | Qué | Valor | Nota |
 |---|---|---|
-| Última release publicada | **v1.1.1-beta.0001** | Pre-release de la rama `beta` |
+| Última release publicada | **v1.1.1-beta.0001** | Pre-release de `beta`; S1, S3, S6, S8a, S9 y S11 aún sin release |
 | Última release estable | **v1.1.0** (2026-12-08 17:31, `48a53b5`) | La segunda: 77 cambios sobre la `v1.0.0`. Con el panel como ventana normal, el watchdog, la integridad ASAR y el actualizador firmado |
-| Rama de trabajo `beta` | `d90de7d` | Ya publicada. Último commit: `fix: con los renderers caidos y el watchdog rendido, la bandeja avisa en el tooltip y ofrece Reiniciar (B-5)` |
+| Rama de trabajo `beta` | `72eabf7` + el `docs:` de esta tanda | Con S1, S3, S6, S8a, S9, S11, la migración de claves que borra la copia en claro y B-5 (`d90de7d`) |
 | Rama `main` | `a2b6024` | Recibe `beta` por fast-forward. Publicó la `v1.0.0` |
 | Rama por defecto en GitHub | `main` | Dependabot abre sus PR contra `main`, pero el PR #1 se creó contra `beta` |
 | `package.json` | `0.0.0` | Correcto: la versión la pone `scripts/release.js` |
@@ -164,8 +164,7 @@ Los items 1-9 (todos cerrados) están archivados en [docs/historial.md](docs/his
     - El destaque durante la animación (`destacar-durante-la-animacion` 3.1) y que Windows quite un
       tooltip ya pintado (`panel-refresco-intensidad` 4.3).
 
-    Cuando haya una beta lista, el usuario será guiado por una ronda de preguntas en la propia
-    conversación.
+    Pasos en [docs/pruebas-manuales-2026-12-14.md](docs/pruebas-manuales-2026-12-14.md).
 11. ~~Claves en claro heredadas de la 1.0.0~~ **Resuelto** (`256b70c`): se cifran al arrancar y
     queda una copia `config.pre-cifrado-<fecha>.json`.
 
@@ -197,6 +196,7 @@ Detalle en [FINDINGS.md §4](FINDINGS.md).
 pm test falló **una** vez
   de unas 40 ejecuciones justo tras integrar; no se ha reproducido en 25 pasadas
   (sospecha, sin confirmar: dos sesiones corriendo la suite a la vez).
+- **Sin verificar** (features del 2026-12-14): la notificación real de Windows (S1) y el portable/AUMID; la casilla *Iniciar con Windows* y el arranque, sin ver en la app real.
 ## Cómo mantener este fichero
 
 Al terminar cada sesión de trabajo sobre el repo:
