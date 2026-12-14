@@ -92,7 +92,7 @@ const inArea = (box, area) =>
   box.y + box.height <= area.y + area.height;
 
 function makeElectron(userData, displays, { failTray = false } = {}) {
-  const fake = { ipc: {}, handles: {}, rawIpc: {}, rawHandles: {}, protocols: {}, appHandlers: {}, exits: [], relaunches: [], downloads: [], opened: [], clipboard: [], windows: [], trays: [], notifications: [], notificationsSupported: false, login: { open: false, gets: [], sets: [] }, screenHandlers: {}, displays, cursor: { x: 300, y: 300 } };
+  const fake = { ipc: {}, handles: {}, rawIpc: {}, rawHandles: {}, protocols: {}, appHandlers: {}, exits: [], relaunches: [], downloads: [], opened: [], clipboard: [], windows: [], trays: [], notifications: [], notificationsSupported: false, login: { open: false, gets: [], sets: [] }, powerHandlers: {}, screenHandlers: {}, displays, cursor: { x: 300, y: 300 } };
   const nearest = (point) =>
     fake.displays.find((d) => point.x >= d.bounds.x && point.x < d.bounds.x + d.bounds.width &&
       point.y >= d.bounds.y && point.y < d.bounds.y + d.bounds.height) || fake.displays[0];
@@ -171,6 +171,8 @@ function makeElectron(userData, displays, { failTray = false } = {}) {
       getLoginItemSettings: (opts) => { fake.login.gets.push(opts); return { openAtLogin: fake.login.open }; },
       setLoginItemSettings: (opts) => { fake.login.sets.push(opts); fake.login.open = opts.openAtLogin; },
     },
+    // Suspender/desbloquear (S9): h.power('resume') dispara los manejadores.
+    powerMonitor: { on: (event, fn) => { (fake.powerHandlers[event] = fake.powerHandlers[event] || []).push(fn); } },
     Tray: class {
       constructor() {
         if (failTray) throw new Error('bandeja rota');
@@ -364,6 +366,7 @@ async function boot({ config: initial = BASE, restart = false, displays = [PRIMA
     tray: () => fake.trays[0],
     visible: () => card.isVisible(),
     setCursor: (point) => { fake.cursor = { ...point }; },
+    power: (event) => (fake.powerHandlers[event] || []).forEach((fn) => fn()),
     disk: () => JSON.parse(fs.readFileSync(path.join(userData, 'config.json'), 'utf8')),
     lastState: () => {
       const states = fake.windows[0].sent.filter(([channel]) => channel === 'state');
@@ -2032,4 +2035,84 @@ t.check('inicio: sin empaquetar o fuera de Windows no se llama nunca al registro
   assert.deepStrictEqual([linux.login.gets.length, linux.login.sets.length], [0, 0], 'Linux');
 });
 
+/* ---------------------------------- refrescar tras suspender (S9) */
+
+t.section('refrescar tras suspender o desbloquear (S9): un refresco retrasado, una vez por evento:');
+
+/** Una cuenta Minimax cuyo fetch se cuenta y se puede romper o retener. */
+function conteoFetch() {
+  const probe = { calls: 0, fail: false, hold: null };
+  probe.fetch = async () => {
+    probe.calls += 1;
+    if (probe.hold) await probe.hold;
+    if (probe.fail) throw new Error('sin red');
+    return { ok: true, status: 200, text: async () => JSON.stringify({ model_remains: [{ model_name: 'general', current_interval_remaining_percent: 90, current_weekly_remaining_percent: 90, remains_time: 3600000, weekly_remains_time: 86400000 }] }) };
+  };
+  return probe;
+}
+
+t.check('resume: un solo refresco a los ~5 s, no antes', async () => {
+  const probe = conteoFetch();
+  const h = await boot({ config: AVISOS(), fetch: probe.fetch });
+  await advance(60000);
+  const base = probe.calls;
+  h.power('resume');
+  await advance(4500);
+  assert.strictEqual(probe.calls, base, 'la red tarda en volver: espera');
+  await advance(1000);
+  assert.strictEqual(probe.calls, base + 1);
+  await advance(30000);
+  assert.strictEqual(probe.calls, base + 1, 'y no se repite');
+});
+
+t.check('resume y unlock-screen seguidos: un solo refresco', async () => {
+  const probe = conteoFetch();
+  const h = await boot({ config: AVISOS(), fetch: probe.fetch });
+  await advance(60000);
+  const base = probe.calls;
+  h.power('resume');
+  await advance(1500);
+  h.power('unlock-screen');
+  await advance(8000);
+  assert.strictEqual(probe.calls, base + 1);
+  h.power('unlock-screen');
+  await advance(6000);
+  assert.strictEqual(probe.calls, base + 2, 'un evento posterior (ya servido el anterior) vuelve a refrescar');
+});
+
+t.check('resume con un refresco en curso: no se duplica ni se encola otro', async () => {
+  const probe = conteoFetch();
+  const h = await boot({ config: AVISOS(), fetch: probe.fetch });
+  await advance(60000);
+  let release;
+  probe.hold = new Promise((resolve) => { release = resolve; });
+  h.ipc['card:refresh']({});
+  await flush();
+  const enCurso = probe.calls;
+  h.power('resume');
+  await advance(6000);
+  assert.strictEqual(probe.calls, enCurso, 'el que esta en marcha basta');
+  release();
+  probe.hold = null;
+  await advance(1000);
+  assert.strictEqual(probe.calls, enCurso, 'tampoco se encola uno despues');
+});
+
+t.check('resume con la red caida: la fila queda en error, sin reintentos en bucle, y el siguiente tic la recupera', async () => {
+  const probe = conteoFetch();
+  const h = await boot({ config: AVISOS(), fetch: probe.fetch });
+  await click(h); // con el panel oculto el renderer no recibe estado
+  await advance(60000);
+  probe.fail = true;
+  const base = probe.calls;
+  h.power('resume');
+  await advance(6000);
+  assert.strictEqual(probe.calls, base + 1);
+  assert.strictEqual(h.lastState().providers[0].status, 'error');
+  await advance(50000);
+  assert.strictEqual(probe.calls, base + 1, 'no reintenta en bucle');
+  probe.fail = false;
+  await advance(120000);
+  assert.strictEqual(h.lastState().providers[0].status, 'ok', 'el tic normal la recupera');
+});
 t.finish('OK: el proceso principal hace lo que promete el panel', () => t.removeDir(home));

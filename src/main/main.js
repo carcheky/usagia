@@ -214,6 +214,24 @@ async function refresh() {
 }
 
 /**
+ * Tras suspender o desbloquear (S9): un refresco ~5 s despues (la red tarda en
+ * volver). Un solo temporizador pendiente por evento (`resume` y
+ * `unlock-screen` suelen llegar juntos). Si ya hay un refresco en marcha no se
+ * pide otro (`refresh()` lo encolaria y lo repetiria). Si falla, la fila queda
+ * en error y el siguiente tic normal la recupera: sin reintentos propios.
+ */
+const POWER_REFRESH_DELAY_MS = 5000;
+let powerRefreshTimer = null;
+
+function refreshAfterPower() {
+  if (powerRefreshTimer) return;
+  powerRefreshTimer = setTimeout(() => {
+    powerRefreshTimer = null;
+    if (!refreshInFlight) refresh();
+  }, POWER_REFRESH_DELAY_MS);
+}
+
+/**
  * Si los datos de la tarjeta tienen más de 30 segundos, se vuelven a pedir.
  *
  * Se llama al ABRIRLA (hover, clic que la fija, activación de la app), no en
@@ -1307,6 +1325,15 @@ function startTimers() {
   anchorTimer = setInterval(() => refreshAnchor(), 10000);
   pollTimer = setInterval(handlePointer, 150);
   watchDisplayChanges();
+  watchPower();
+}
+
+/** Suspender y desbloquear (S9): ver `refreshAfterPower`. `powerMonitor` solo existe con la app lista. */
+function watchPower() {
+  const monitor = require('electron').powerMonitor;
+  if (!monitor || typeof monitor.on !== 'function') return;
+  monitor.on('resume', refreshAfterPower);
+  monitor.on('unlock-screen', refreshAfterPower);
 }
 
 function singleInstance() {
