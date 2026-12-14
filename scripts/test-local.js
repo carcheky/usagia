@@ -23,6 +23,7 @@ const freshness = require(path.join(root, 'freshness'));
 const cardState = require(path.join(root, 'card-state'));
 const config = require(path.join(root, 'config'));
 const settings = require(path.join(root, 'settings'));
+const autostart = require(path.join(root, 'autostart'));
 const tooltip = require(path.join(root, 'tooltip'));
 const updateCheckPolicy = require(path.join(root, 'update-check-policy'));
 const { assert } = t;
@@ -1427,6 +1428,85 @@ t.check('anade lineas y, al pasar del tope, rota a <fichero>.1 (una sola copia)'
   assert.strictEqual(logFile.DEFAULT_MAX_BYTES, 1024 * 1024);
 });
 
+/* ------------------------------------------------ iniciar con Windows (S6) */
+
+t.section('iniciar con Windows (autostart.js, puro):');
+
+/** Un `app` falso con el "registro" de arranque: guarda lo que se le pide y contesta con ello. */
+function fakeLoginApp({ packaged = true, open = false } = {}) {
+  const app = {
+    isPackaged: packaged,
+    gets: [],
+    sets: [],
+    open,
+    getLoginItemSettings(opts) { app.gets.push(opts); return { openAtLogin: app.open }; },
+    setLoginItemSettings(opts) { app.sets.push(opts); app.open = opts.openAtLogin; },
+  };
+  return app;
+}
+
+t.check('autostart: solo existe en Windows empaquetado (en desarrollo y en Linux queda no disponible, con motivo)', () => {
+  assert.strictEqual(autostart.snapshot({ app: fakeLoginApp(), platform: 'win32', env: {} }).available, true);
+  const dev = autostart.snapshot({ app: fakeLoginApp({ packaged: false }), platform: 'win32', env: {} });
+  assert.strictEqual(dev.available, false);
+  assert.ok(dev.reason.length > 0);
+  const linux = autostart.snapshot({ app: fakeLoginApp(), platform: 'linux', env: {} });
+  assert.strictEqual(linux.available, false);
+  assert.ok(linux.reason.length > 0);
+  assert.strictEqual(autostart.snapshot({ app: null, platform: 'win32', env: {} }).available, false, 'sin Electron (Node puro)');
+});
+
+t.check('autostart: no disponible nunca toca el registro, ni al leer ni al escribir', () => {
+  const app = fakeLoginApp({ packaged: false });
+  const snap = autostart.snapshot({ app, platform: 'win32', env: {} });
+  assert.strictEqual(snap.enabled, false);
+  assert.deepStrictEqual(autostart.apply({ app, platform: 'win32', env: {} }, true), { ok: false, changed: false, reason: snap.reason });
+  assert.deepStrictEqual([app.gets.length, app.sets.length], [0, 0]);
+});
+
+t.check('autostart: activar y desactivar registran con la MISMA path y args que la lectura', () => {
+  const app = fakeLoginApp();
+  const ctx = { app, platform: 'win32', env: {} };
+  assert.strictEqual(autostart.snapshot(ctx).enabled, false, 'desactivado de serie');
+  assert.strictEqual(autostart.apply(ctx, true).ok, true);
+  assert.strictEqual(autostart.snapshot(ctx).enabled, true, 'la fuente de verdad es el registro');
+  assert.strictEqual(autostart.apply(ctx, false).ok, true);
+  assert.strictEqual(autostart.snapshot(ctx).enabled, false);
+  assert.deepStrictEqual(app.sets.map((s) => s.openAtLogin), [true, false]);
+  for (const call of [...app.sets, ...app.gets]) {
+    assert.strictEqual(call.path, process.execPath);
+    assert.deepStrictEqual(call.args, autostart.ARGS);
+  }
+  assert.deepStrictEqual(autostart.ARGS, [], 'args fijos y sin datos del usuario');
+});
+
+t.check('autostart: no escribe si ya esta como se pide', () => {
+  const app = fakeLoginApp({ open: true });
+  const out = autostart.apply({ app, platform: 'win32', env: {} }, true);
+  assert.deepStrictEqual([out.ok, out.changed, app.sets.length], [true, false, 0]);
+});
+
+t.check('autostart: el portable registra PORTABLE_EXECUTABLE_FILE, no process.execPath', () => {
+  const app = fakeLoginApp();
+  const env = { PORTABLE_EXECUTABLE_DIR: 'C:\\Tools', PORTABLE_EXECUTABLE_FILE: 'C:\\Tools\\Usagia-portable.exe' };
+  autostart.apply({ app, platform: 'win32', env }, true);
+  autostart.snapshot({ app, platform: 'win32', env });
+  for (const call of [...app.sets, ...app.gets]) assert.strictEqual(call.path, 'C:\\Tools\\Usagia-portable.exe');
+  // Portable sin la ruta del exe: no hay nada seguro que registrar.
+  const sinFile = autostart.snapshot({ app: fakeLoginApp(), platform: 'win32', env: { PORTABLE_EXECUTABLE_DIR: 'C:\\Tools' } });
+  assert.strictEqual(sinFile.available, false);
+});
+
+t.check('updates.isPortable: la deteccion del portable es una sola (la usa canAutoUpdate)', () => {
+  const updates = require(path.join(root, 'updates'));
+  assert.strictEqual(updates.isPortable({ PORTABLE_EXECUTABLE_DIR: 'C:\\x' }), true);
+  assert.strictEqual(updates.isPortable({}), false);
+});
+
+t.check('settings: generalPatch ignora launchAtLogin (vive en el registro, no en config.json)', () => {
+  assert.deepStrictEqual(settings.generalPatch({ launchAtLogin: true }), {});
+  assert.strictEqual('launchAtLogin' in config.load(), false);
+});
 t.finish('OK: los modulos locales pasan', () => {
   t.restoreFetch();
   t.removeDir(home);

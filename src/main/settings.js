@@ -13,6 +13,7 @@ const crashLog = require('./crash-log');
 // IPC solo de paginas de la app; la ventana no navega ni abre otras (AUD-14).
 const guard = require('./ipc-guard');
 const instances = require('./instances');
+const autostart = require('./autostart');
 const updates = require('./updates');
 const { byId } = require('./providers');
 
@@ -122,11 +123,18 @@ function electronApp() {
   }
 }
 
+/** Lo que `autostart` necesita del entorno (se lee al momento: las pruebas cambian la plataforma). */
+function startupContext(appRef) {
+  return { app: appRef, platform: process.platform, env: process.env };
+}
+
 /** Datos que necesita el renderer para pintar el formulario. */
 function snapshot() {
   const cfg = config.load();
   const appRef = electronApp();
   const currentVersion = (appRef && appRef.getVersion()) || '0.0.0';
+  // Iniciar con Windows: lo dice el registro del sistema, no config.json (S6).
+  const startup = autostart.snapshot(startupContext(appRef));
   return {
     catalog: instances.catalog(),
     accounts: instances.list().map((acc) =>
@@ -143,7 +151,9 @@ function snapshot() {
       updateAutoDownload: cfg.updateAutoDownload,
       updateInstallOnQuit: cfg.updateInstallOnQuit,
       alerts: { ...cfg.alerts },
+      launchAtLogin: startup.enabled,
     },
+    startup: { available: startup.available, reason: startup.reason },
     currentVersion,
     // La ventana necesita saber si este binario se puede actualizar solo.
     autoUpdate: updates.canAutoUpdate({
@@ -298,6 +308,14 @@ function register(hooks = {}) {
     const accounts = keepUnreadable(sanitizeAccounts(payload?.accounts));
     const patch = { accounts, ...generalPatch(payload?.general) };
     const previousChannel = config.load().updateChannel;
+    // Iniciar con Windows va al registro del sistema, no a config.json. Solo se
+    // toca si llega un booleano (no en cada guardado) y si se puede.
+    if (typeof payload?.general?.launchAtLogin === 'boolean') {
+      const done = autostart.apply(startupContext(electronApp()), payload.general.launchAtLogin);
+      if (!done.ok && done.reason && !/^solo en/.test(done.reason)) {
+        console.error('[usagia] no se pudo cambiar el inicio con Windows:', done.reason);
+      }
+    }
     try {
       // Las claves se cifran con la API asincrona de safeStorage (la sincrona
       // desaparece en Electron 46). Si el cifrado no esta disponible, NO se

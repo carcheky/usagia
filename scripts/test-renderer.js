@@ -1426,11 +1426,12 @@ function loadSettings({
   autoUpdate = { ok: true },
   catalog = [],
   accounts = [],
+  startup,
 } = {}) {
   const ids = [
     'accounts', 'empty', 'status', 'refresh', 'fastRefresh', 'debug',
     'updateCheck', 'updateAutoDownload', 'updateInstallOnQuit', 'updateChannel',
-    'alertsEnabled', 'alertsWarning', 'checkNow', 'applyUpdate', 'versionInfo', 'updateStatus', 'add', 'save', 'cancel', 'reveal',
+    'alertsEnabled', 'alertsWarning', 'launchAtLogin', 'launchAtLoginHint', 'checkNow', 'applyUpdate', 'versionInfo', 'updateStatus', 'add', 'save', 'cancel', 'reveal',
   ];
   const byId = {};
   for (const id of ids) {
@@ -1462,6 +1463,7 @@ function loadSettings({
         },
         currentVersion: '0.0.0',
         autoUpdate,
+        ...(startup ? { startup } : {}),
         configPath: '/tmp/config.json',
         update,
       }),
@@ -1571,6 +1573,38 @@ t.check('avisos de cuota en los ajustes: se pintan, se guardan y la casilla amar
   assert.ok(/id="alertsWarning"/.test(html) && /también en amarillo/.test(html), 'la casilla amarilla');
 });
 
+t.section('ventana de configuracion (Sistema: iniciar con Windows, S6):');
+
+t.check('iniciar con Windows: casilla apagada de serie, se pinta con el registro y se manda al guardar', async () => {
+  const world = loadSettings({ startup: { available: true, reason: '' } });
+  await settle();
+  assert.strictEqual(world.byId.launchAtLogin.checked, false, 'desactivada por defecto');
+  assert.strictEqual(world.byId.launchAtLogin.disabled, false);
+  world.byId.launchAtLogin.checked = true;
+  await world.byId.save.listeners.click({});
+  await settle();
+  assert.strictEqual(world.bridge.saved.general.launchAtLogin, true);
+  const dado = loadSettings({ general: { launchAtLogin: true }, startup: { available: true, reason: '' } });
+  await settle();
+  assert.strictEqual(dado.byId.launchAtLogin.checked, true, 'refleja el registro');
+});
+
+t.check('iniciar con Windows: fuera de Windows empaquetado la casilla se deshabilita con una nota y no se manda', async () => {
+  const world = loadSettings({ general: { launchAtLogin: false }, startup: { available: false, reason: 'solo en la app instalada' } });
+  await settle();
+  assert.strictEqual(world.byId.launchAtLogin.disabled, true);
+  assert.strictEqual(world.byId.launchAtLogin.checked, false);
+  assert.ok(/solo en la app instalada/.test(world.byId.launchAtLoginHint.textContent), world.byId.launchAtLoginHint.textContent);
+  await world.byId.save.listeners.click({});
+  await settle();
+  assert.ok(!('launchAtLogin' in world.bridge.saved.general), 'no se manda lo que no se puede cambiar');
+});
+
+t.check('iniciar con Windows: el HTML tiene el bloque Sistema con su casilla', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'settings.html'), 'utf8');
+  assert.ok(/<h2>Sistema<\/h2>/.test(html) && /id="launchAtLogin"/.test(html) && /id="launchAtLoginHint"/.test(html));
+  assert.ok(!/id="launchAtLogin"[^>]*checked/.test(html), 'sin checked en el HTML');
+});
 t.check('un campo vacio se manda como vacio (null), no como 0', async () => {
   const world = loadSettings();
   await settle();

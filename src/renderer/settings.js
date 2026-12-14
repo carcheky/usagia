@@ -15,6 +15,8 @@ const updateInstallOnQuitEl = document.getElementById('updateInstallOnQuit');
 const updateChannelEl = document.getElementById('updateChannel');
 const alertsEnabledEl = document.getElementById('alertsEnabled');
 const alertsWarningEl = document.getElementById('alertsWarning');
+const launchAtLoginEl = document.getElementById('launchAtLogin');
+const launchAtLoginHintEl = document.getElementById('launchAtLoginHint');
 const checkNowEl = document.getElementById('checkNow');
 const applyUpdateEl = document.getElementById('applyUpdate');
 const updateStatusEl = document.getElementById('updateStatus');
@@ -555,6 +557,8 @@ document.getElementById('save').addEventListener('click', async () => {
         updateInstallOnQuit: updateInstallOnQuitEl.checked,
         updateChannel: updateChannelEl.value,
         alerts: { enabled: alertsEnabledEl.checked, warning: alertsWarningEl.checked },
+        // Solo si se puede cambiar: fuera de Windows instalado no se manda nada.
+        ...(launchAtLoginEl && !launchAtLoginEl.disabled ? { launchAtLogin: launchAtLoginEl.checked } : {}),
       },
     });
     if (!result.ok) {
@@ -652,6 +656,15 @@ async function init() {
     updateChannelEl.value = general.updateChannel || 'auto';
     alertsEnabledEl.checked = general.alerts?.enabled !== false;
     alertsWarningEl.checked = general.alerts?.warning === true;
+    // Iniciar con Windows: lo que dice el registro; fuera de Windows instalado, la casilla se deshabilita con su motivo.
+    if (launchAtLoginEl) {
+      const startup = data.startup || {};
+      launchAtLoginEl.checked = general.launchAtLogin === true;
+      launchAtLoginEl.disabled = startup.available !== true;
+      if (launchAtLoginHintEl && startup.available !== true) {
+        launchAtLoginHintEl.textContent = `No disponible: ${startup.reason || 'solo en la app instalada en Windows'}.`;
+      }
+    }
     // El estado de la actualización: el botón de instalar solo sale si hay
     // algo listo.
     pintarUpdate(data.update, data.autoUpdate);

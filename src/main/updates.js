@@ -188,11 +188,16 @@ async function fetchReleases() {
  * @param {{platform?: string, packaged?: boolean, env?: object}} ctx
  * @returns {{ok: boolean, reason: string}}
  */
+/** Si la app corre como portable de electron-builder (que pone `PORTABLE_EXECUTABLE_DIR`). */
+function isPortable(env = {}) {
+  return Boolean(env && env.PORTABLE_EXECUTABLE_DIR);
+}
+
 function canAutoUpdate(ctx = {}) {
   const platform = ctx.platform || process.platform;
   const env = ctx.env || process.env;
   if (!ctx.packaged) return { ok: false, reason: 'en desarrollo' };
-  if (env.PORTABLE_EXECUTABLE_DIR) return { ok: false, reason: 'es la versión portable' };
+  if (isPortable(env)) return { ok: false, reason: 'es la versión portable' };
   if (platform === 'win32') return { ok: true, reason: 'nsis' };
   if (platform === 'linux') {
     return env.APPIMAGE ? { ok: true, reason: 'appimage' } : { ok: false, reason: 'no es un AppImage' };
@@ -413,6 +418,7 @@ module.exports = {
   isNewer,
   effectiveChannel,
   canAutoUpdate,
+  isPortable,
   assetFor,
   releaseHasPlatformAsset,
   downloadPercent,

@@ -92,7 +92,7 @@ const inArea = (box, area) =>
   box.y + box.height <= area.y + area.height;
 
 function makeElectron(userData, displays, { failTray = false } = {}) {
-  const fake = { ipc: {}, handles: {}, rawIpc: {}, rawHandles: {}, protocols: {}, appHandlers: {}, exits: [], relaunches: [], downloads: [], opened: [], clipboard: [], windows: [], trays: [], notifications: [], notificationsSupported: false, screenHandlers: {}, displays, cursor: { x: 300, y: 300 } };
+  const fake = { ipc: {}, handles: {}, rawIpc: {}, rawHandles: {}, protocols: {}, appHandlers: {}, exits: [], relaunches: [], downloads: [], opened: [], clipboard: [], windows: [], trays: [], notifications: [], notificationsSupported: false, login: { open: false, gets: [], sets: [] }, screenHandlers: {}, displays, cursor: { x: 300, y: 300 } };
   const nearest = (point) =>
     fake.displays.find((d) => point.x >= d.bounds.x && point.x < d.bounds.x + d.bounds.width &&
       point.y >= d.bounds.y && point.y < d.bounds.y + d.bounds.height) || fake.displays[0];
@@ -167,6 +167,9 @@ function makeElectron(userData, displays, { failTray = false } = {}) {
       relaunch: (opts) => fake.relaunches.push(opts),
       commandLine: { appendSwitch() {} },
       dock: null,
+      // Registro de arranque (S6): ake.login.open es lo que dice el sistema.
+      getLoginItemSettings: (opts) => { fake.login.gets.push(opts); return { openAtLogin: fake.login.open }; },
+      setLoginItemSettings: (opts) => { fake.login.sets.push(opts); fake.login.open = opts.openAtLogin; },
     },
     Tray: class {
       constructor() {
@@ -1953,6 +1956,80 @@ t.check('en desarrollo (sin empaquetar) o en Linux no hay avisos de cuota', asyn
 t.check('alerts.enabled=false en config.json: no hay notificacion', async () => {
   const h = await bajarLaCuota({ config: AVISOS({ alerts: { enabled: false, warning: false } }) });
   assert.deepStrictEqual(h.notifications, []);
+});
+
+/* ------------------------------------- iniciar con Windows (S6) */
+
+t.section('iniciar con Windows (S6): el registro del sistema es la fuente de verdad:');
+
+/** Ejecuta `fn` como si fuera Windows (y con `env` extra), y lo deja como estaba. */
+async function enWindows(fn, env = {}) {
+  const before = {};
+  for (const key of Object.keys(env)) { before[key] = process.env[key]; process.env[key] = env[key]; }
+  Object.defineProperty(process, 'platform', { value: 'win32' });
+  try {
+    return await fn();
+  } finally {
+    Object.defineProperty(process, 'platform', { value: 'linux' });
+    for (const key of Object.keys(env)) { if (before[key] === undefined) delete process.env[key]; else process.env[key] = before[key]; }
+  }
+}
+const GENERAL_VACIO = (extra) => ({ accounts: BASE.accounts, general: extra });
+
+t.check('inicio: la casilla refleja el registro del sistema (apagada de serie) y no abre el panel solo', async () => {
+  await enWindows(async () => {
+    const h = await boot({ packaged: true });
+    const snap = await h.handles['settings:get']({});
+    assert.strictEqual(snap.general.launchAtLogin, false, 'desactivado por defecto');
+    assert.strictEqual(snap.startup.available, true);
+    assert.strictEqual(h.visible(), false, 'arrancar no abre el panel');
+    h.login.open = true;
+    assert.strictEqual((await h.handles['settings:get']({})).general.launchAtLogin, true, 'lo que diga el registro');
+    assert.ok(h.login.gets.length > 0);
+    for (const call of h.login.gets) assert.deepStrictEqual({ path: call.path, args: call.args }, { path: process.execPath, args: [] });
+  });
+});
+
+t.check('inicio: guardar activa y desactiva con la misma path y args, y no escribe si no cambia', async () => {
+  await enWindows(async () => {
+    const h = await boot({ packaged: true });
+    assert.strictEqual((await h.handles['settings:save']({}, GENERAL_VACIO({ launchAtLogin: true }))).ok, true);
+    assert.deepStrictEqual(h.login.sets, [{ openAtLogin: true, path: process.execPath, args: [] }]);
+    assert.strictEqual((await h.handles['settings:get']({})).general.launchAtLogin, true);
+    await h.handles['settings:save']({}, GENERAL_VACIO({ launchAtLogin: true }));
+    await h.handles['settings:save']({}, GENERAL_VACIO({ debug: false }));
+    assert.strictEqual(h.login.sets.length, 1, 'sin cambio o sin la clave, no se toca el registro');
+    await h.handles['settings:save']({}, GENERAL_VACIO({ launchAtLogin: false }));
+    assert.deepStrictEqual(h.login.sets[1], { openAtLogin: false, path: process.execPath, args: [] });
+    assert.strictEqual('launchAtLogin' in h.disk(), false, 'no se guarda en config.json');
+  });
+});
+
+t.check('inicio: el portable registra PORTABLE_EXECUTABLE_FILE al leer y al escribir', async () => {
+  const env = { PORTABLE_EXECUTABLE_DIR: 'C:\\Tools', PORTABLE_EXECUTABLE_FILE: 'C:\\Tools\\Usagia.exe' };
+  await enWindows(async () => {
+    const h = await boot({ packaged: true });
+    await h.handles['settings:get']({});
+    await h.handles['settings:save']({}, GENERAL_VACIO({ launchAtLogin: true }));
+    assert.ok(h.login.gets.length > 0 && h.login.sets.length === 1);
+    for (const call of [...h.login.gets, ...h.login.sets]) assert.strictEqual(call.path, 'C:\\Tools\\Usagia.exe');
+  }, env);
+});
+
+t.check('inicio: sin empaquetar o fuera de Windows no se llama nunca al registro y la casilla queda no disponible', async () => {
+  await enWindows(async () => {
+    const h = await boot({ packaged: false });
+    const snap = await h.handles['settings:get']({});
+    assert.strictEqual(snap.startup.available, false);
+    assert.strictEqual(snap.general.launchAtLogin, false);
+    await h.handles['settings:save']({}, GENERAL_VACIO({ launchAtLogin: true }));
+    assert.deepStrictEqual([h.login.gets.length, h.login.sets.length], [0, 0], 'desarrollo');
+  });
+  const linux = await boot({ packaged: true });
+  const snap = await linux.handles['settings:get']({});
+  assert.strictEqual(snap.startup.available, false);
+  await linux.handles['settings:save']({}, GENERAL_VACIO({ launchAtLogin: true }));
+  assert.deepStrictEqual([linux.login.gets.length, linux.login.sets.length], [0, 0], 'Linux');
 });
 
 t.finish('OK: el proceso principal hace lo que promete el panel', () => t.removeDir(home));
