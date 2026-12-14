@@ -1555,11 +1555,18 @@ app.whenReady().then(async () => {
 
   // Watchdog de la app instalada (solo en modo normal y tras la instancia
   // unica: una segunda instancia que se cierra no toca nada). Ver watchdog.js.
-  startWatchdog();
-
-  createCard();
-  createTray();
-  startTimers();
+  // Un fallo aqui dejaria el proceso vivo, invisible y con el bloqueo de
+  // instancia unica (volver a abrir no hace nada): se anota y se sale.
+  try {
+    startWatchdog();
+    createCard();
+    createTray();
+    startTimers();
+  } catch (err) {
+    crashLog.note(`el arranque fallo: ${(err && err.stack) || err}`);
+    app.exit(1);
+    return;
+  }
 
   await refresh();
   await refreshAnchor();

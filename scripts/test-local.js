@@ -1281,6 +1281,15 @@ t.check('runtime: excepcion sin capturar -> quita el marcador, relanza con --rel
   assert.ok(did.logs.some((l) => /se rompio algo/.test(l) && /1\/3/.test(l)), did.logs.join('\n'));
 });
 
+t.check('runtime: un fallo de disco al arrancar no tira el arranque: guardian sin armar y anotado', () => {
+  const wd = require(path.join(root, 'watchdog'));
+  const did = { logs: [], guardians: 0 };
+  const fsImpl = { ...fs, writeFileSync() { throw new Error('disco lleno'); }, mkdirSync() {} };
+  const rt = wd.createRuntime({ userDataDir: path.join(home, 'wd-roto'), execPath: 'x', pid: 1, argv: ['x'], platform: 'win32', packaged: true, now: () => 0, log: (l) => did.logs.push(l), spawnGuardian: () => { did.guardians += 1; }, relaunch() {}, exit() {}, fsImpl });
+  assert.deepStrictEqual(rt.start(), { armed: false, relaunched: false });
+  assert.strictEqual(did.guardians, 0);
+  assert.ok(did.logs.some((l) => /disco lleno/.test(l)), did.logs.join('\n'));
+});
 t.check('runtime: cierre a proposito -> quita su marcador y no relanza nada', () => {
   const { rt, did, dir } = watchdogRuntime();
   rt.start();

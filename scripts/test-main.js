@@ -91,7 +91,7 @@ const inArea = (box, area) =>
   box.x + box.width <= area.x + area.width &&
   box.y + box.height <= area.y + area.height;
 
-function makeElectron(userData, displays) {
+function makeElectron(userData, displays, { failTray = false } = {}) {
   const fake = { ipc: {}, handles: {}, rawIpc: {}, rawHandles: {}, protocols: {}, appHandlers: {}, exits: [], relaunches: [], downloads: [], opened: [], windows: [], trays: [], screenHandlers: {}, displays, cursor: { x: 300, y: 300 } };
   const nearest = (point) =>
     fake.displays.find((d) => point.x >= d.bounds.x && point.x < d.bounds.x + d.bounds.width &&
@@ -170,6 +170,7 @@ function makeElectron(userData, displays) {
     },
     Tray: class {
       constructor() {
+        if (failTray) throw new Error('bandeja rota');
         this.handlers = {};
         this.tip = '';
         fake.trays.push(this);
@@ -287,14 +288,14 @@ let userData = null;
  * Arranca main.js de cero. `config` escribe el config.json (arranque
  * limpio); `restart: true` conserva la carpeta de datos (reinicio simulado).
  */
-async function boot({ config: initial = BASE, restart = false, displays = [PRIMARY], packaged = false, fetch } = {}) {
+async function boot({ config: initial = BASE, restart = false, displays = [PRIMARY], packaged = false, fetch, failTray = false } = {}) {
   timers.clear();
   for (const key of Object.keys(require.cache)) if (key.startsWith(SRC)) delete require.cache[key];
   if (!restart) {
     userData = fs.mkdtempSync(path.join(home, 'userData-'));
     fs.writeFileSync(path.join(userData, 'config.json'), JSON.stringify(initial, null, 2));
   }
-  const fake = makeElectron(userData, displays.slice());
+  const fake = makeElectron(userData, displays.slice(), { failTray });
   fake.electron.app.isPackaged = packaged;
   require.cache.electron.exports = fake.electron;
   fake.fetchCalls = [];
@@ -1807,5 +1808,12 @@ t.check('guardar con un refresco en vuelo lanza otro despues, con la config nuev
   await flush();
   assert.ok(g.pending().includes('kz'), `la cuenta nueva se consulta en el segundo refresco (pendientes: ${g.pending()})`);
   await g.release('kz', 'ka');
+});
+t.section('arranque: un fallo no deja el proceso invisible (M-3):');
+
+t.check('si createTray lanza: se anota en crash.log y se sale con 1', async () => {
+  const h = await boot({ failTray: true });
+  assert.deepStrictEqual(h.exits, [1]);
+  assert.match(crashText(), /bandeja rota/);
 });
 t.finish('OK: el proceso principal hace lo que promete el panel', () => t.removeDir(home));

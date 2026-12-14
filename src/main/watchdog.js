@@ -181,9 +181,15 @@ function createRuntime(deps) {
       } else {
         state = emptyState();
       }
-      writeState(stateFile, state, fsImpl);
-      fsImpl.writeFileSync(marker, String(pid), 'utf8');
-      ownsMarker = true;
+      try {
+        writeState(stateFile, state, fsImpl);
+        fsImpl.writeFileSync(marker, String(pid), 'utf8');
+        ownsMarker = true;
+      } catch (err) {
+        // Un fallo de disco no debe tirar el arranque: sin marcador el guardian no sirve.
+        log(`no se pudo escribir el estado del watchdog (${(err && err.message) || err}): guardian sin armar`);
+        return { armed: false, relaunched };
+      }
       let armed = false;
       if (platform === 'win32') {
         if (shouldArm(state, t)) {
