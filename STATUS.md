@@ -1,6 +1,6 @@
 # Estado de Usagia
 
-> **Última actualización:** 2026-12-12 (Europe/Madrid).
+> **Última actualización:** 2026-12-14 (Europe/Madrid).
 > Foto del proyecto *ahora mismo*: qué hay publicado, qué está a medias y qué toca después. La actualiza la sesión que trabaja en el repo (ver [Cómo mantener este fichero](#cómo-mantener-este-fichero)).
 > Semántica de los endpoints: [FINDINGS.md](FINDINGS.md). Ramas, releases y reparto entre sesiones: [AGENTS.md](AGENTS.md). Método de documentación: [docs/README.md](docs/README.md).
 > El **historial cerrado** (las secciones «Lo último» anteriores a la v1.1.0, las sesiones caducadas y la cola de la revisión a fondo) está en [docs/historial.md](docs/historial.md#status-archivado-2026-12-12).
@@ -15,10 +15,10 @@
 | Versiones | 131 |
 | Pendiente / siguiente | 145 |
 | Puntos abiertos y riesgos conocidos | 163 |
-| Cómo mantener este fichero | 187 |
-| Decisiones que son del usuario | 200 |
-| Notas para quien siga | 207 |
-| Retomar (en 5 minutos) | 214 |
+| Cómo mantener este fichero | 193 |
+| Decisiones que son del usuario | 206 |
+| Notas para quien siga | 213 |
+| Retomar (en 5 minutos) | 220 |
 <!-- fin-índice -->
 
 ## Lo último: ideas y hallazgos pendientes de viabilidad (2026-12-12)
@@ -60,21 +60,21 @@ detalle (riesgos, evidencia y pruebas en rojo propuestas) está en
 
 | id | Gravedad | Fichero:línea | Arreglo en una frase |
 |---|---|---|---|
-| A-1 | alta | `settings.js:245-246` + `providers/claude.js:57-59` | «Probar» de Claude usa `id: 'test'` y el proveedor cachea por `instance.id`: id único por llamada (o `noCache`) |
-| M-1 | media | `main.js:1419`, `:177`, `:147` | Guardar con un refresco en curso lo reutiliza, y además lee la config vieja: `refreshQueued` y relanzar en el `finally` |
-| M-2 | alta | `config.js:359` | `config.json` se escribe sin escritura atómica: `.tmp` + `renameSync`, y avisar si el JSON ilegible |
-| M-3 | alta | `main.js:1548-1555`, `watchdog.js:184-185` | Un fallo al arrancar deja el proceso vivo e invisible con el bloqueo de instancia: `try/catch` + `crashLog.note` + `app.exit(1)` |
-| M-4 | media | `update-install.js:196-296`, `main.js:441` | La descarga del actualizador no tiene tiempo de espera: temporizador de inactividad de 60 s con `abort` |
+| A-1 | alta | `settings.js:245-246` + `providers/claude.js:57-59` | **Resuelto** (`52e4d2c`): «Probar» de Claude usa `id: 'test'` y el proveedor cachea por `instance.id`: id único por llamada (o `noCache`) |
+| M-1 | media | `main.js:1419`, `:177`, `:147` | **Resuelto** (`c99fb0a`): Guardar con un refresco en curso lo reutiliza, y además lee la config vieja: `refreshQueued` y relanzar en el `finally` |
+| M-2 | alta | `config.js:359` | **Resuelto** (`c264a26`): `config.json` se escribe sin escritura atómica: `.tmp` + `renameSync`, y avisar si el JSON ilegible |
+| M-3 | alta | `main.js:1548-1555`, `watchdog.js:184-185` | **Resuelto** (`2d8dbcb`): Un fallo al arrancar deja el proceso vivo e invisible con el bloqueo de instancia: `try/catch` + `crashLog.note` + `app.exit(1)` |
+| M-4 | media | `update-install.js:196-296`, `main.js:441` | **Resuelto** (`59e4676`): La descarga del actualizador no tiene tiempo de espera: temporizador de inactividad de 60 s con `abort` |
 | M-5 | media | `README.md:25`, `:123` · `release.yml:284` | **Resuelto** (`55fcbc5`): README y AGENTS dicen «sin binario publicado (decisión del 2026-12-06)» |
-| B-1 | baja | `update-install.js:391-392` | `renameSync` cruza sistemas de ficheros (EXDEV): copiar + desenlazar |
-| B-2 | baja | `release.yml:276`, `updates.js:264` | Se puede ver la release lista antes de subir `checksums.txt`/`.sig` |
-| B-3 | baja | `watchdog.js:156-158` | Tras el tope de relanzamientos sigue el `uncaughtException`: registrar y salir limpio |
-| B-4 | baja | `card.js:404` | `startDrag` no valida `Number.isFinite`; una excepción en un manejador IPC acaba en relanzamiento |
-| B-5 | baja | `watchdog.js:69-71` | Con 3 renderers caídos y el tope alcanzado, la ventana queda en blanco 15 min sin aviso |
-| B-6 | baja | `watchdog.js:107` vs `:153` | El guardián relanza con `--relanzada` y pierde los argumentos |
-| B-7 | baja | `update-install.js:380` | `installWindows` deja `usagia-update-<ts>.cmd` en `%TEMP%` |
-| B-8 | baja | `update-install.js:124` | Un fallo transitorio deja `failed-<versión>` y no se reintenta nunca |
-| B-9 | baja | `local/claude-cli.js:46` | `execFile('claude')` no resuelve `claude.cmd` en Windows |
+| B-1 | baja | `update-install.js:391-392` | **Resuelto** (`a35f2c7`): `renameSync` cruza sistemas de ficheros (EXDEV): copiar + desenlazar |
+| B-2 | baja | `release.yml:276`, `updates.js:264` | **Resuelto** (`2834555`): Se puede ver la release lista antes de subir `checksums.txt`/`.sig` |
+| B-3 | baja | `watchdog.js:156-158` | **Resuelto** (`5267c8a`): Tras el tope de relanzamientos sigue el `uncaughtException`: registrar y salir limpio |
+| B-4 | baja | `card.js:404` | **Resuelto** (`b4c5941`): `startDrag` no valida `Number.isFinite`; una excepción en un manejador IPC acaba en relanzamiento |
+| B-5 | baja | `watchdog.js:69-71` | **Pendiente** (exige rediseñar icono/tooltip de la bandeja): Con 3 renderers caídos y el tope alcanzado, la ventana queda en blanco 15 min sin aviso |
+| B-6 | baja | `watchdog.js:107` vs `:153` | **Resuelto** (`0d4b664`): El guardián relanza con `--relanzada` y pierde los argumentos |
+| B-7 | baja | `update-install.js:380` | **Resuelto** (`be4acda`): `installWindows` deja `usagia-update-<ts>.cmd` en `%TEMP%` |
+| B-8 | baja | `update-install.js:124` | **Resuelto** (`1e983c4`): Un fallo transitorio deja `failed-<versión>`; ahora caduca a las 24 h y se reintenta |
+| B-9 | baja | `local/claude-cli.js:46` | **Resuelto** (`908c29a`): `execFile('claude')` no resuelve `claude.cmd` en Windows |
 | B-10 | baja | `AGENTS.md` | **Resuelto** (`55fcbc5`): la suite `test-upload-assets.js` ya está en la tabla |
 | B-11 | baja | `providers/antigravity.js:89` | **Resuelto** (`55fcbc5`): `AGENTS.md` admite la caché por `refresh_token` de Antigravity |
 
@@ -183,7 +183,13 @@ Detalle en [FINDINGS.md §4](FINDINGS.md).
   reporta **34 vulnerabilidades** en `main` (11 altas) de las dependencias de
   Electron. El salto a 42.11.16 quedó en el PR #1 de Dependabot, **cerrado sin
   fusionar**. Decisión pendiente del usuario.
-
+- **Sin verificar** (hallazgos de calidad resueltos el 2026-12-14, solo con pruebas
+  unitarias): el guardián real con Start-Process/wscript (B-6); el borrado del .cmd
+  de actualización en un Windows real (B-7); la ruta EXDEV con un montaje real (B-1); el
+  flujo de claude.cmd con la CLI real (B-9). Y una suite de 
+pm test falló **una** vez
+  de unas 40 ejecuciones justo tras integrar; no se ha reproducido en 25 pasadas
+  (sospecha, sin confirmar: dos sesiones corriendo la suite a la vez).
 ## Cómo mantener este fichero
 
 Al terminar cada sesión de trabajo sobre el repo:
