@@ -2,7 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { app, Tray, Menu, screen, nativeImage, ipcMain, shell, protocol, clipboard, dialog } = require('electron');
+const { app, Tray, Menu, screen, nativeImage, ipcMain, shell, protocol, clipboard, dialog, globalShortcut } = require('electron');
 
 const config = require('./config');
 const logFile = require('./log-file');
@@ -36,6 +36,7 @@ const manifest = require('./update-manifest');
 // scripts/test-local.js.
 const { shortSummary, primarySummary, fullSummary } = require('./summary');
 const historyExport = require('./export');
+const shortcutModule = require('./shortcut');
 const { byId } = require('./providers');
 
 const MARKER = 'Usagia';
@@ -1293,39 +1294,61 @@ function clickAction({ covered: tapado, por, ms, error }) {
   });
 }
 
+let lastClickAt = 0;
+// Consulta de «tapado» en marcha: un clic que llega mientras tanto no
+// cuenta (si no, podria cerrar el panel que la consulta va a subir).
+let evaluating = false;
+
+/**
+ * Lo que hace un clic en el icono de la bandeja y tambien el atajo global
+ * (S8b): una sola secuencia para abrir/cerrar/subir el panel.
+ */
+function onIconClick() {
+  // Un doble clic genera dos eventos: se ignora el segundo para que la
+  // tarjeta no se fije y se suelte a la vez.
+  const now = Date.now();
+  if (now - lastClickAt < 400) return;
+  lastClickAt = now;
+  if (evaluating) {
+    panelTrace('clic-icono-ignorado', { motivo: 'consultando si esta tapado' });
+    return;
+  }
+
+  // Clic: abre o cierra el panel; si esta abierto pero otra ventana lo ha
+  // tapado (con chincheta, solo una «siempre encima» puede), lo sube al
+  // frente. A la vista, cierra tambien un panel fijado: es la forma
+  // explicita de quitarlo sin desfijarlo. La consulta lanza un PowerShell
+  // por clic (~0,5 s) que sale solo: no se deja ninguno vivo.
+  if (!panelLogic.debeConsultarTapado({ visible: card.isVisible() })) {
+    clickAction({ covered: null, por: '', ms: 0 });
+    return;
+  }
+  evaluating = true;
+  const started = Date.now();
+  detectCovered().then((res) => {
+    evaluating = false;
+    clickAction({ covered: res.covered, por: res.by || '', ms: Date.now() - started, error: res.error });
+  });
+}
+
+/**
+ * Registra (o suelta) el atajo global segun la configuracion. Nunca lanza:
+ * devuelve el resultado para que los ajustes lo enseñen.
+ */
+function applyShortcut() {
+  const cfg = config.load().shortcut;
+  return shortcutModule.apply({
+    globalShortcut,
+    enabled: cfg.enabled,
+    accelerator: cfg.accelerator,
+    onTrigger: () => guard.safely('atajo global', onIconClick),
+    note: (text) => crashLog.note(text),
+  });
+}
+
 function createTray() {
   tray = new Tray(iconFor('neutral'));
-  let lastClickAt = 0;
-  // Consulta de «tapado» en marcha: un clic que llega mientras tanto no
-  // cuenta (si no, podria cerrar el panel que la consulta va a subir).
-  let evaluating = false;
-  tray.on('click', () => guard.safely('clic en la bandeja', () => {
-    // Un doble clic genera dos eventos: se ignora el segundo para que la
-    // tarjeta no se fije y se suelte a la vez.
-    const now = Date.now();
-    if (now - lastClickAt < 400) return;
-    lastClickAt = now;
-    if (evaluating) {
-      panelTrace('clic-icono-ignorado', { motivo: 'consultando si esta tapado' });
-      return;
-    }
-
-    // Clic: abre o cierra el panel; si esta abierto pero otra ventana lo ha
-    // tapado (con chincheta, solo una «siempre encima» puede), lo sube al
-    // frente. A la vista, cierra tambien un panel fijado: es la forma
-    // explicita de quitarlo sin desfijarlo. La consulta lanza un PowerShell
-    // por clic (~0,5 s) que sale solo: no se deja ninguno vivo.
-    if (!panelLogic.debeConsultarTapado({ visible: card.isVisible() })) {
-      clickAction({ covered: null, por: '', ms: 0 });
-      return;
-    }
-    evaluating = true;
-    const started = Date.now();
-    detectCovered().then((res) => {
-      evaluating = false;
-      clickAction({ covered: res.covered, por: res.by || '', ms: Date.now() - started, error: res.error });
-    });
-  }));
+  tray.on('click', () => guard.safely('clic en la bandeja', onIconClick));
   tray.on('right-click', () => guard.safely('menu de la bandeja', () => tray.popUpContextMenu(buildMenu())));
   updateTooltip();
 }
@@ -1681,6 +1704,7 @@ app.whenReady().then(async () => {
     switchChannel: (channel) => switchUpdateChannel(channel),
     // Historial de consumo: tamano y «Borrar historial».
     historySize: () => usageHistory.size(),
+    applyShortcut,
     historyClear: () => {
       sparkCache = null;
       return usageHistory.clear();
@@ -1804,6 +1828,7 @@ app.whenReady().then(async () => {
     createCard();
     createTray();
     startTimers();
+    applyShortcut();
   } catch (err) {
     crashLog.note(`el arranque fallo: ${(err && err.stack) || err}`);
     app.exit(1);
@@ -1898,6 +1923,7 @@ app.on('before-quit', () => {
 });
 
 app.on('will-quit', () => {
+  shortcutModule.release({ globalShortcut, note: (text) => crashLog.note(text) });
   clearInterval(refreshTimer);
   clearInterval(anchorTimer);
   clearInterval(pollTimer);

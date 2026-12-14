@@ -24,6 +24,10 @@ const historySizeEl = document.getElementById('historySize');
 const historyClearEl = document.getElementById('historyClear');
 const historyConfirmEl = document.getElementById('historyClearConfirm');
 const historyCancelEl = document.getElementById('historyClearCancel');
+const shortcutEnabledEl = document.getElementById('shortcutEnabled');
+const shortcutAcceleratorEl = document.getElementById('shortcutAccelerator');
+const shortcutStatusEl = document.getElementById('shortcutStatus');
+const SHORTCUT_DEFAULT = 'CommandOrControl+Alt+U';
 const checkNowEl = document.getElementById('checkNow');
 const applyUpdateEl = document.getElementById('applyUpdate');
 const updateStatusEl = document.getElementById('updateStatus');
@@ -607,8 +611,11 @@ document.getElementById('save').addEventListener('click', async () => {
         ...(launchAtLoginEl && !launchAtLoginEl.disabled ? { launchAtLogin: launchAtLoginEl.checked } : {}),
         // Dias vacios = no cambiar (null), como el refresco.
         history: { enabled: historyEnabledEl.checked, days: numberOrNull(historyDaysEl.value), spark: historySparkEl.checked },
+        shortcut: { enabled: shortcutEnabledEl.checked, accelerator: String(shortcutAcceleratorEl.value || '').trim() },
       },
     });
+    // El estado real del registro, aunque el guardado en si haya ido bien.
+    if (result && result.shortcut) shortcutStatusEl.textContent = result.shortcut.message || '';
     if (!result.ok) {
       // Se deja el formulario tal cual: el usuario puede reintentar.
       setStatus(result.error || 'no se pudo guardar', 'error');
@@ -718,6 +725,9 @@ async function init() {
     historyDaysEl.value = general.history?.days ?? 60;
     historySizeEl.textContent = textoTamanoHistorial(data.historyBytes);
     pedirConfirmacionHistorial(false);
+    shortcutEnabledEl.checked = general.shortcut?.enabled === true;
+    shortcutAcceleratorEl.value = general.shortcut?.accelerator || SHORTCUT_DEFAULT;
+    shortcutStatusEl.textContent = data.shortcutStatus?.message || '';
     // El estado de la actualización: el botón de instalar solo sale si hay
     // algo listo.
     pintarUpdate(data.update, data.autoUpdate);

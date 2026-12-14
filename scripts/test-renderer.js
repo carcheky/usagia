@@ -1434,11 +1434,13 @@ function loadSettings({
   startup,
 
   historyBytes = 0,
+  shortcutStatus,
+  saveResult = { ok: true, accounts: [] },
 } = {}) {
   const ids = [
     'accounts', 'empty', 'status', 'refresh', 'fastRefresh', 'debug',
     'updateCheck', 'updateAutoDownload', 'updateInstallOnQuit', 'updateChannel',
-    'alertsEnabled', 'alertsWarning', 'launchAtLogin', 'launchAtLoginHint', 'historyEnabled', 'historySpark', 'historyDays', 'historySize', 'historyClear', 'historyClearConfirm', 'historyClearCancel', 'checkNow', 'applyUpdate', 'versionInfo', 'updateStatus', 'add', 'save', 'cancel', 'reveal',
+    'alertsEnabled', 'alertsWarning', 'launchAtLogin', 'launchAtLoginHint', 'historyEnabled', 'historySpark', 'historyDays', 'historySize', 'historyClear', 'historyClearConfirm', 'historyClearCancel', 'shortcutEnabled', 'shortcutAccelerator', 'shortcutStatus', 'checkNow', 'applyUpdate', 'versionInfo', 'updateStatus', 'add', 'save', 'cancel', 'reveal',
   ];
   const byId = {};
   for (const id of ids) {
@@ -1474,6 +1476,7 @@ function loadSettings({
         configPath: '/tmp/config.json',
         update,
         historyBytes,
+        ...(shortcutStatus ? { shortcutStatus } : {}),
       }),
       clearHistory: async () => {
         bridge.historyCleared += 1;
@@ -1481,7 +1484,7 @@ function loadSettings({
       },
       save: async (payload) => {
         bridge.saved = payload;
-        return { ok: true, accounts: [] };
+        return saveResult;
       },
       close: () => {
         bridge.closed += 1;
@@ -1646,6 +1649,34 @@ t.check('historial en los ajustes: casilla, dias, tamano, se guarda y el HTML ex
   }
   assert.ok(/id="historyDays"[^>]*min="7"[^>]*max="365"/.test(html), 'dias entre 7 y 365');
   assert.ok(!/innerHTML/.test(fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'settings.js'), 'utf8')), 'sin innerHTML');
+});
+
+t.check('atajo global en los ajustes: apagado de serie, campo con el valor por defecto, se guarda y pinta el estado real', async () => {
+  const world = loadSettings({ saveResult: { ok: true, accounts: [], shortcut: { ok: false, reason: 'ocupado', message: 'Ese atajo está ocupado por otra aplicación' } } });
+  await settle();
+  assert.strictEqual(world.byId.shortcutEnabled.checked, false, 'desactivado de serie');
+  assert.strictEqual(world.byId.shortcutAccelerator.value, 'CommandOrControl+Alt+U');
+  world.byId.shortcutEnabled.checked = true;
+  world.byId.shortcutAccelerator.value = ' Ctrl+Alt+K ';
+  await world.byId.save.listeners.click({});
+  await settle();
+  assert.deepStrictEqual({ ...world.bridge.saved.general.shortcut }, { enabled: true, accelerator: 'Ctrl+Alt+K' });
+  assert.strictEqual(world.byId.shortcutStatus.textContent, 'Ese atajo está ocupado por otra aplicación');
+  const ok = loadSettings({ saveResult: { ok: true, accounts: [], shortcut: { ok: true, reason: 'registrado', message: 'Registrado' } } });
+  await settle();
+  await ok.byId.save.listeners.click({});
+  await settle();
+  assert.strictEqual(ok.byId.shortcutStatus.textContent, 'Registrado');
+  const dado = loadSettings({ general: { shortcut: { enabled: true, accelerator: 'Alt+Space' } }, shortcutStatus: { ok: false, reason: 'formato', message: 'Formato no válido' } });
+  await settle();
+  assert.strictEqual(dado.byId.shortcutEnabled.checked, true);
+  assert.strictEqual(dado.byId.shortcutAccelerator.value, 'Alt+Space');
+  assert.strictEqual(dado.byId.shortcutStatus.textContent, 'Formato no válido', 'el estado del registro al abrir');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'settings.html'), 'utf8');
+  assert.ok(/Atajo/.test(html) && /Atajo global para abrir el panel/.test(html), 'la casilla');
+  for (const id of ['shortcutEnabled', 'shortcutAccelerator', 'shortcutStatus']) assert.ok(new RegExp(`id="${id}"`).test(html), id);
+  assert.ok(!/id="shortcutEnabled"[^>]*checked/.test(html), 'sin checked en el HTML');
+  assert.ok(/Wayland/.test(html), 'nota de Linux');
 });
 
 t.check('«Borrar historial» pide confirmacion en la propia ventana y solo entonces borra', async () => {

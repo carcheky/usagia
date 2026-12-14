@@ -79,6 +79,20 @@
       </section>
 
       <section class="block">
+        <h2>Atajo</h2>
+        <label class="check">
+          <input type="checkbox" id="shortcutEnabled" />
+          <span>Atajo global para abrir el panel</span>
+        </label>
+        <label class="field" style="margin-top: 8px;">
+          <span>Acelerador</span>
+          <input type="text" id="shortcutAccelerator" placeholder="CommandOrControl+Alt+U" spellcheck="false" autocomplete="off" />
+        </label>
+        <p class="hint" id="shortcutStatus"></p>
+        <p class="hint">Abre y cierra el panel igual que un clic en el icono. Apagado de serie: puede chocar con otros programas. En Linux (Wayland/GNOME) puede no funcionar.</p>
+      </section>
+
+      <section class="block">
         <h2>Historial</h2>
         <label class="check">
           <input type="checkbox" id="historyEnabled" />

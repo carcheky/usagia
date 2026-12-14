@@ -5,6 +5,7 @@ const os = require('os');
 const path = require('path');
 const crypto = require('./crypto');
 const { writeFileAtomic } = require('./atomic-write');
+const shortcutModule = require('./shortcut');
 
 const DEFAULTS = {
   // Cada cuánto se refrescan los datos en segundo plano (segundos).
@@ -48,6 +49,9 @@ const DEFAULTS = {
   // `days`: dias que se conservan (7..365).
   // `spark`: grafica de las ultimas 24 h en la tarjeta (solo con `enabled`).
   history: { enabled: true, days: 60, spark: true },
+  // Atajo global de teclado para abrir/cerrar el panel (S8b, src/main/shortcut.js).
+  // Apagado de serie: puede chocar con otros programas.
+  shortcut: { enabled: false, accelerator: 'CommandOrControl+Alt+U' },
   // Cuentas configuradas por el usuario. Cada cuenta es una instancia de un
   // proveedor y puede haber VARIAS del mismo proveedor (una por cuenta).
   // Lista vacía = autodetección: una cuenta por proveedor.
@@ -435,6 +439,15 @@ function normalizeHistory(value) {
   };
 }
 
+/** `shortcut` valido: `enabled` solo booleano (si no, false); un acelerador no valido vuelve al de serie. */
+function normalizeShortcut(value) {
+  const s = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  return {
+    enabled: s.enabled === true,
+    accelerator: shortcutModule.validate(s.accelerator) ? s.accelerator.trim() : DEFAULTS.shortcut.accelerator,
+  };
+}
+
 /** Rellena los huecos y normaliza los tipos del archivo de configuración. */
 function normalize(file, decrypt = true) {
   file = migrate(file);
@@ -478,6 +491,7 @@ function normalize(file, decrypt = true) {
     warning: typeof alerts.warning === 'boolean' ? alerts.warning : DEFAULTS.alerts.warning,
   };
   base.history = normalizeHistory(file.history);
+  base.shortcut = normalizeShortcut(file.shortcut);
   const UPDATE_CHANNELS = ['auto', 'stable', 'beta'];
   if (!UPDATE_CHANNELS.includes(base.updateChannel)) base.updateChannel = DEFAULTS.updateChannel;
   return base;
@@ -607,4 +621,5 @@ module.exports = {
   MIN_FAST_REFRESH_SECONDS,
   MAX_REFRESH_SECONDS,
   normalizeHistory,
+  normalizeShortcut,
 };

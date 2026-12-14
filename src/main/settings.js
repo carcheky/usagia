@@ -14,6 +14,7 @@ const crashLog = require('./crash-log');
 const guard = require('./ipc-guard');
 const instances = require('./instances');
 const autostart = require('./autostart');
+const shortcut = require('./shortcut');
 const updates = require('./updates');
 const { byId } = require('./providers');
 
@@ -168,7 +169,10 @@ function snapshot() {
       alerts: { ...cfg.alerts },
       launchAtLogin: startup.enabled,
       history: { ...cfg.history },
+      shortcut: { ...cfg.shortcut },
     },
+    // Resultado del ultimo registro del atajo global (la ventana lo pinta al abrirse).
+    shortcutStatus: shortcut.status(),
     startup: { available: startup.available, reason: startup.reason },
     // Lo que ocupa history.jsonl (el boton «Borrar historial» lo deja a 0).
     historyBytes: Number(historyHooks.size()) || 0,
@@ -280,6 +284,15 @@ function generalPatch(raw) {
       spark: typeof general.history.spark === 'boolean' ? general.history.spark : current.spark,
     });
   }
+  // Atajo global: un acelerador no valido no se guarda (se conserva el que habia);
+  // «Formato no valido» se lo dice `settings:save` a la ventana.
+  if (general.shortcut && typeof general.shortcut === 'object' && !Array.isArray(general.shortcut)) {
+    const current = config.load().shortcut;
+    patch.shortcut = {
+      enabled: typeof general.shortcut.enabled === 'boolean' ? general.shortcut.enabled : current.enabled,
+      accelerator: shortcut.validate(general.shortcut.accelerator) ? general.shortcut.accelerator.trim() : current.accelerator,
+    };
+  }
   return patch;
 }
 
@@ -329,6 +342,8 @@ function register(hooks = {}) {
   // El estado de la actualizacion (lo lleva el proceso principal).
   setUpdateStateHook(hooks.updateState);
   setHistoryHooks({ size: hooks.historySize, clear: hooks.historyClear });
+  // Registrar el atajo global (lo hace el proceso principal, que tiene globalShortcut).
+  const applyShortcut = typeof hooks.applyShortcut === 'function' ? hooks.applyShortcut : null;
   // Cambiar de canal: descarga la ultima version de ese canal (proceso principal).
   const switchChannel = typeof hooks.switchChannel === 'function' ? hooks.switchChannel : null;
 
@@ -358,6 +373,14 @@ function register(hooks = {}) {
     }
     onSaved();
     const result = { ok: true, accounts };
+    // Atajo global: se aplica ya y la ventana recibe el estado real del registro.
+    if (payload?.general?.shortcut && typeof payload.general.shortcut === 'object') {
+      const typed = payload.general.shortcut.accelerator;
+      const badFormat = typed !== undefined && !shortcut.validate(typed);
+      const applied = (applyShortcut && applyShortcut()) || shortcut.status();
+      const final = badFormat ? { ok: false, reason: 'formato' } : applied;
+      result.shortcut = { ok: final.ok, reason: final.reason, message: shortcut.message(final) };
+    }
     // Solo si el canal CAMBIA de verdad (no en cada guardado) y es uno
     // explicito: `auto` no instala nada, sigue la regla del mismo tipo.
     const channel = patch.updateChannel;

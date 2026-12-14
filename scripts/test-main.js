@@ -92,7 +92,7 @@ const inArea = (box, area) =>
   box.y + box.height <= area.y + area.height;
 
 function makeElectron(userData, displays, { failTray = false } = {}) {
-  const fake = { ipc: {}, handles: {}, rawIpc: {}, rawHandles: {}, protocols: {}, appHandlers: {}, exits: [], relaunches: [], downloads: [], opened: [], clipboard: [], dialog: { calls: [], result: { canceled: true } }, windows: [], trays: [], notifications: [], notificationsSupported: false, login: { open: false, gets: [], sets: [] }, powerHandlers: {}, screenHandlers: {}, displays, cursor: { x: 300, y: 300 } };
+  const fake = { ipc: {}, handles: {}, rawIpc: {}, rawHandles: {}, protocols: {}, appHandlers: {}, exits: [], relaunches: [], downloads: [], opened: [], clipboard: [], dialog: { calls: [], result: { canceled: true } }, windows: [], trays: [], notifications: [], notificationsSupported: false, login: { open: false, gets: [], sets: [] }, powerHandlers: {}, shortcuts: { registered: new Map(), busy: [], calls: [] }, screenHandlers: {}, displays, cursor: { x: 300, y: 300 } };
   const nearest = (point) =>
     fake.displays.find((d) => point.x >= d.bounds.x && point.x < d.bounds.x + d.bounds.width &&
       point.y >= d.bounds.y && point.y < d.bounds.y + d.bounds.height) || fake.displays[0];
@@ -170,6 +170,17 @@ function makeElectron(userData, displays, { failTray = false } = {}) {
       // Registro de arranque (S6): ake.login.open es lo que dice el sistema.
       getLoginItemSettings: (opts) => { fake.login.gets.push(opts); return { openAtLogin: fake.login.open }; },
       setLoginItemSettings: (opts) => { fake.login.sets.push(opts); fake.login.open = opts.openAtLogin; },
+    },
+    // Atajo global (S8b): captura lo registrado; `fake.shortcuts.busy` = aceleradores ocupados por otra app.
+    globalShortcut: {
+      register: (acc, fn) => {
+        fake.shortcuts.calls.push(acc);
+        if (fake.shortcuts.busy.includes(acc)) return false;
+        fake.shortcuts.registered.set(acc, fn);
+        return true;
+      },
+      unregister: (acc) => { fake.shortcuts.registered.delete(acc); },
+      unregisterAll: () => { fake.shortcuts.registered.clear(); },
     },
     // Suspender/desbloquear (S9): h.power('resume') dispara los manejadores.
     powerMonitor: { on: (event, fn) => { (fake.powerHandlers[event] = fake.powerHandlers[event] || []).push(fn); } },
@@ -302,7 +313,7 @@ let userData = null;
  * Arranca main.js de cero. `config` escribe el config.json (arranque
  * limpio); `restart: true` conserva la carpeta de datos (reinicio simulado).
  */
-async function boot({ config: initial = BASE, restart = false, displays = [PRIMARY], packaged = false, fetch, failTray = false, notify = false } = {}) {
+async function boot({ config: initial = BASE, restart = false, displays = [PRIMARY], packaged = false, fetch, failTray = false, notify = false, beforeMain } = {}) {
   timers.clear();
   for (const key of Object.keys(require.cache)) if (key.startsWith(SRC)) delete require.cache[key];
   if (!restart) {
@@ -312,6 +323,7 @@ async function boot({ config: initial = BASE, restart = false, displays = [PRIMA
   const fake = makeElectron(userData, displays.slice(), { failTray });
   fake.electron.app.isPackaged = packaged;
   fake.notificationsSupported = notify;
+  if (beforeMain) beforeMain(fake);
   require.cache.electron.exports = fake.electron;
   fake.fetchCalls = [];
   global.fetch = async (url, options) => {
@@ -2308,6 +2320,103 @@ t.check('los ajustes llevan history.spark y guardarlo lo persiste', async () => 
   const res = await h.handles['settings:save']({}, { accounts: AVISOS().accounts, general: { history: { enabled: true, days: 60, spark: false } } });
   assert.strictEqual(res.ok, true);
   assert.strictEqual(h.disk().history.spark, false);
+});
+
+/* ------------------------------------------------- atajo global (S8b) */
+
+t.section('atajo global (S8b): abre y cierra el panel como el clic del icono:');
+
+const ATAJO = (shortcut = {}) => ({ ...BASE, shortcut: { enabled: true, accelerator: 'CommandOrControl+Alt+U', ...shortcut } });
+/** Pulsa el atajo (fuera del filtro de repeticion de 400 ms). */
+async function pulsar(h, acc = 'CommandOrControl+Alt+U') {
+  h.setCursor(AWAY);
+  await advance(450);
+  h.shortcuts.registered.get(acc)();
+  await flush();
+  await advance(150);
+}
+
+t.check('por defecto (sin la clave) no registra ningun atajo', async () => {
+  const h = await boot();
+  assert.strictEqual(h.shortcuts.calls.length, 0);
+  assert.strictEqual(h.shortcuts.registered.size, 0);
+});
+
+t.check('enabled=false: no registra', async () => {
+  const h = await boot({ config: ATAJO({ enabled: false }) });
+  assert.strictEqual(h.shortcuts.calls.length, 0);
+});
+
+t.check('enabled=true: registra el acelerador al arrancar y el atajo abre y cierra el panel igual que el clic', async () => {
+  const h = await boot({ config: ATAJO() });
+  assert.deepStrictEqual([...h.shortcuts.registered.keys()], ['CommandOrControl+Alt+U']);
+  assert.strictEqual(h.visible(), false);
+  await pulsar(h);
+  assert.strictEqual(h.visible(), true, 'el atajo abre');
+  await pulsar(h);
+  assert.strictEqual(h.visible(), false, 'el atajo cierra');
+  // La misma secuencia que el clic: tras abrir con el atajo, el clic del icono cierra.
+  await pulsar(h);
+  assert.strictEqual(h.visible(), true);
+  await click(h);
+  assert.strictEqual(h.visible(), false, 'el clic cierra lo abierto con el atajo');
+});
+
+t.check('el atajo con el panel tapado lo sube (misma accion que el clic)', async () => {
+  const h = await boot({ config: ATAJO() });
+  await pulsar(h);
+  assert.strictEqual(h.visible(), true);
+  h.cover.covered = true;
+  const calls = await callsDuring(h, () => pulsar(h));
+  assert.strictEqual(h.visible(), true, 'sigue abierto');
+  assert.ok(!calls.includes('hide'), `no se oculta: ${JSON.stringify(calls)}`);
+  assert.strictEqual(h.cover.calls, 1, 'se pregunto al detector, como con el clic');
+});
+
+t.check('will-quit libera el atajo', async () => {
+  const h = await boot({ config: ATAJO() });
+  for (const fn of h.appHandlers['will-quit'] || []) fn();
+  assert.strictEqual(h.shortcuts.registered.size, 0);
+});
+
+t.check('atajo ocupado: no revienta, no se repite y la app arranca', async () => {
+  const fake = { busy: ['CommandOrControl+Alt+U'] };
+  const h = await boot({ config: ATAJO(), beforeMain: (f) => { f.shortcuts.busy.push(...fake.busy); } });
+  assert.strictEqual(h.shortcuts.calls.length, 1);
+  assert.strictEqual(h.shortcuts.registered.size, 0);
+  assert.deepStrictEqual(h.exits, []);
+  await advance(60000);
+  assert.strictEqual(h.shortcuts.calls.length, 1, 'sin reintentos en bucle');
+  const snap = await h.handles['settings:get']({});
+  assert.strictEqual(snap.shortcutStatus.reason, 'ocupado');
+});
+
+t.check('guardar los ajustes aplica el atajo y devuelve el estado real del registro', async () => {
+  const h = await boot();
+  const acc = 'CommandOrControl+Alt+U';
+  let res = await h.handles['settings:save']({}, { accounts: BASE.accounts, general: { shortcut: { enabled: true, accelerator: acc } } });
+  assert.strictEqual(res.ok, true);
+  assert.strictEqual(res.shortcut.ok, true);
+  assert.strictEqual(res.shortcut.message, 'Registrado');
+  assert.ok(h.shortcuts.registered.has(acc));
+  assert.deepStrictEqual({ ...h.disk().shortcut }, { enabled: true, accelerator: acc });
+  // Otro acelerador: se suelta el anterior.
+  res = await h.handles['settings:save']({}, { accounts: BASE.accounts, general: { shortcut: { enabled: true, accelerator: 'Ctrl+Alt+K' } } });
+  assert.deepStrictEqual([...h.shortcuts.registered.keys()], ['Ctrl+Alt+K']);
+  // Ocupado.
+  h.shortcuts.busy.push('Ctrl+Alt+J');
+  res = await h.handles['settings:save']({}, { accounts: BASE.accounts, general: { shortcut: { enabled: true, accelerator: 'Ctrl+Alt+J' } } });
+  assert.strictEqual(res.ok, true, 'guardar no falla');
+  assert.strictEqual(res.shortcut.ok, false);
+  assert.strictEqual(res.shortcut.message, 'Ese atajo está ocupado por otra aplicación');
+  // Formato no valido: se conserva el guardado y se avisa.
+  res = await h.handles['settings:save']({}, { accounts: BASE.accounts, general: { shortcut: { enabled: true, accelerator: 'basura' } } });
+  assert.strictEqual(res.shortcut.ok, false);
+  assert.strictEqual(res.shortcut.message, 'Formato no válido');
+  // Desactivar: se suelta.
+  res = await h.handles['settings:save']({}, { accounts: BASE.accounts, general: { shortcut: { enabled: false, accelerator: 'Ctrl+Alt+K' } } });
+  assert.strictEqual(res.shortcut.ok, true);
+  assert.strictEqual(h.shortcuts.registered.size, 0);
 });
 
 t.finish('OK: el proceso principal hace lo que promete el panel', () => t.removeDir(home));
