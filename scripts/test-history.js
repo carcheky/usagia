@@ -292,11 +292,11 @@ t.section('configuracion (config.history y ajustes):');
 const config = require('../src/main/config');
 const settings = require('../src/main/settings');
 
-t.check('un config sin la clave toma history {enabled: true, days: 60}', () => {
+t.check('un config sin la clave toma history {enabled: true, days: 60, spark: true}', () => {
   t.writeFile(config.configPath(), '{}');
   config.invalidate();
-  assert.deepStrictEqual({ ...config.load().history }, { enabled: true, days: 60 });
-  assert.deepStrictEqual({ ...config.DEFAULTS.history }, { enabled: true, days: 60 });
+  assert.deepStrictEqual({ ...config.load().history }, { enabled: true, days: 60, spark: true });
+  assert.deepStrictEqual({ ...config.DEFAULTS.history }, { enabled: true, days: 60, spark: true });
 });
 
 t.check('days se recorta a 7..365 y lo que no es numero vuelve a 60; enabled solo booleano', () => {
@@ -310,15 +310,27 @@ t.check('days se recorta a 7..365 y lo que no es numero vuelve a 60; enabled sol
   for (const history of ['no', 5, [], null, { enabled: 'si' }]) {
     t.writeFile(config.configPath(), JSON.stringify({ history }));
     config.invalidate();
-    assert.deepStrictEqual({ ...config.load().history }, { enabled: true, days: 60 }, JSON.stringify(history));
+    assert.deepStrictEqual({ ...config.load().history }, { enabled: true, days: 60, spark: true }, JSON.stringify(history));
   }
+});
+
+t.check('history.spark: solo booleano (si no, true); false se conserva y generalPatch lo cambia sin tocar lo demas', () => {
+  for (const [spark, expected] of [[false, false], [true, true], ['no', true], [0, true], [null, true], [undefined, true]]) {
+    t.writeFile(config.configPath(), JSON.stringify({ history: { enabled: true, days: 20, spark } }));
+    config.invalidate();
+    assert.strictEqual(config.load().history.spark, expected, `spark=${JSON.stringify(spark)}`);
+  }
+  t.writeFile(config.configPath(), JSON.stringify({ history: { enabled: true, days: 20, spark: true } }));
+  config.invalidate();
+  assert.deepStrictEqual({ ...settings.generalPatch({ history: { spark: false } }).history }, { enabled: true, days: 20, spark: false });
+  assert.deepStrictEqual({ ...settings.generalPatch({ history: { spark: 'x' } }).history }, { enabled: true, days: 20, spark: true });
 });
 
 t.check('guardar y volver a leer conserva history; DEFAULTS no se toca', () => {
   t.writeFile(config.configPath(), '{}');
   config.invalidate();
-  config.save({ history: { enabled: false, days: 14 } });
-  assert.deepStrictEqual({ ...JSON.parse(fs.readFileSync(config.configPath(), 'utf8')).history }, { enabled: false, days: 14 });
+  config.save({ history: { enabled: false, days: 14, spark: true } });
+  assert.deepStrictEqual({ ...JSON.parse(fs.readFileSync(config.configPath(), 'utf8')).history }, { enabled: false, days: 14, spark: true });
   config.load().history.days = 999;
   assert.strictEqual(config.DEFAULTS.history.days, 60);
 });
@@ -326,9 +338,9 @@ t.check('guardar y volver a leer conserva history; DEFAULTS no se toca', () => {
 t.check('generalPatch: history saneado (casilla booleana, dias recortados, vacio no cambia)', () => {
   t.writeFile(config.configPath(), JSON.stringify({ history: { enabled: true, days: 20 } }));
   config.invalidate();
-  assert.deepStrictEqual({ ...settings.generalPatch({ history: { enabled: false, days: 1000 } }).history }, { enabled: false, days: 365 });
-  assert.deepStrictEqual({ ...settings.generalPatch({ history: { enabled: 'x', days: null } }).history }, { enabled: true, days: 20 });
-  assert.deepStrictEqual({ ...settings.generalPatch({ history: { days: '' } }).history }, { enabled: true, days: 20 });
+  assert.deepStrictEqual({ ...settings.generalPatch({ history: { enabled: false, days: 1000 } }).history }, { enabled: false, days: 365, spark: true });
+  assert.deepStrictEqual({ ...settings.generalPatch({ history: { enabled: 'x', days: null } }).history }, { enabled: true, days: 20, spark: true });
+  assert.deepStrictEqual({ ...settings.generalPatch({ history: { days: '' } }).history }, { enabled: true, days: 20, spark: true });
   assert.strictEqual(settings.generalPatch({}).history, undefined, 'sin la clave no se toca');
   assert.strictEqual(settings.generalPatch({ history: 'x' }).history, undefined);
 });
@@ -338,7 +350,7 @@ t.check('snapshot lleva history, el tamano del fichero y se puede borrar por el 
   config.invalidate();
   settings.setHistoryHooks({ size: () => 1234, clear: () => true });
   const snap = settings.snapshot();
-  assert.deepStrictEqual({ ...snap.general.history }, { enabled: true, days: 60 });
+  assert.deepStrictEqual({ ...snap.general.history }, { enabled: true, days: 60, spark: true });
   assert.strictEqual(snap.historyBytes, 1234);
   settings.setHistoryHooks(null);
   assert.strictEqual(settings.snapshot().historyBytes, 0);

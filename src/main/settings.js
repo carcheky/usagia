@@ -277,6 +277,7 @@ function generalPatch(raw) {
     patch.history = config.normalizeHistory({
       enabled: typeof general.history.enabled === 'boolean' ? general.history.enabled : current.enabled,
       days: days !== null ? days : current.days,
+      spark: typeof general.history.spark === 'boolean' ? general.history.spark : current.spark,
     });
   }
   return patch;

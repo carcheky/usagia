@@ -2229,7 +2229,7 @@ t.check('«Borrar historial» (IPC de ajustes) vacia el fichero, y los ajustes d
   const h = await boot({ config: AVISOS(), fetch: quotaFetch({ left: 90 }) });
   const snap = await h.handles['settings:get']({});
   assert.ok(snap.historyBytes > 0, 'tamano actual');
-  assert.deepStrictEqual({ ...snap.general.history }, { enabled: true, days: 60 });
+  assert.deepStrictEqual({ ...snap.general.history }, { enabled: true, days: 60, spark: true });
   const res = await h.handles['settings:clearHistory']({});
   assert.strictEqual(res.ok, true);
   assert.ok(!fs.existsSync(historyFile()));
@@ -2248,9 +2248,66 @@ t.check('guardar los ajustes con history apagado lo guarda y deja de escribir', 
   await h.handles['settings:clearHistory']({});
   const res = await h.handles['settings:save']({}, { accounts: AVISOS().accounts, general: { history: { enabled: false, days: 30 } } });
   assert.strictEqual(res.ok, true);
-  assert.deepStrictEqual({ ...h.disk().history }, { enabled: false, days: 30 });
+  assert.deepStrictEqual({ ...h.disk().history }, { enabled: false, days: 30, spark: true });
   await advance(120000);
   assert.ok(!fs.existsSync(historyFile()));
+});
+
+/* ----------------------------------------- grafica de 24 h en la tarjeta (S3b) */
+
+t.section('grafica de 24 h (S3b): el estado de la tarjeta lleva la serie del historial:');
+
+/** Arranca, abre el panel y siembra tres muestras antiguas de la ventana 5h de la cuenta `a`. */
+async function bootConSerie(history) {
+  const h = await boot({ config: AVISOS(history ? { history } : {}), fetch: quotaFetch({ left: 90 }) });
+  await click(h);
+  const rows = [[3, 5], [2, 6], [1, 7]].map(([hoursAgo, pct]) => JSON.stringify({ t: now - hoursAgo * 3600000, id: 'a', w: '5h', pct }));
+  fs.appendFileSync(historyFile(), rows.join('\n') + '\n');
+  await advance(120000);
+  return h;
+}
+const metricDe = (h, w) => h.lastState().providers[0].metrics.find((m) => m.window === w);
+
+t.check('con el historial y spark activos, la ventana con datos lleva su serie (y la de un solo punto, no)', async () => {
+  const h = await bootConSerie();
+  assert.deepStrictEqual(metricDe(h, '5h').spark, [5, 6, 7, 10]);
+  assert.strictEqual(metricDe(h, 'weekly').spark, undefined, 'un solo punto: sin serie');
+});
+
+t.check('history.spark=false: el estado no lleva ninguna serie', async () => {
+  const h = await bootConSerie({ enabled: true, days: 60, spark: false });
+  assert.strictEqual(metricDe(h, '5h').spark, undefined);
+});
+
+t.check('history.enabled=false: sin serie y sin error', async () => {
+  const h = await bootConSerie({ enabled: false, days: 60, spark: true });
+  assert.ok(h.lastState(), 'la tarjeta recibe estado');
+  assert.strictEqual(metricDe(h, '5h').spark, undefined);
+});
+
+t.check('un historial ilegible no tumba el estado', async () => {
+  const h = await boot({ config: AVISOS(), fetch: quotaFetch({ left: 90 }) });
+  await click(h);
+  fs.writeFileSync(historyFile(), 'basura\n{no json\n');
+  await advance(120000);
+  assert.strictEqual(metricDe(h, '5h').spark, undefined);
+  assert.strictEqual(h.lastState().providers[0].status, 'ok');
+});
+
+t.check('«Borrar historial» quita la serie en el siguiente estado', async () => {
+  const h = await bootConSerie();
+  assert.ok(metricDe(h, '5h').spark);
+  await h.handles['settings:clearHistory']({});
+  await advance(120000);
+  assert.strictEqual(metricDe(h, '5h').spark, undefined);
+});
+
+t.check('los ajustes llevan history.spark y guardarlo lo persiste', async () => {
+  const h = await boot({ config: AVISOS(), fetch: quotaFetch({ left: 90 }) });
+  assert.strictEqual((await h.handles['settings:get']({})).general.history.spark, true);
+  const res = await h.handles['settings:save']({}, { accounts: AVISOS().accounts, general: { history: { enabled: true, days: 60, spark: false } } });
+  assert.strictEqual(res.ok, true);
+  assert.strictEqual(h.disk().history.spark, false);
 });
 
 t.finish('OK: el proceso principal hace lo que promete el panel', () => t.removeDir(home));

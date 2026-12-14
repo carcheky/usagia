@@ -46,7 +46,8 @@ const DEFAULTS = {
   // Historial local de consumo (S3, src/main/history.js): se guarda en
   // history.jsonl dentro de esta carpeta de datos y no sale del equipo.
   // `days`: dias que se conservan (7..365).
-  history: { enabled: true, days: 60 },
+  // `spark`: grafica de las ultimas 24 h en la tarjeta (solo con `enabled`).
+  history: { enabled: true, days: 60, spark: true },
   // Cuentas configuradas por el usuario. Cada cuenta es una instancia de un
   // proveedor y puede haber VARIAS del mismo proveedor (una por cuenta).
   // Lista vacía = autodetección: una cuenta por proveedor.
@@ -426,6 +427,7 @@ function normalizeHistory(value) {
   const days = Number(h.days);
   return {
     enabled: typeof h.enabled === 'boolean' ? h.enabled : DEFAULTS.history.enabled,
+    spark: typeof h.spark === 'boolean' ? h.spark : DEFAULTS.history.spark,
     days:
       h.days === null || h.days === '' || !Number.isFinite(days) || days <= 0
         ? DEFAULTS.history.days

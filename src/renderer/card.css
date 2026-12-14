@@ -278,6 +278,36 @@ body {
   background: var(--neutral);
 }
 
+/* Grafica de las ultimas 24 h (debajo de la barra, de lado a lado). Solo el
+   trazo, con el color del tono; sin relleno y SIN animacion (tampoco hace
+   falta una excepcion para prefers-reduced-motion: no se mueve nada). */
+.spark {
+  grid-row: 3;
+  grid-column: 1 / -1;
+  display: block;
+  width: 100%;
+  height: 14px;
+  color: var(--neutral);
+  overflow: visible;
+}
+.spark.ok {
+  color: var(--ok);
+}
+.spark.warning {
+  color: var(--warning);
+}
+.spark.critical {
+  color: var(--critical);
+}
+.spark polyline {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.25;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  opacity: 0.85;
+}
+
 .metric-value {
   font-size: 11px;
   /* min-width, no width: el valor en negrita ("100% usado", 78,9 px) casi

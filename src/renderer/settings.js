@@ -18,6 +18,7 @@ const alertsWarningEl = document.getElementById('alertsWarning');
 const launchAtLoginEl = document.getElementById('launchAtLogin');
 const launchAtLoginHintEl = document.getElementById('launchAtLoginHint');
 const historyEnabledEl = document.getElementById('historyEnabled');
+const historySparkEl = document.getElementById('historySpark');
 const historyDaysEl = document.getElementById('historyDays');
 const historySizeEl = document.getElementById('historySize');
 const historyClearEl = document.getElementById('historyClear');
@@ -605,7 +606,7 @@ document.getElementById('save').addEventListener('click', async () => {
         // Solo si se puede cambiar: fuera de Windows instalado no se manda nada.
         ...(launchAtLoginEl && !launchAtLoginEl.disabled ? { launchAtLogin: launchAtLoginEl.checked } : {}),
         // Dias vacios = no cambiar (null), como el refresco.
-        history: { enabled: historyEnabledEl.checked, days: numberOrNull(historyDaysEl.value) },
+        history: { enabled: historyEnabledEl.checked, days: numberOrNull(historyDaysEl.value), spark: historySparkEl.checked },
       },
     });
     if (!result.ok) {
@@ -713,6 +714,7 @@ async function init() {
       }
     }
     historyEnabledEl.checked = general.history?.enabled !== false;
+    historySparkEl.checked = general.history?.spark !== false;
     historyDaysEl.value = general.history?.days ?? 60;
     historySizeEl.textContent = textoTamanoHistorial(data.historyBytes);
     pedirConfirmacionHistorial(false);

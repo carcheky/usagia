@@ -61,13 +61,12 @@ function windowId(metric) {
 }
 
 /**
- * Las muestras de una lectura correcta: `{w, pct}` por cada metrica con
- * porcentaje y `{w:'balance', v, u}` para el saldo. Autonomia, tokens y
- * peticiones no se guardan. Funcion pura.
+ * El identificador de ventana de cada metrica, alineado con `metrics`: `null`
+ * en las que no se guardan (sin porcentaje ni saldo); un repetido lleva `#2`,
+ * `#3`... Es la misma clave que usa `samplesOf`, y la que necesita la grafica
+ * de la tarjeta (`spark.js`) para casar metrica y muestras. Funcion pura.
  */
-function samplesOf(result) {
-  const out = [];
-  if (!result || result.status !== 'ok' || !Array.isArray(result.metrics)) return out;
+function windowIds(metrics) {
   const used = new Set();
   const unique = (w) => {
     let name = w;
@@ -75,17 +74,34 @@ function samplesOf(result) {
     used.add(name);
     return name;
   };
-  for (const metric of result.metrics) {
-    if (!metric || typeof metric !== 'object') continue;
+  return (Array.isArray(metrics) ? metrics : []).map((metric) => {
+    if (!metric || typeof metric !== 'object') return null;
+    if (typeof metric.pct === 'number' && Number.isFinite(metric.pct)) return unique(windowId(metric));
+    if (metric.kind === 'balance' && typeof metric.balance === 'number' && Number.isFinite(metric.balance)) return unique('balance');
+    return null;
+  });
+}
+
+/**
+ * Las muestras de una lectura correcta: `{w, pct}` por cada metrica con
+ * porcentaje y `{w:'balance', v, u}` para el saldo. Autonomia, tokens y
+ * peticiones no se guardan. Funcion pura.
+ */
+function samplesOf(result) {
+  const out = [];
+  if (!result || result.status !== 'ok' || !Array.isArray(result.metrics)) return out;
+  const ids = windowIds(result.metrics);
+  result.metrics.forEach((metric, i) => {
+    if (ids[i] === null) return;
     if (typeof metric.pct === 'number' && Number.isFinite(metric.pct)) {
-      out.push({ w: unique(windowId(metric)), pct: Math.round(metric.pct * 1000) / 10 });
-    } else if (metric.kind === 'balance' && typeof metric.balance === 'number' && Number.isFinite(metric.balance)) {
-      const sample = { w: unique('balance'), v: metric.balance };
+      out.push({ w: ids[i], pct: Math.round(metric.pct * 1000) / 10 });
+    } else {
+      const sample = { w: ids[i], v: metric.balance };
       const unit = typeof metric.currency === 'string' && metric.currency ? metric.currency : (String(metric.value || '').match(/\b[A-Z]{3}\b/) || [''])[0];
       if (unit) sample.u = unit;
       out.push(sample);
     }
-  }
+  });
   return out;
 }
 
@@ -250,4 +266,4 @@ function createHistory(options = {}) {
   return { append, read, prune, clear, size };
 }
 
-module.exports = { createHistory, samplesOf, DEFAULTS, FILE_NAME };
+module.exports = { createHistory, samplesOf, windowIds, DEFAULTS, FILE_NAME };

@@ -71,6 +71,13 @@ t.check('los ajustes nuevos salen con su valor por defecto (panel sin chincheta,
   assert.deepStrictEqual(cfg.migrations, {});
 });
 
+t.check('history.spark: un config de v1.0.0 (sin la clave) sale con la grafica activada', () => {
+  for (const name of CON_FICHERO) {
+    install(name);
+    assert.deepStrictEqual({ ...config.load().history }, { enabled: true, days: 60, spark: true }, name);
+  }
+});
+
 t.check('showOnHover, hoverCloseDelayMs (y hoverMode) desaparecen de la configuracion en memoria', () => {
   for (const name of ['cuentas', 'sin-hover']) {
     install(name);

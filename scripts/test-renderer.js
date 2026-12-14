@@ -146,6 +146,11 @@ function loadCard({ noRaf = false, clock = false } = {}) {
   const document = {
     getElementById: (id) => byId[id] || null,
     createElement: (tag) => new FakeElement(tag),
+    createElementNS: (ns, tag) => {
+      const node = new FakeElement(tag);
+      node.namespaceURI = ns;
+      return node;
+    },
     querySelector: (selector) => body.querySelector(selector),
   };
   // requestAnimationFrame de mentira: las animaciones se quedan en cola hasta
@@ -1433,7 +1438,7 @@ function loadSettings({
   const ids = [
     'accounts', 'empty', 'status', 'refresh', 'fastRefresh', 'debug',
     'updateCheck', 'updateAutoDownload', 'updateInstallOnQuit', 'updateChannel',
-    'alertsEnabled', 'alertsWarning', 'launchAtLogin', 'launchAtLoginHint', 'historyEnabled', 'historyDays', 'historySize', 'historyClear', 'historyClearConfirm', 'historyClearCancel', 'checkNow', 'applyUpdate', 'versionInfo', 'updateStatus', 'add', 'save', 'cancel', 'reveal',
+    'alertsEnabled', 'alertsWarning', 'launchAtLogin', 'launchAtLoginHint', 'historyEnabled', 'historySpark', 'historyDays', 'historySize', 'historyClear', 'historyClearConfirm', 'historyClearCancel', 'checkNow', 'applyUpdate', 'versionInfo', 'updateStatus', 'add', 'save', 'cancel', 'reveal',
   ];
   const byId = {};
   for (const id of ids) {
@@ -1623,7 +1628,7 @@ t.check('historial en los ajustes: casilla, dias, tamano, se guarda y el HTML ex
   world.byId.historyDays.value = '30';
   await world.byId.save.listeners.click({});
   await settle();
-  assert.deepStrictEqual({ ...world.bridge.saved.general.history }, { enabled: false, days: 30 });
+  assert.deepStrictEqual({ ...world.bridge.saved.general.history }, { enabled: false, days: 30, spark: true });
   world.byId.historyDays.value = '';
   await world.byId.save.listeners.click({});
   await settle();
@@ -1636,7 +1641,7 @@ t.check('historial en los ajustes: casilla, dias, tamano, se guarda y el HTML ex
   const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'settings.html'), 'utf8');
   assert.ok(/Historial/.test(html) && /Guardar el historial de consumo en este equipo/.test(html), 'la casilla');
   assert.ok(/Se guarda solo en tu equipo; no se envía a ningún sitio\./.test(html), 'la frase de privacidad');
-  for (const id of ['historyEnabled', 'historyDays', 'historySize', 'historyClear', 'historyClearConfirm', 'historyClearCancel']) {
+  for (const id of ['historyEnabled', 'historySpark', 'historyDays', 'historySize', 'historyClear', 'historyClearConfirm', 'historyClearCancel']) {
     assert.ok(new RegExp(`id="${id}"`).test(html), id);
   }
   assert.ok(/id="historyDays"[^>]*min="7"[^>]*max="365"/.test(html), 'dias entre 7 y 365');
@@ -2254,6 +2259,85 @@ t.check('el CSS: foco visible por teclado en los botones y texto solo para lecto
 t.check('el renderer no usa innerHTML', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'card.js'), 'utf8');
   assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML/.test(js));
+});
+
+/* ------------------------------------- grafica de 24 h (S3b) */
+
+t.section('grafica de 24 h (S3b):');
+
+const conSerie = (spark, tone = 'warning') => [
+  ariaProvider({ metrics: [{ label: 'ventana 5 h', value: '42% usado', pct: 0.42, tone, ...(spark ? { spark } : {}) }] }),
+];
+const sparkDe = (world) => findAll(world.byId.rows, 'svg');
+
+t.check('la ventana con serie lleva un svg con una polyline con los puntos correctos', () => {
+  const world = loadCard();
+  world.render(basePayload(conSerie([0, 50, 100, 25])));
+  const svgs = sparkDe(world);
+  assert.strictEqual(svgs.length, 1);
+  const svg = svgs[0];
+  assert.strictEqual(svg.namespaceURI, 'http://www.w3.org/2000/svg');
+  assert.ok(svg.classList.contains('spark') && svg.classList.contains('warning'), 'clase con el tono');
+  assert.strictEqual(svg.getAttribute('viewBox'), '0 0 100 14');
+  assert.strictEqual(svg.getAttribute('preserveAspectRatio'), 'none');
+  const line = svg.querySelector('polyline');
+  assert.ok(line, 'hay polyline');
+  assert.strictEqual(line.getAttribute('fill'), 'none');
+  // x reparte 0..100 entre 4 puntos; y: 0 % abajo (13), 100 % arriba (1).
+  assert.strictEqual(line.getAttribute('points'), '0,13 33.33,7 66.67,1 100,10');
+});
+
+t.check('la grafica va dentro de su metrica, despues de la barra', () => {
+  const world = loadCard();
+  world.render(basePayload(conSerie([10, 20, 30])));
+  const metric = metricsOf(findAll(world.byId.rows, '.row')[0])[0];
+  const kinds = metric.children.map((c) => c.className.split(' ')[0] || c.tagName);
+  assert.ok(kinds.indexOf('bar') >= 0 && kinds.indexOf('spark') > kinds.indexOf('bar'), kinds.join(','));
+});
+
+t.check('sin serie no hay svg (y con menos de 3 puntos tampoco)', () => {
+  const world = loadCard();
+  world.render(basePayload(conSerie(null)));
+  assert.strictEqual(sparkDe(world).length, 0);
+  world.render(basePayload(conSerie([10, 20])));
+  assert.strictEqual(sparkDe(world).length, 0);
+  world.render(basePayload(conSerie('basura')));
+  assert.strictEqual(sparkDe(world).length, 0);
+});
+
+t.check('el svg es decorativo: aria-hidden, sin foco ni role', () => {
+  const world = loadCard();
+  world.render(basePayload(conSerie([10, 20, 30])));
+  const svg = sparkDe(world)[0];
+  assert.strictEqual(svg.getAttribute('aria-hidden'), 'true');
+  assert.strictEqual(svg.getAttribute('focusable'), 'false');
+  assert.strictEqual(svg.getAttribute('role'), null);
+  // La barra sigue siendo el progressbar con su valor.
+  const bar = metricsOf(findAll(world.byId.rows, '.row')[0])[0].querySelector('.bar');
+  assert.strictEqual(bar.getAttribute('role'), 'progressbar');
+});
+
+t.check('valores fuera de 0-100 o no numericos no rompen los puntos', () => {
+  const world = loadCard();
+  world.render(basePayload(conSerie([-20, 'x', 150, 50, 50])));
+  const pts = sparkDe(world)[0].querySelector('polyline').getAttribute('points');
+  assert.ok(!/NaN|undefined/.test(pts), pts);
+  assert.strictEqual(pts.split(' ').length, 4, 'se descarta lo no numerico');
+});
+
+t.check('la grafica no se anima y respeta prefers-reduced-motion en el CSS', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'card.css'), 'utf8');
+  assert.ok(/\.spark\s*\{[^}]*height:\s*14px/.test(css), '14 px de alto');
+  assert.ok(!/\.spark[^{]*\{[^}]*(animation|transition)/.test(css), 'sin animacion en .spark');
+  assert.ok(/\.spark polyline\s*\{[^}]*fill:\s*none/.test(css) || /\.spark polyline\s*\{[^}]*stroke/.test(css));
+});
+
+t.check('settings: la casilla de la grafica existe y se manda en history.spark', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'settings.html'), 'utf8');
+  assert.ok(/id="historySpark"/.test(html));
+  assert.ok(html.includes('Mostrar gráfica de las últimas 24 h en la tarjeta'));
+  const js = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'settings.js'), 'utf8');
+  assert.ok(/historySpark/.test(js) && /spark:/.test(js));
 });
 
 t.finish('OK: el renderer pasa');

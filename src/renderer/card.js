@@ -613,6 +613,39 @@ function deltaBadge(rate) {
   return badge;
 }
 
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const SPARK_H = 14;
+
+/**
+ * Grafica de las ultimas 24 h de una ventana (serie 0-100 que manda main desde
+ * el historial). Decorativa: el valor ya lo lee la barra, asi que va con
+ * aria-hidden. Sin serie util (menos de 3 puntos numericos) no hay nada.
+ * El trazo toma el color del tono por CSS (`.spark.<tono>`); no se anima.
+ */
+function sparkline(series, tone) {
+  if (!Array.isArray(series) || typeof document.createElementNS !== 'function') return null;
+  const values = series.filter((v) => typeof v === 'number' && Number.isFinite(v)).map((v) => Math.min(100, Math.max(0, v)));
+  if (values.length < 3) return null;
+  const round = (n) => String(Math.round(n * 100) / 100);
+  const points = values
+    .map((v, i) => `${round((i * 100) / (values.length - 1))},${round(SPARK_H - 1 - (v / 100) * (SPARK_H - 2))}`)
+    .join(' ');
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  // classList y no className: en un SVG real className es de solo lectura.
+  svg.classList.add('spark');
+  svg.classList.add(tone);
+  svg.setAttribute('viewBox', `0 0 100 ${SPARK_H}`);
+  svg.setAttribute('preserveAspectRatio', 'none');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  const line = document.createElementNS(SVG_NS, 'polyline');
+  line.setAttribute('points', points);
+  line.setAttribute('fill', 'none');
+  line.setAttribute('vector-effect', 'non-scaling-stroke');
+  svg.appendChild(line);
+  return svg;
+}
+
 /** Escribe el texto solo si cambia: en una region aria-live, reescribir lo mismo hace hablar al lector. */
 function setTextIfChanged(node, text) {
   if (node && node.textContent !== text) node.textContent = text;
@@ -800,6 +833,8 @@ function render(payload, previous) {
           }
           bar.appendChild(fill);
           item.appendChild(bar);
+          const spark = sparkline(metric.spark, metric.tone || 'neutral');
+          if (spark) item.appendChild(spark);
         } else {
           item.classList.add('plain');
         }

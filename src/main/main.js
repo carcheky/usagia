@@ -21,7 +21,8 @@ const instances = require('./instances');
 const settings = require('./settings');
 const availability = require('./availability');
 const { createAlerts } = require('./alerts');
-const { createHistory } = require('./history');
+const { createHistory, windowIds } = require('./history');
+const { sparkMap } = require('./spark');
 const freshness = require('./freshness');
 const tooltip = require('./tooltip');
 const updates = require('./updates');
@@ -689,6 +690,7 @@ const usageHistory = createHistory({
 
 /** Guarda lo que haya cambiado tras un refresco. Recorre orderedResults(); un fallo no tumba el refresco. */
 function recordHistory() {
+  sparkCache = null;
   // Las vistas previas no escriben en el historial de verdad.
   if (isPreviewMode()) return;
   try {
@@ -696,6 +698,38 @@ function recordHistory() {
   } catch (err) {
     console.log(`[usagia] no se pudo guardar el historial: ${err.message}`);
   }
+}
+
+// Grafica de 24 h de la tarjeta (S3b): las series salen del historial y se
+// calculan UNA vez por refresco (no en cada broadcast, que son varios por
+// segundo con el panel abierto). Se invalida al escribir o borrar historial.
+const SPARK_HOURS = 24;
+let sparkCache = null;
+
+/** `Map` clave `${id}|${ventana}` -> serie, o null si no toca mostrar grafica (historial o `spark` apagados). */
+function sparkSeriesMap() {
+  const settings = config.load().history;
+  if (!settings.enabled || !settings.spark) return null;
+  if (sparkCache) return sparkCache;
+  try {
+    const t = Date.now();
+    sparkCache = sparkMap(usageHistory.read({ sinceMs: t - SPARK_HOURS * 3600000 }), { now: t, hours: SPARK_HOURS });
+  } catch (err) {
+    console.log(`[usagia] no se pudo leer el historial para la grafica: ${err.message}`);
+    sparkCache = new Map();
+  }
+  return sparkCache;
+}
+
+/** Las metricas del resultado, y a las que tienen serie se les anade `spark` (copia: no se toca el resultado). */
+function withSparks(id, result, sparks) {
+  const metrics = result?.metrics || [];
+  if (!sparks || !sparks.size || result?.status !== 'ok') return metrics;
+  const ids = windowIds(metrics);
+  return metrics.map((metric, i) => {
+    const series = ids[i] === null ? undefined : sparks.get(`${id}|${ids[i]}`);
+    return series ? { ...metric, spark: series } : metric;
+  });
 }
 
 const HISTORY_PRUNE_EVERY_MS = 24 * 60 * 60 * 1000;
@@ -1143,6 +1177,7 @@ function cardMaxHeight() {
  * hacia que la captura saliera con "actualizando..." en vez de los datos.
  */
 function broadcast(force = false) {
+  const sparks = sparkSeriesMap();
   const payload = {
     updatedAt: state.updatedAt,
     refreshing: state.refreshing,
@@ -1182,7 +1217,7 @@ function broadcast(force = false) {
       // consulta: una ventana larga agotada tiene que salir en rojo, y una
       // de 5 h (que se repone en un rato) en amarillo.
       tone: result?.status === 'ok' ? availability.providerTone(result) : 'neutral',
-      metrics: result?.metrics || [],
+      metrics: withSparks(instance.id, result, sparks),
       note: result?.note || '',
       error: result?.error || '',
       source: result?.source || '',
@@ -1646,7 +1681,10 @@ app.whenReady().then(async () => {
     switchChannel: (channel) => switchUpdateChannel(channel),
     // Historial de consumo: tamano y «Borrar historial».
     historySize: () => usageHistory.size(),
-    historyClear: () => usageHistory.clear(),
+    historyClear: () => {
+      sparkCache = null;
+      return usageHistory.clear();
+    },
   });
 
   // Modo vista previa: abre la tarjeta con datos reales, fija en pantalla.
