@@ -7,6 +7,7 @@
 // va delante, que pasa sin porcentajes...).
 
 const { countingMetrics } = require('./availability');
+const { redact, maskLabel } = require('./report');
 
 /** Linea corta para el menu contextual de la bandeja. */
 function shortSummary(result) {
@@ -62,4 +63,27 @@ function primarySummary(result) {
   return `${worst.value} · ${worst.label}`;
 }
 
-module.exports = { shortSummary, primarySummary };
+/**
+ * Texto plano para «Copiar resumen»: una linea por cuenta con lo que queda por
+ * ventana («Claude: 5 h 75 % usado · semanal 52 % usado»). Las etiquetas pasan
+ * por `maskLabel` (pueden ser correos) y todo el texto por `redact`.
+ * @param {Array<{instance: {label?: string}, result: object}>} entries
+ * @returns {string}
+ */
+function fullSummary(entries) {
+  const lines = (Array.isArray(entries) ? entries : []).map(({ instance, result }) => {
+    const label = maskLabel(instance && instance.label) || '(sin nombre)';
+    let body;
+    const metrics = result && result.status === 'ok' ? countingMetrics(result.metrics || []) : [];
+    if (result && result.status === 'ok' && result.headline) body = result.headline;
+    else if (metrics.length) {
+      body = metrics
+        .map((m) => `${m.label} ${m.value}${typeof m.pct === 'number' ? ' usado' : ''}`)
+        .join(' · ');
+    } else body = shortSummary(result);
+    return `${label}: ${body}`;
+  });
+  return redact(lines.join('\n'));
+}
+
+module.exports = { shortSummary, primarySummary, fullSummary };

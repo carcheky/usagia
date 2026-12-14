@@ -1507,6 +1507,34 @@ t.check('settings: generalPatch ignora launchAtLogin (vive en el registro, no en
   assert.deepStrictEqual(settings.generalPatch({ launchAtLogin: true }), {});
   assert.strictEqual('launchAtLogin' in config.load(), false);
 });
+t.section('resumen completo (fullSummary, «Copiar resumen»):');
+
+t.check('fullSummary: una linea por cuenta con lo que queda por ventana', () => {
+  const text = summary.fullSummary([
+    { instance: { label: 'Claude (cuenta)' }, result: { status: 'ok', metrics: [{ label: '5 h', value: '75 %', pct: 0.75 }, { label: 'semanal', value: '52 %', pct: 0.52 }] } },
+    { instance: { label: 'Otra' }, result: { status: 'unconfigured' } },
+    { instance: { label: 'Saldo' }, result: { status: 'ok', metrics: [{ label: 'saldo', value: '$5', pct: null }] } },
+  ]);
+  assert.deepStrictEqual(text.split('\n'), [
+    'Claude (cuenta): 5 h 75 % usado · semanal 52 % usado',
+    'Otra: sin credencial',
+    'Saldo: saldo $5',
+  ]);
+});
+
+t.check('fullSummary: etiquetas con correo enmascaradas y todo redactado', () => {
+  const text = summary.fullSummary([
+    { instance: { label: 'carlos@ejemplo.com' }, result: { status: 'ok', metrics: [{ label: '5 h', value: '1 %', pct: 0.01 }] } },
+    { instance: { label: 'K' }, result: { status: 'ok', headline: 'tok sk-ant-oat01-SecretoSecretoSecreto123' } },
+  ]);
+  assert.ok(!text.includes('carlos@'), text);
+  assert.ok(text.includes('c***@ejemplo.com'), text);
+  assert.ok(!text.includes('SecretoSecreto'), text);
+});
+
+t.check('fullSummary: sin cuentas, texto vacio', () => {
+  assert.strictEqual(summary.fullSummary([]), '');
+});
 t.finish('OK: los modulos locales pasan', () => {
   t.restoreFetch();
   t.removeDir(home);
