@@ -139,10 +139,17 @@ function failMarkerPath(userDataDir, version) {
 }
 
 /** ¿Falló ya la instalación de esta versión? */
+const FAIL_MARKER_TTL_MS = 24 * 60 * 60 * 1000; // cuanto vive el marcador antes de otro intento
 function hasFailed(userDataDir, version, opts = {}) {
-  const { fsImpl = fs } = opts;
+  const { fsImpl = fs, now = Date.now(), maxAgeMs = FAIL_MARKER_TTL_MS } = opts;
   try {
-    return fsImpl.existsSync(failMarkerPath(userDataDir, version));
+    const marker = failMarkerPath(userDataDir, version);
+    if (!fsImpl.existsSync(marker)) return false;
+    // Un fallo suelto (p. ej. la carrera con el .exe aun abierto, codigo 2) no
+    // puede vetar la version para siempre: el marcador caduca y se reintenta
+    // como mucho una vez cada TTL, asi que tampoco hay bucle.
+    const age = now - fsImpl.statSync(marker).mtimeMs;
+    return !(age > maxAgeMs);
   } catch {
     return false;
   }
