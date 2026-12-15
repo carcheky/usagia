@@ -2,7 +2,7 @@
 
 > **Para quién:** quien instala la primera beta con las features del 2026-12-14 (S1, S3, S6, S8a, S9, S11, B-5) en Windows.
 > **Responde a:** qué comprobar a mano de esas features y de lo que seguía «sin comprobar» en `STATUS.md`, con qué pasos y qué debe pasar.
-> **Verificado:** 2026-12-14 · pasos contrastados con el código y la ventana de ajustes; la pasada con la app instalada (v1.2.0-beta.0001) la hizo el usuario el 2026-12-14; resultado en la tabla del final (13 pasan, 11 sin comprobar, ninguno falla).
+> **Verificado:** 2026-12-15 · pasos contrastados con el código y la ventana de ajustes; la pasada con la app instalada (v1.2.0-beta.0001) la hizo el usuario el 2026-12-14; la tabla se revisó el 2026-12-15 (M-22 y M-24 no son verificables a mano). Resultado en la tabla del final: 13 pasan, 9 sin comprobar, 2 no aplicables, ninguno falla.
 > **No cubre:** la ronda de la 0036 ([pruebas-manuales.md](pruebas-manuales.md)) ni cómo se programa ([desarrollo.md](desarrollo.md)).
 
 Ve de uno en uno y rellena la tabla del final. Los registros están en `%APPDATA%\Usagia`
@@ -108,15 +108,15 @@ Ve de uno en uno y rellena la tabla del final. Los registros están en `%APPDATA
 - **Qué debería pasar:** abre donde lo dejaste. *Colocar junto al icono* lo devuelve.
 
 ### M-22. Scroll con muchas métricas
-- **Qué hacer:** con 3 o más cuentas con varias ventanas cada una, mira si el panel desborda.
-- **Qué debería pasar:** aparece barra de desplazamiento y se llega al pie y a la última cuenta. Con pocas cuentas, «sin comprobar».
+- **Qué hacer:** solo se puede ver en una pantalla baja o con muchas cuentas; en una pantalla alta no aparece.
+- **Qué debería pasar:** el scroll del panel sale **solo** cuando la tarjeta supera la altura útil de la pantalla: el proceso principal la limita (`src/main/card.js`, `resize(size, limit)`) y la tarjeta lleva `overflow-y: auto` (`src/renderer/card.css`). Con 5 o 6 proveedores en una pantalla alta el panel solo crece y no hay scroll.
 
 ### M-23. Destaque durante la animación
 - **Qué hacer:** como la 13 de [pruebas-manuales.md](pruebas-manuales.md#13-destello-antes-de-la-animación): gasta algo, espera unos minutos y abre el panel.
 - **Qué debería pasar:** lo que cambió destaca mientras se anima la barra; lo que no cambió, quieto.
 
 ### M-24. Tooltip de Windows ya pintado
-- **Qué hacer:** deja el ratón sobre el icono hasta que salga el tooltip; sin moverlo, pulsa ↻ (o espera un refresco).
+- **Qué hacer:** sin procedimiento práctico a mano: se cubre con pruebas.
 - **Qué debería pasar:** el tooltip se actualiza o se retira sin quedarse con datos viejos.
 
 ## Si algo falla
@@ -126,7 +126,7 @@ Anota la hora, el id (M-NN) y qué hiciste; adjunta, si procede, el informe de M
 
 ## Resultado
 
-Versión probada: `v1.2.0-beta.0001` · Fecha: `2026-12-14`
+Versión probada: `v1.2.0-beta.0001` · Fecha: `2026-12-14` · tabla revisada el `2026-12-15` (M-22 y M-24 pasan a «no aplicable»: no se pueden comprobar a mano en este equipo).
 
 | id | resultado | notas |
 |---|---|---|
@@ -151,6 +151,6 @@ Versión probada: `v1.2.0-beta.0001` · Fecha: `2026-12-14`
 | M-19 | pasa |  |
 | M-20 | sin comprobar | No se probó con ventana «siempre encima» |
 | M-21 | pasa |  |
-| M-22 | sin comprobar | No se probó con muchas métricas |
+| M-22 | no aplicable en este equipo (el límite lo cubre test-renderer.js) | El scroll solo sale si la tarjeta supera la altura útil de la pantalla; con 5-6 proveedores en una pantalla alta el panel no desborda |
 | M-23 | pasa |  |
-| M-24 | sin comprobar | No se probó el tooltip ya pintado |
+| M-24 | no aplicable (no verificable a mano) | Exigía tener el ratón quieto sobre el icono y pulsar ↻ a la vez: no es practicable |

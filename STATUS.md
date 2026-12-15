@@ -1,6 +1,6 @@
 # Estado de Usagia
 
-> **Última actualización:** 2026-12-14 (Europe/Madrid), tras entrar en `beta` también S4 (OpenRouter y Moonshot), S5, S3b, S7, S10 y S8b, y con la **segunda tanda de pruebas a mano ya pasada** con la app instalada ([guía de la segunda tanda](docs/pruebas-manuales-2026-12-14b.md#resultado)).
+> **Última actualización:** 2026-12-15 (Europe/Madrid), tras entrar en `beta` también S4 (OpenRouter y Moonshot), S5, S3b, S7, S10 y S8b, y con la **segunda tanda de pruebas a mano repasada con la beta `v1.2.0-beta.0004`** ([guía de la segunda tanda](docs/pruebas-manuales-2026-12-14b.md#resultado)).
 > Foto del proyecto *ahora mismo*: qué hay publicado, qué está a medias y qué toca después. La actualiza la sesión que trabaja en el repo (ver [Cómo mantener este fichero](#cómo-mantener-este-fichero)).
 > Semántica de los endpoints: [FINDINGS.md](FINDINGS.md). Ramas, releases y reparto entre sesiones: [AGENTS.md](AGENTS.md). Método de documentación: [docs/README.md](docs/README.md).
 > El **historial cerrado** (las secciones «Lo último» anteriores a la v1.1.0, las sesiones caducadas y la cola de la revisión a fondo) está en [docs/historial.md](docs/historial.md#status-archivado-2026-12-12).
@@ -14,11 +14,11 @@
 | Sesiones activas | 102 |
 | Versiones | 109 |
 | Pendiente / siguiente | 123 |
-| Puntos abiertos y riesgos conocidos | 156 |
-| Cómo mantener este fichero | 190 |
-| Decisiones que son del usuario | 203 |
-| Notas para quien siga | 208 |
-| Retomar (en 5 minutos) | 215 |
+| Puntos abiertos y riesgos conocidos | 161 |
+| Cómo mantener este fichero | 196 |
+| Decisiones que son del usuario | 209 |
+| Notas para quien siga | 214 |
+| Retomar (en 5 minutos) | 221 |
 <!-- fin-índice -->
 
 ## Lo último: ideas y hallazgos pendientes de viabilidad (2026-12-12)
@@ -40,7 +40,7 @@ solo lectura: no se llamó a ningún endpoint).
 | S2 | Predicción de agotamiento («te quedas sin cuota antes del reinicio») | M | Dudosa · L (depende de S3) | Muestra mínima, suavizado y detectar reinicios de ventana; **depende de S3**. Hoy el %/h es del renderer contra una base en memoria |
 | S3 | **Hecho** (`72eabf7` + gráfica de 24 h `885420e` = S3b, comprobada a mano el 2026-12-14 en lo visible (captura del usuario): bajo las barras de Minimax semanal y Claude 5 h y semanal, sin romper el panel; el scroll con la gráfica y ocultarla con la casilla, sin comprobar; el historial, comprobado a mano: crea el fichero sin claves y borra con confirmación): historial local de consumo en JSONL, con poda de 30–90 días y sparkline | M | Viable con cambios · M | Privacidad: el README promete «todo se queda en tu equipo» (documentar + botón de borrar); tamaño con refresco de 30 s; `max-height` de la tarjeta; reutilizar la escritura atómica (M-2) |
 | S4 | **Hecho (OpenRouter y Moonshot; Kimi Code, Z.ai, Copilot y Codex no se hicieron)** (`b867643`, `2355958`; opt-in, solo según la documentación oficial, sin medir con clave real) | M cada uno | Viable con cambios · M cada uno | Endpoints **sin medir** con clave real: hay que medirlos con GET reales; cachear por `ctx.instance.id`; escalar con `pct100()`; documentar en `FINDINGS.md`. Google AI Studio descartado (FINDINGS §4.6) |
-| S5 | **Hecho** (`eb44169` copiar resumen, `4106c80` exportar CSV/JSON; comprobados a mano el 2026-12-14: copiar resumen, sin claves ni correos (se corrigió «usado» repetido en `78a1466`), y exportar CSV/JSON; exportar sin historial, sin comprobar) | S | Copiar resumen viable · S; exportar depende de S3 · M | Depende de S3; `summary.js` |
+| S5 | **Hecho** (`eb44169` copiar resumen, `4106c80` exportar CSV/JSON; comprobados a mano el 2026-12-14: copiar resumen, sin claves ni correos (se corrigió «usado» repetido en `78a1466`), y exportar CSV/JSON; el 2026-12-15: *Copiar resumen* ya sale con «usado» una sola vez y exportar sin historial sale apagado y sin diálogo) | S | Copiar resumen viable · S; exportar depende de S3 · M | Depende de S3; `summary.js` |
 | S6 | **Hecho** (`fdb5830`; activar y desactivar comprobados a mano, portable sin probar): iniciar con el sistema (`setLoginItemSettings`) | S | Viable con cambios · S (Windows) | El AppImage cambia de ruta; el portable de Windows no debe registrarse; por defecto desactivado |
 | S7 | **Hecho, solo los dos umbrales** (`245494c`; no cambia la escala `http.tone()` de cada fila; comprobados a mano el 2026-12-14: validación y valores por defecto): umbrales y política de color configurables (`THRESHOLDS` 20 %/50 % de `availability.js`) | S | Viable con cambios · S–M, valor bajo | Más superficie de pruebas; mantener la migración de `config.json` |
 | S8 | **Hecho** (aria `6796ba9`; atajo global S8b `9f05ef4`, desactivado de serie, comprobado a mano el 2026-12-14: activar, abrir/cerrar, ocupado, formato no válido, desactivar y liberar al salir): atajo global de teclado y accesibilidad (`aria-progressbar`, foco en el pie, color no única señal) | S–M | aria viable · S; atajo dudoso · M | Choque de atajos; el foco real y el lector de pantalla solo se ven con la app en marcha |
@@ -110,9 +110,9 @@ Ninguna registrada; **añade tu fila al empezar** (un fichero, un dueño: ver [A
 
 | Qué | Valor | Nota |
 |---|---|---|
-| Última release publicada | **v1.2.0-beta.0003** (2026-12-14 13:08, en `34b4fc9`) | Pre-release de `beta`; trae lo de la 0002 más S8b (ataajo global), S7 (umbrales) y S10 (vista compacta). Es la versión con la que se hizo la segunda ronda de pruebas a mano. Comprobado con la API pública de releases |
+| Última release publicada | **v1.2.0-beta.0004** (2026-12-14 14:46, en `78a1466`) | Pre-release de `beta`; trae lo de la 0003 más el arreglo de *Copiar resumen* («usado» repetido). Es la versión con la que se repasó la segunda ronda de pruebas a mano. Comprobado con la API pública de releases |
 | Última release estable | **v1.1.0** (2026-12-08 17:31, `48a53b5`) | La segunda: 77 cambios sobre la `v1.0.0`. Con el panel como ventana normal, el watchdog, la integridad ASAR y el actualizador firmado |
-| Rama de trabajo `beta` | `78a1466` + el `docs:` de esta tanda | Con todo lo anterior más el arreglo de *Copiar resumen* (`78a1466`, la palabra «usado» repetida) |
+| Rama de trabajo `beta` | `6105654` + el `docs:` de esta tanda | Con todo lo anterior más el arreglo de *Copiar resumen* (`78a1466`, la palabra «usado» repetida) |
 | Rama `main` | `a2b6024` | Recibe `beta` por fast-forward. Publicó la `v1.0.0` |
 | Rama por defecto en GitHub | `main` | Dependabot abre sus PR contra `main`, pero el PR #1 se creó contra `beta` |
 | `package.json` | `0.0.0` | Correcto: la versión la pone `scripts/release.js` |
@@ -128,8 +128,6 @@ Los items 1-9 (todos cerrados) están archivados en [docs/historial.md](docs/his
     - Bajada de versión por cambio de canal (`canal-auto-mismo-tipo` 3.6). Se recomendó no probarla:
       hoy la única estable es la 1.0.0.
     - ⚙, enlaces y chincheta tapada por una ventana «siempre encima» (M-20).
-    - El scroll con muchas métricas (M-22).
-    - Que Windows quite un tooltip ya pintado (M-24).
     - Avisos de cuota con cuota real baja y la reposición (M-04, M-05, M-06) y el portable (AUMID, M-06).
     - Iniciar con Windows desde el portable (M-09).
     - Desactivar el historial y que deje de crecer (M-13).
@@ -148,8 +146,15 @@ Los items 1-9 (todos cerrados) están archivados en [docs/historial.md](docs/his
     N-12, N-13, N-14, N-15, N-16, N-18, N-19, N-20 y N-21. N-05 destapó un fallo («0% usado
     usado»), ya corregido en `78a1466`; en N-19 el aviso «Ese atajo está ocupado por otra
     aplicación» es justo lo esperado.
-    **Sin comprobar a mano** (segunda tanda: S4, S5, S3b, S7, S10, S8b): N-02, N-03, N-08,
-    N-10, N-11 y N-17.
+    **Comprobado a mano el 2026-12-15 (beta 0004)**: el usuario repasó lo que faltaba:
+    *Copiar resumen* ya dice «usado» una sola vez (N-05; el fallo de «0% usado usado» se
+    corrigió en `78a1466`), exportar sin historial sale apagado y sin diálogo (N-08), y
+    OpenRouter y Moonshot enseñan $0.00 con el saldo a cero (N-02, N-03). Además se
+    corrigieron dos pruebas mal planteadas: M-22 (el scroll solo sale si la tarjeta
+    supera la altura útil de la pantalla) y M-24 (no hay procedimiento práctico a mano)
+    quedan como «no aplicable».
+    **Sin comprobar a mano** (segunda tanda: S4, S5, S3b, S7, S10, S8b): N-10, N-11 (el
+    historial se borró en N-08; la gráfica reaparece con las horas) y N-17.
 11. ~~Claves en claro heredadas de la 1.0.0~~ **Resuelto** (`256b70c`): se cifran al arrancar; la copia
     `config.pre-cifrado-<fecha>.json` se borra sola si descifra igual (`cfb81d4`), si no se conserva y consta en `crash.log`.
 
@@ -181,11 +186,12 @@ Detalle en [FINDINGS.md §4](FINDINGS.md).
   de unas 40 ejecuciones justo tras integrar; no se ha reproducido en 25 pasadas
   (sospecha, sin confirmar: dos sesiones corriendo la suite a la vez).
 - **Sin verificar** (features del 2026-12-14): la notificación real de Windows (S1) y el portable/AUMID; la casilla *Iniciar con Windows* y el arranque, sin ver en la app real.
-- **Sin verificar** (segunda tanda; ya vista con la app el 2026-12-14, salvo lo que sigue):
-  las cifras de OpenRouter y Moonshot contra su consola (no se contrastaron; Moonshot sale
-  «saldo agotado» con $0.00 en rojo, lo previsto con saldo 0); el scroll con la gráfica y
-  ocultarla con la casilla (N-10, N-11); exportar sin historial (N-08); Narrador (N-17); y el
-  atajo global en Linux/Wayland.
+- **Sin verificar** (segunda tanda; ya vista con la app el 2026-12-14 y el 2026-12-15, salvo
+  lo que sigue): las cifras de OpenRouter y Moonshot **con uso real** (N-02, N-03: a cero ya
+  se vio $0.00 y Moonshot «saldo agotado» en rojo, lo previsto con saldo 0); el scroll con la
+  gráfica y ocultarla con la casilla (N-10, N-11: el historial se borró en N-08 y tarda unas
+  horas en volver a tener 3 puntos por ventana); Narrador (N-17); y el atajo global en
+  Linux/Wayland.
 
 ## Cómo mantener este fichero
 

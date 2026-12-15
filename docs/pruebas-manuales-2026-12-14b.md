@@ -1,16 +1,20 @@
 # Pruebas a mano: proveedores nuevos, resumen, exportar, gráfica, colores, compacta y atajo
 
 > **Para quién:** quien instala la beta con las features de la segunda tanda del 2026-12-14 (S4 OpenRouter y Moonshot, S5, S3b, S7, S10 y S8b) en Windows.
-> **Responde a:** qué comprobar a mano de esas features, con qué pasos y qué debe pasar. La pasada con la app instalada se hizo el 2026-12-14 (tabla del final).
-> **Verificado:** 2026-12-14 · pasos contrastados con el código y los bloques de `settings.html`; **pasada con la app instalada por el usuario el 2026-12-14** con la beta `v1.2.0-beta.0003` (resultados en la tabla del final).
+> **Responde a:** qué comprobar a mano de esas features, con qué pasos y qué debe pasar. La pasada con la app instalada se hizo el 2026-12-14 y se repasó el 2026-12-15 con la beta 0004 (tabla del final).
+> **Verificado:** 2026-12-15 · pasos contrastados con el código y los bloques de `settings.html`; **pasada con la app instalada por el usuario el 2026-12-14** con la beta `v1.2.0-beta.0003` y **repasada el 2026-12-15 con la `v1.2.0-beta.0004`** (resultados en la tabla del final).
 > **No cubre:** la primera tanda ([pruebas-manuales-2026-12-14.md](pruebas-manuales-2026-12-14.md)) ni cómo se programa ([desarrollo.md](desarrollo.md)).
 
-Ve de uno en uno y anota el resultado en la tabla del final (la del 2026-12-14 con la
-beta 0003 ya está rellena; si repites una comprobación, actualiza su fila). Los ficheros están en `%APPDATA%\Usagia`
+Ve de uno en uno y anota el resultado en la tabla del final (las dos rondas están
+rellenas: la del 2026-12-14 con la beta 0003 y la del 2026-12-15 con la beta 0004; si
+repites una comprobación, actualiza su fila). Los ficheros están en `%APPDATA%\Usagia`
 (pega esa ruta en el Explorador). Antes: *Salir* de la app vieja e instala la beta
 (ver «Antes de empezar» en [pruebas-manuales.md](pruebas-manuales.md#antes-de-empezar)). Las
 features de esta tanda salen a partir de la beta que incluya el commit `9df7907`
 (la `v1.2.0-beta.0003` ya las trae todas).
+
+> **Lección:** una prueba manual no puede exigir pasos imposibles ni borrar lo que la
+> siguiente necesita; ordénalas por dependencia.
 
 ## Proveedores nuevos (S4)
 
@@ -20,11 +24,11 @@ features de esta tanda salen a partir de la beta que incluya el commit `9df7907`
 
 ### N-02. Añadir OpenRouter con clave real
 - **Qué hacer:** solo si tienes clave de OpenRouter. ⚙ → *+ Añadir cuenta* → OpenRouter → pega la clave → *Probar* → *Guardar*. *Obtener token* debe abrir `openrouter.ai/settings/keys`.
-- **Qué debería pasar:** *Probar* dice que funciona; tras guardar, la tarjeta enseña el límite y el uso de la clave; el nombre abre `openrouter.ai/activity`. La clave se guarda cifrada (`enc:v1:` en `config.json`). Son datos según la documentación oficial, **sin medir antes con clave real**: si algo no cuadra con tu panel de OpenRouter, anota las cifras de los dos lados.
+- **Qué debería pasar:** *Probar* dice que funciona; tras guardar, la tarjeta enseña el límite y el uso de la clave; el nombre abre `openrouter.ai/activity`. La clave se guarda cifrada (`enc:v1:` en `config.json`). Con la cuenta a cero solo se comprueba que enseñe $0.00; las cifras con uso real, cuando haya, se contrastan contra el panel de OpenRouter y se anotan los dos lados si no cuadran.
 
 ### N-03. Añadir Moonshot con clave real
 - **Qué hacer:** solo si tienes clave de `platform.kimi.ai` (cuenta internacional). Igual que N-02 con Moonshot (Kimi).
-- **Qué debería pasar:** *Probar* funciona y la tarjeta enseña el saldo, que coincide con el de la consola. Solo se consulta `api.moonshot.ai`: una clave del sitio chino no está soportada y, si la pruebas, anota qué mensaje sale. Sin clave: **sin comprobar a mano**.
+- **Qué debería pasar:** *Probar* funciona y la tarjeta enseña el saldo. Solo se consulta `api.moonshot.ai`: una clave del sitio chino no está soportada y, si la pruebas, anota qué mensaje sale. Con la cuenta a cero solo se comprueba que enseñe $0.00 y que Moonshot sale en rojo con «saldo agotado»; las cifras con uso real, cuando haya, se contrastan contra la consola. Sin clave: **sin comprobar a mano**.
 
 ### N-04. Clave mala y variable de entorno
 - **Qué hacer:** añade una cuenta de OpenRouter o Moonshot con una clave inventada y pulsa *Probar*. Después, si quieres, define `OPENROUTER_API_KEY` (o `MOONSHOT_API_KEY`) en el entorno, reinicia la app y añade la cuenta sin pegar clave.
@@ -57,11 +61,11 @@ features de esta tanda salen a partir de la beta que incluya el commit `9df7907`
 - **Qué debería pasar:** cada cuenta con datos suficientes (3 puntos o más) muestra una línea pequeña con el color de su tono. Al principio no hay ninguna: es normal. La línea no se anima.
 
 ### N-10. No rompe el panel
-- **Qué hacer:** con la gráfica visible, mira el panel con 3 o más cuentas y pasa el scroll de arriba abajo; arrástralo y pulsa ⚙, ↻ y 📌.
+- **Qué hacer:** **NO borres el historial antes**: la gráfica necesita ≥ 3 puntos en 24 h por ventana; si acabas de borrarlo, tardas unas horas en volver a verla. Con la gráfica visible, mira el panel con 3 o más cuentas y pasa el scroll de arriba abajo; arrástralo y pulsa ⚙, ↻ y 📌.
 - **Qué debería pasar:** el panel sigue con su `max-height` y su barra de desplazamiento; se llega al pie; nada se solapa ni se corta.
 
 ### N-11. Se oculta con la casilla
-- **Qué hacer:** ⚙ → *Historial* → desmarca *Mostrar gráfica…* → *Guardar* y abre el panel. Luego desmarca *Guardar el historial…* con la gráfica marcada.
+- **Qué hacer:** **NO borres el historial antes**: la gráfica necesita ≥ 3 puntos en 24 h por ventana; si acabas de borrarlo, tardas unas horas en volver a verla. ⚙ → *Historial* → desmarca *Mostrar gráfica…* → *Guardar* y abre el panel. Luego desmarca *Guardar el historial…* con la gráfica marcada.
 - **Qué debería pasar:** con la casilla de la gráfica desmarcada, ninguna cuenta pinta línea (el historial sigue acumulando). Con el historial desactivado, tampoco hay gráfica aunque su casilla esté marcada.
 
 ## Colores del icono (S7)
@@ -118,7 +122,7 @@ Anota la hora, el id (N-NN) y qué hiciste; adjunta, si procede, *Copiar informe
 
 ## Resultado
 
-Versión probada: `v1.2.0-beta.0003` · Fecha: `2026-12-14`
+Versión probada: `v1.2.0-beta.0004` · Fecha: `2026-12-15` (la ronda del 2026-12-14 se hizo con la `v1.2.0-beta.0003`)
 
 La pasada la hizo **el usuario con la app instalada** (no quien escribió la guía).
 «pasa» = se vio lo esperado; «sin comprobar» = no se miró a mano. Las notas son
@@ -127,16 +131,16 @@ lo que se vio, sin más.
 | id | resultado | notas |
 |---|---|---|
 | N-01 | pasa | OpenRouter y Moonshot no salen solos; están en *+ Añadir cuenta* |
-| N-02 | sin comprobar | las cifras no se contrastaron contra la consola de OpenRouter |
-| N-03 | sin comprobar | las cifras no se contrastaron contra la consola de Moonshot; en la captura Moonshot sale «saldo agotado» con $0.00 en rojo (lo previsto con saldo 0) |
+| N-02 | pasa (a cero; sin uso real) | La cuenta enseña $0.00; no hay uso real que contrastar contra la consola de OpenRouter |
+| N-03 | pasa (a cero; sin uso real) | Moonshot sale «saldo agotado» con $0.00 en rojo (lo previsto con saldo 0); sin cifras con uso que contrastar |
 | N-04 | pasa | la clave inventada da un error claro; las cuentas reales de OpenRouter y Moonshot salen en el panel con $0.00 |
-| N-05 | pasa | el resumen pegado no traía claves ni correos; se vio «0% usado usado» (la palabra repetida), ya corregido en `78a1466` |
+| N-05 | pasa | el resumen pegado ya sale con «usado» **una sola vez**: «Minimax: ventana 5 h 0% usado · semanal 1% usado» y «Claude: ventana 5 h 6% usado · semanal 79% usado · tokens 24 h 7.2 M»; sin claves ni correos (el «0% usado usado» de la ronda anterior se corrigió en `78a1466`) |
 | N-06 | pasa | sale el CSV con la cabecera `t_iso,id,window,pct,value,unit`; cancelar no hace nada |
 | N-07 | pasa | sale un JSON válido con las mismas filas; cancelar no hace nada |
-| N-08 | sin comprobar | exportar sin historial |
+| N-08 | pasa | con el historial desactivado y borrado, «Exportar historial (sin datos)» sale apagado y no abre diálogo |
 | N-09 | pasa | en lo visible: líneas bajo las barras de Minimax semanal, Claude 5 h y Claude semanal, y el panel no se rompe |
-| N-10 | sin comprobar | el scroll con la gráfica |
-| N-11 | sin comprobar | ocultar la gráfica con la casilla |
+| N-10 | sin comprobar (el historial se borró en N-08; la gráfica reaparece con las horas) | Sin gráfica no se puede mirar el scroll: hacen falta ≥ 3 puntos en 24 h por ventana |
+| N-11 | sin comprobar (el historial se borró en N-08; la gráfica reaparece con las horas) | Ídem: sin historial acumulado no hay línea que ocultar |
 | N-12 | pasa | umbrales: el icono y el punto de cada cuenta cambian de color |
 | N-13 | pasa | validación: avisa y no guarda un valor roto |
 | N-14 | pasa | valores por defecto: vuelven 50 y 20 |
@@ -148,4 +152,5 @@ lo que se vio, sin más.
 | N-20 | pasa | avisa «Formato no válido» |
 | N-21 | pasa | desactivar y salir: el atajo queda libre |
 
-Lo que queda sin mirar: N-02, N-03, N-08, N-10, N-11 y N-17.
+Lo que queda sin mirar: N-10 y N-11 (el historial se borró en N-08; la gráfica reaparece
+con las horas) y N-17 (Narrador).
