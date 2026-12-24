@@ -8,52 +8,43 @@ description: Use when you need to know WHAT TO READ or WHERE TO WRITE documentat
 Este repo tiene **un índice** y **un método de carga selectiva**. La skill es solo el
 **disparador**: el contenido vive en los documentos, y aquí están los punteros.
 
-## 1. Antes de leer nada: la receta de la tarea
+## 1. Qué leer
 
-Abre `docs/README.md` (el índice, ~900 tokens) y busca tu tarea en la tabla de recetas de
-`docs/METODOLOGIA.md` §4. Cada fila dice **qué leer** y **qué no hace falta leer**.
+Busca tu tarea en `docs/recetas.md` (cada fila: qué leer y qué **no** hace falta). Si no
+sabes qué documento responde a qué, el índice es `docs/README.md`.
 
 ```
-docs/README.md          -> indice: que documento responde a que
-docs/METODOLOGIA.md §4  -> receta de tu tarea (leer / no leer)
+docs/recetas.md   -> receta de tu tarea (leer / no leer)
+docs/README.md    -> índice: qué documento responde a qué
 ```
 
-**No abras los cuatro documentos de la raíz** (`README`, `AGENTS`, `STATUS`, `FINDINGS`):
-cuestan ~22.000 tokens y la receta entera cuesta ~2.600.
+**No abras los documentos de la raíz enteros** (`README`, `STATUS`, `FINDINGS`): la receta
+dice qué sección.
 
 ## 2. Documentos largos: por secciones
 
-`STATUS.md` y `FINDINGS.md` llevan al principio una **tabla de secciones** (H2 → línea).
-Usa `read` con `offset`/`limit` sobre el rango que te interesa; no los leas enteros.
+`STATUS.md`, `FINDINGS.md` y `docs/historial.md` llevan al principio una **tabla de
+secciones** (H2 → línea). Usa `read` con `offset`/`limit` sobre el rango que te interesa.
 
 Si la tabla ha caducado (una sección nueva, una línea que se movió), se regenera con:
 
 ```powershell
 node scripts/docs-metrics.js --fix STATUS.md
 node scripts/docs-metrics.js --fix FINDINGS.md
+node scripts/docs-metrics.js --fix docs/historial.md
 ```
 
-## 3. Dónde escribir (un dato, un sitio)
+## 3. Dónde escribir
 
-| Qué es | Dónde |
-|---|---|
-| Estado **actual** del proyecto (publicado, a medias, pendiente) | `STATUS.md` (se **fusiona**, no se sobrescribe) |
-| Por qué se hizo algo ya cerrado | `docs/historial.md` (por secciones) |
-| Endpoint, credencial, semántica, cifras medidas | `FINDINGS.md` |
-| Regla de trabajo, ramas, releases, pruebas | `AGENTS.md` |
-| Uso de la app | `README.md` |
-| Decisión durable con alternativas descartadas | `docs/decisions/NNNN-*.md` (ADR) |
-| Método o procedimiento | `docs/*.md` |
-
-Un documento nuevo en `docs/` **tiene que enlazarse** desde `docs/README.md`: si no, la
-suite `scripts/test-docs.js` falla (es lo que lo hace invisible).
+Un dato, un sitio: la tabla está en `docs/METODOLOGIA.md` §5, y el formato de cada
+documento en §6. Un documento nuevo en `docs/` **se enlaza** desde `docs/README.md`: si no,
+`scripts/test-docs.js` falla.
 
 ## 4. Al terminar una tarea
 
 1. Escribe el hallazgo en su sitio, con **fecha** y **cómo se verificó**.
 2. Enlázalo desde el índice o desde el documento que ya lo cubre.
-3. `npm test` (incluye `scripts/test-docs.js`: enlaces, índice, cabeceras, tamaño y
-   cobertura de recetas).
+3. `npm test` (incluye `scripts/test-docs.js`).
 4. Commit `docs:`.
 
 ## 5. Medir el ahorro
@@ -62,11 +53,9 @@ suite `scripts/test-docs.js` falla (es lo que lo hace invisible).
 node scripts/docs-metrics.js
 ```
 
-Da los tokens por fichero, el ahorro por tarea, la media y el peor caso. No entra en
-`npm test` a propósito: depende del estado del proyecto, que cambia con cada sesión.
+No entra en `npm test` a propósito: depende del estado del proyecto, que cambia con cada sesión.
 
 ## 6. Lo que esta skill NO hace
 
 - No repite el método: si una regla está aquí y en `docs/METODOLOGIA.md`, es un defecto.
-- No es el índice: para saber qué documento leer, abre `docs/README.md`.
-- No sustituye a `STATUS.md`: el estado del proyecto es de ahí, no de aquí.
+- No es el índice ni las recetas ni el estado: son `docs/README.md`, `docs/recetas.md` y `STATUS.md`.

@@ -37,8 +37,25 @@ function refuse(channel, event) {
 function on(ipcMain, channel, fn) {
   ipcMain.on(channel, (event, ...args) => {
     if (!isTrusted(event)) return refuse(channel, event);
-    return fn(event, ...args);
+    return safely(`IPC ${channel}`, () => fn(event, ...args));
   });
+}
+
+/**
+ * Ejecuta un manejador sin dejar que su excepcion suba (acabaria en una
+ * excepcion sin capturar y en un relanzamiento completo de la app). Nunca se
+ * oculta: siempre queda anotada en crash.log.
+ */
+function safely(name, fn) {
+  const fail = (err) => require('./crash-log').note(`fallo en ${name}: ${(err && err.stack) || err}`);
+  try {
+    const out = fn();
+    if (out && typeof out.then === 'function') return out.catch(fail);
+    return out;
+  } catch (err) {
+    fail(err);
+    return undefined;
+  }
 }
 
 /** `ipcMain.handle` que responde `{ok:false}` a los emisores ajenos. */
@@ -60,4 +77,4 @@ function lockDown(win) {
   if (typeof contents.setWindowOpenHandler === 'function') contents.setWindowOpenHandler(() => ({ action: 'deny' }));
 }
 
-module.exports = { isTrusted, on, handle, lockDown };
+module.exports = { isTrusted, on, handle, lockDown, safely };

@@ -137,7 +137,7 @@ function loadCard({ noRaf = false, clock = false } = {}) {
   body.appendChild(card);
   const byId = {};
   const buttons = ['updateLink', 'gear', 'refresh', 'releases', 'pin'];
-  for (const id of ['rows', 'updated', 'hint', 'gear', 'refresh', 'releases', 'pin', 'updateBanner', 'updateText', 'updateLink']) {
+  for (const id of ['rows', 'updated', 'hint', 'status', 'gear', 'refresh', 'releases', 'pin', 'updateBanner', 'updateText', 'updateLink']) {
     const el = new FakeElement(buttons.includes(id) ? 'button' : 'div');
     el.id = id;
     byId[id] = el;
@@ -146,6 +146,11 @@ function loadCard({ noRaf = false, clock = false } = {}) {
   const document = {
     getElementById: (id) => byId[id] || null,
     createElement: (tag) => new FakeElement(tag),
+    createElementNS: (ns, tag) => {
+      const node = new FakeElement(tag);
+      node.namespaceURI = ns;
+      return node;
+    },
     querySelector: (selector) => body.querySelector(selector),
   };
   // requestAnimationFrame de mentira: las animaciones se quedan en cola hasta
@@ -1426,11 +1431,16 @@ function loadSettings({
   autoUpdate = { ok: true },
   catalog = [],
   accounts = [],
+  startup,
+
+  historyBytes = 0,
+  shortcutStatus,
+  saveResult = { ok: true, accounts: [] },
 } = {}) {
   const ids = [
     'accounts', 'empty', 'status', 'refresh', 'fastRefresh', 'debug',
     'updateCheck', 'updateAutoDownload', 'updateInstallOnQuit', 'updateChannel',
-    'checkNow', 'applyUpdate', 'versionInfo', 'updateStatus', 'add', 'save', 'cancel', 'reveal',
+    'alertsEnabled', 'alertsWarning', 'thresholdWarning', 'thresholdCritical', 'thresholdsReset', 'compact', 'launchAtLogin', 'launchAtLoginHint', 'historyEnabled', 'historySpark', 'historyDays', 'historySize', 'historyClear', 'historyClearConfirm', 'historyClearCancel', 'shortcutEnabled', 'shortcutAccelerator', 'shortcutStatus', 'checkNow', 'applyUpdate', 'versionInfo', 'updateStatus', 'add', 'save', 'cancel', 'reveal',
   ];
   const byId = {};
   for (const id of ids) {
@@ -1444,7 +1454,7 @@ function loadSettings({
     querySelector: () => null,
     querySelectorAll: () => [],
   };
-  const bridge = { saved: null, closed: 0, revealed: 0, checked: [] };
+  const bridge = { saved: null, closed: 0, revealed: 0, checked: [], historyCleared: 0 };
   const window = {
     usagiaSettings: {
       get: async () => ({
@@ -1462,12 +1472,19 @@ function loadSettings({
         },
         currentVersion: '0.0.0',
         autoUpdate,
+        ...(startup ? { startup } : {}),
         configPath: '/tmp/config.json',
         update,
+        historyBytes,
+        ...(shortcutStatus ? { shortcutStatus } : {}),
       }),
+      clearHistory: async () => {
+        bridge.historyCleared += 1;
+        return { ok: true, bytes: 0 };
+      },
       save: async (payload) => {
         bridge.saved = payload;
-        return { ok: true, accounts: [] };
+        return saveResult;
       },
       close: () => {
         bridge.closed += 1;
@@ -1551,6 +1568,224 @@ t.check('refresco rapido en los ajustes: se pinta, se guarda y vacio va como nul
   assert.ok(/Refresco rápido cada \(segundos\)/.test(html), 'la etiqueta');
   assert.ok(/id="fastRefresh"[^>]*min="15"/.test(html), 'el campo con su minimo');
   assert.ok(/doble clic en ↻ para activarlo/i.test(html), 'la ayuda');
+});
+
+t.check('avisos de cuota en los ajustes: se pintan, se guardan y la casilla amarilla sale apagada de serie', async () => {
+  const world = loadSettings();
+  await settle();
+  assert.strictEqual(world.byId.alertsEnabled.checked, true, 'activados de serie');
+  assert.strictEqual(world.byId.alertsWarning.checked, false, 'amarillo apagado de serie');
+  world.byId.alertsWarning.checked = true;
+  await world.byId.save.listeners.click({});
+  await settle();
+  assert.deepStrictEqual({ ...world.bridge.saved.general.alerts }, { enabled: true, warning: true });
+  const dado = loadSettings({ general: { alerts: { enabled: false, warning: true } } });
+  await settle();
+  assert.strictEqual(dado.byId.alertsEnabled.checked, false);
+  assert.strictEqual(dado.byId.alertsWarning.checked, true);
+  const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'settings.html'), 'utf8');
+  assert.ok(/id="alertsEnabled"/.test(html) && /Avisarme cuando una cuota esté a punto de agotarse/.test(html), 'la casilla');
+  assert.ok(/id="alertsWarning"/.test(html) && /también en amarillo/.test(html), 'la casilla amarilla');
+});
+
+t.section('ventana de configuracion (Colores del icono, S7):');
+
+t.check('colores del icono: los campos salen en % (50 y 20 de serie), se guardan como fraccion y el boton restaura', async () => {
+  const world = loadSettings();
+  await settle();
+  assert.strictEqual(world.byId.thresholdWarning.value, 50);
+  assert.strictEqual(world.byId.thresholdCritical.value, 20);
+  await world.byId.save.listeners.click({});
+  await settle();
+  assert.deepStrictEqual({ ...world.bridge.saved.general.thresholds }, { warning: 0.5, critical: 0.2 });
+  world.byId.thresholdWarning.value = '60';
+  world.byId.thresholdCritical.value = '35';
+  await world.byId.save.listeners.click({});
+  await settle();
+  assert.deepStrictEqual({ ...world.bridge.saved.general.thresholds }, { warning: 0.6, critical: 0.35 });
+  world.byId.thresholdsReset.listeners.click({});
+  assert.strictEqual(world.byId.thresholdWarning.value, 50);
+  assert.strictEqual(world.byId.thresholdCritical.value, 20);
+  const dado = loadSettings({ general: { thresholds: { warning: 0.7, critical: 0.35 } } });
+  await settle();
+  assert.strictEqual(dado.byId.thresholdWarning.value, 70);
+  assert.strictEqual(dado.byId.thresholdCritical.value, 35);
+});
+
+t.check('colores del icono: un par invalido no se guarda y la propia ventana dice por que', async () => {
+  const mal = [
+    ['30', '30', /menor/i],
+    ['20', '40', /menor/i],
+    ['40', '38', /5/],
+    ['99', '20', /entre 5 y 95/i],
+    ['50', '2', /entre 5 y 95/i],
+    ['', '20', /n[uú]mero|vac/i],
+    ['abc', '20', /n[uú]mero|vac/i],
+  ];
+  for (const [warning, critical, mensaje] of mal) {
+    const world = loadSettings();
+    await settle();
+    world.byId.thresholdWarning.value = warning;
+    world.byId.thresholdCritical.value = critical;
+    await world.byId.save.listeners.click({});
+    await settle();
+    assert.strictEqual(world.bridge.saved, null, `${warning}/${critical}: no se manda nada`);
+    assert.ok(/error/.test(world.byId.status.className), `${warning}/${critical}: ${world.byId.status.className}`);
+    assert.ok(mensaje.test(world.byId.status.textContent), `${warning}/${critical}: ${world.byId.status.textContent}`);
+  }
+  // Corregido el par, se guarda.
+  const world = loadSettings();
+  await settle();
+  world.byId.thresholdCritical.value = '60';
+  await world.byId.save.listeners.click({});
+  await settle();
+  assert.strictEqual(world.bridge.saved, null);
+  world.byId.thresholdCritical.value = '25';
+  await world.byId.save.listeners.click({});
+  await settle();
+  assert.deepStrictEqual({ ...world.bridge.saved.general.thresholds }, { warning: 0.5, critical: 0.25 });
+});
+
+t.check('colores del icono: el HTML tiene el bloque, los campos 5-95 y «Valores por defecto»', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'settings.html'), 'utf8');
+  assert.ok(/<h2>Colores del icono<\/h2>/.test(html));
+  assert.ok(/id="thresholdWarning"[^>]*min="5"[^>]*max="95"/.test(html), 'amarillo entre 5 y 95');
+  assert.ok(/id="thresholdCritical"[^>]*min="5"[^>]*max="95"/.test(html), 'rojo entre 5 y 95');
+  assert.ok(/id="thresholdsReset"[^>]*>\s*Valores por defecto/.test(html), 'boton de restaurar');
+  assert.ok(/solo el icono|solo cambia/i.test(html), 'dice que no cambia el color de las barras');
+});
+
+t.section('ventana de configuracion (Vista compacta, S10):');
+
+t.check('vista compacta: casilla apagada de serie, se pinta, se guarda y el HTML la tiene', async () => {
+  const world = loadSettings();
+  await settle();
+  assert.strictEqual(world.byId.compact.checked, false);
+  world.byId.compact.checked = true;
+  await world.byId.save.listeners.click({});
+  await settle();
+  assert.strictEqual(world.bridge.saved.general.compact, true);
+  const dado = loadSettings({ general: { compact: true } });
+  await settle();
+  assert.strictEqual(dado.byId.compact.checked, true);
+  const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'settings.html'), 'utf8');
+  assert.ok(/id="compact"/.test(html) && /Vista compacta/.test(html));
+  assert.ok(!/id="compact"[^>]*checked/.test(html), 'sin checked en el HTML');
+});
+
+t.section('ventana de configuracion (Sistema: iniciar con Windows, S6):');
+
+t.check('iniciar con Windows: casilla apagada de serie, se pinta con el registro y se manda al guardar', async () => {
+  const world = loadSettings({ startup: { available: true, reason: '' } });
+  await settle();
+  assert.strictEqual(world.byId.launchAtLogin.checked, false, 'desactivada por defecto');
+  assert.strictEqual(world.byId.launchAtLogin.disabled, false);
+  world.byId.launchAtLogin.checked = true;
+  await world.byId.save.listeners.click({});
+  await settle();
+  assert.strictEqual(world.bridge.saved.general.launchAtLogin, true);
+  const dado = loadSettings({ general: { launchAtLogin: true }, startup: { available: true, reason: '' } });
+  await settle();
+  assert.strictEqual(dado.byId.launchAtLogin.checked, true, 'refleja el registro');
+});
+
+t.check('iniciar con Windows: fuera de Windows empaquetado la casilla se deshabilita con una nota y no se manda', async () => {
+  const world = loadSettings({ general: { launchAtLogin: false }, startup: { available: false, reason: 'solo en la app instalada' } });
+  await settle();
+  assert.strictEqual(world.byId.launchAtLogin.disabled, true);
+  assert.strictEqual(world.byId.launchAtLogin.checked, false);
+  assert.ok(/solo en la app instalada/.test(world.byId.launchAtLoginHint.textContent), world.byId.launchAtLoginHint.textContent);
+  await world.byId.save.listeners.click({});
+  await settle();
+  assert.ok(!('launchAtLogin' in world.bridge.saved.general), 'no se manda lo que no se puede cambiar');
+});
+
+t.check('iniciar con Windows: el HTML tiene el bloque Sistema con su casilla', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'settings.html'), 'utf8');
+  assert.ok(/<h2>Sistema<\/h2>/.test(html) && /id="launchAtLogin"/.test(html) && /id="launchAtLoginHint"/.test(html));
+  assert.ok(!/id="launchAtLogin"[^>]*checked/.test(html), 'sin checked en el HTML');
+});
+
+t.check('historial en los ajustes: casilla, dias, tamano, se guarda y el HTML explica que no sale del equipo', async () => {
+  const world = loadSettings({ historyBytes: 1536 });
+  await settle();
+  assert.strictEqual(world.byId.historyEnabled.checked, true, 'activado de serie');
+  assert.strictEqual(world.byId.historyDays.value, 60, '60 dias de serie');
+  assert.ok(/1[,.]5 KB/.test(world.byId.historySize.textContent), world.byId.historySize.textContent);
+  world.byId.historyEnabled.checked = false;
+  world.byId.historyDays.value = '30';
+  await world.byId.save.listeners.click({});
+  await settle();
+  assert.deepStrictEqual({ ...world.bridge.saved.general.history }, { enabled: false, days: 30, spark: true });
+  world.byId.historyDays.value = '';
+  await world.byId.save.listeners.click({});
+  await settle();
+  assert.strictEqual(world.bridge.saved.general.history.days, null, 'vacio = no cambiar');
+  const dado = loadSettings({ general: { history: { enabled: false, days: 14 } } });
+  await settle();
+  assert.strictEqual(dado.byId.historyEnabled.checked, false);
+  assert.strictEqual(dado.byId.historyDays.value, 14);
+  assert.ok(/sin datos|0 B/i.test(dado.byId.historySize.textContent), dado.byId.historySize.textContent);
+  const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'settings.html'), 'utf8');
+  assert.ok(/Historial/.test(html) && /Guardar el historial de consumo en este equipo/.test(html), 'la casilla');
+  assert.ok(/Se guarda solo en tu equipo; no se envía a ningún sitio\./.test(html), 'la frase de privacidad');
+  for (const id of ['historyEnabled', 'historySpark', 'historyDays', 'historySize', 'historyClear', 'historyClearConfirm', 'historyClearCancel']) {
+    assert.ok(new RegExp(`id="${id}"`).test(html), id);
+  }
+  assert.ok(/id="historyDays"[^>]*min="7"[^>]*max="365"/.test(html), 'dias entre 7 y 365');
+  assert.ok(!/innerHTML/.test(fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'settings.js'), 'utf8')), 'sin innerHTML');
+});
+
+t.check('atajo global en los ajustes: apagado de serie, campo con el valor por defecto, se guarda y pinta el estado real', async () => {
+  const world = loadSettings({ saveResult: { ok: true, accounts: [], shortcut: { ok: false, reason: 'ocupado', message: 'Ese atajo está ocupado por otra aplicación' } } });
+  await settle();
+  assert.strictEqual(world.byId.shortcutEnabled.checked, false, 'desactivado de serie');
+  assert.strictEqual(world.byId.shortcutAccelerator.value, 'CommandOrControl+Alt+U');
+  world.byId.shortcutEnabled.checked = true;
+  world.byId.shortcutAccelerator.value = ' Ctrl+Alt+K ';
+  await world.byId.save.listeners.click({});
+  await settle();
+  assert.deepStrictEqual({ ...world.bridge.saved.general.shortcut }, { enabled: true, accelerator: 'Ctrl+Alt+K' });
+  assert.strictEqual(world.byId.shortcutStatus.textContent, 'Ese atajo está ocupado por otra aplicación');
+  const ok = loadSettings({ saveResult: { ok: true, accounts: [], shortcut: { ok: true, reason: 'registrado', message: 'Registrado' } } });
+  await settle();
+  await ok.byId.save.listeners.click({});
+  await settle();
+  assert.strictEqual(ok.byId.shortcutStatus.textContent, 'Registrado');
+  const dado = loadSettings({ general: { shortcut: { enabled: true, accelerator: 'Alt+Space' } }, shortcutStatus: { ok: false, reason: 'formato', message: 'Formato no válido' } });
+  await settle();
+  assert.strictEqual(dado.byId.shortcutEnabled.checked, true);
+  assert.strictEqual(dado.byId.shortcutAccelerator.value, 'Alt+Space');
+  assert.strictEqual(dado.byId.shortcutStatus.textContent, 'Formato no válido', 'el estado del registro al abrir');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'settings.html'), 'utf8');
+  assert.ok(/Atajo/.test(html) && /Atajo global para abrir el panel/.test(html), 'la casilla');
+  for (const id of ['shortcutEnabled', 'shortcutAccelerator', 'shortcutStatus']) assert.ok(new RegExp(`id="${id}"`).test(html), id);
+  assert.ok(!/id="shortcutEnabled"[^>]*checked/.test(html), 'sin checked en el HTML');
+  assert.ok(/Wayland/.test(html), 'nota de Linux');
+});
+
+t.check('«Borrar historial» pide confirmacion en la propia ventana y solo entonces borra', async () => {
+  const world = loadSettings({ historyBytes: 4096 });
+  await settle();
+  const { historyClear: clear, historyClearConfirm: confirm, historyClearCancel: cancel } = world.byId;
+  assert.strictEqual(confirm.hidden, true, 'la confirmacion no se ve de entrada');
+  assert.strictEqual(cancel.hidden, true);
+  await clear.listeners.click({});
+  assert.strictEqual(world.bridge.historyCleared, 0, 'un clic no borra');
+  assert.strictEqual(confirm.hidden, false, 'sale la confirmacion');
+  assert.strictEqual(clear.hidden, true, 'y el boton de borrar se esconde');
+  await cancel.listeners.click({});
+  assert.strictEqual(world.bridge.historyCleared, 0, 'cancelar no borra');
+  assert.strictEqual(confirm.hidden, true);
+  assert.strictEqual(clear.hidden, false);
+  await clear.listeners.click({});
+  await confirm.listeners.click({});
+  await settle();
+  assert.strictEqual(world.bridge.historyCleared, 1, 'confirmar borra una vez');
+  assert.strictEqual(confirm.hidden, true);
+  assert.strictEqual(clear.hidden, false);
+  assert.ok(/0 B|sin datos/i.test(world.byId.historySize.textContent), world.byId.historySize.textContent);
+  assert.ok(/borrado/i.test(world.byId.status.textContent), world.byId.status.textContent);
 });
 
 t.check('un campo vacio se manda como vacio (null), no como 0', async () => {
@@ -1981,6 +2216,374 @@ t.check('refresco fallido o datos obsoletos: la antiguedad se sigue viendo, marc
   none.world.render(none.state({ updatedAt: none.world.now() }));
   assert.strictEqual(none.header.textContent, 'en 25 s');
   assert.ok(!none.header.classList.contains('stale'));
+});
+
+/* ------------------------------------------------ accesibilidad (aria) */
+
+t.section('accesibilidad de la tarjeta (aria):');
+
+const cssText = () => fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'card.css'), 'utf8');
+const ariaProvider = (extra = {}) => ({
+  id: 'claude',
+  label: 'Claude · Personal',
+  status: 'ok',
+  tone: 'ok',
+  primary: '',
+  metrics: [
+    { label: 'ventana 5 h', value: '42% usado', remaining: 'queda 58%', pct: 0.42, tone: 'ok' },
+    { label: 'saldo', value: '$33.64', pct: 0.16, tone: 'ok', kind: 'balance' },
+    { label: 'tokens', value: '2.4 M', pct: null, tone: 'neutral' },
+  ],
+  ...extra,
+});
+
+t.check('cada barra es un progressbar con rango 0-100, valor y nombre accesible', () => {
+  const world = loadCard();
+  world.render(basePayload([ariaProvider()]));
+  const metrics = metricsOf(findAll(world.byId.rows, '.row')[0]);
+  const bar = metrics[0].querySelector('.bar');
+  assert.strictEqual(bar.getAttribute('role'), 'progressbar');
+  assert.strictEqual(bar.getAttribute('aria-valuemin'), '0');
+  assert.strictEqual(bar.getAttribute('aria-valuemax'), '100');
+  assert.strictEqual(bar.getAttribute('aria-valuenow'), '42', 'el % usado ya redondeado');
+  assert.strictEqual(bar.getAttribute('aria-label'), 'Claude · Personal · ventana 5 h');
+  assert.strictEqual(bar.getAttribute('aria-valuetext'), '42 % usado · queda 58%');
+  // El valor accesible es el FINAL aunque la barra se anime desde otro.
+  const saldo = metrics[1].querySelector('.bar');
+  assert.strictEqual(saldo.getAttribute('role'), 'progressbar');
+  assert.strictEqual(saldo.getAttribute('aria-valuenow'), '16');
+  assert.strictEqual(saldo.getAttribute('aria-valuetext'), 'saldo: 16 % del total puesto');
+});
+
+t.check('el valor accesible es el final aunque la barra se anime desde otro', () => {
+  const world = loadCard();
+  const t0 = 1700000000000;
+  const datos = (p) => [ariaProvider({ metrics: [{ label: 'ventana 5 h', value: `${p * 100}% usado`, pct: p, tone: 'ok' }] })];
+  world.render(basePayload(datos(0.2), { updatedAt: t0 }));
+  world.render(basePayload(datos(0.25), { updatedAt: t0 + 120000 }));
+  const bar = metricsOf(findAll(world.byId.rows, '.row')[0])[0].querySelector('.bar');
+  assert.strictEqual(bar.children[0].style.width, '20%', 'la barra visible aun esta en el valor viejo');
+  assert.strictEqual(bar.getAttribute('aria-valuenow'), '25', 'pero el lector ya lee el nuevo');
+});
+
+t.check('una metrica sin porcentaje no lleva barra ni valuenow; su valor sigue en el texto', () => {
+  const world = loadCard();
+  world.render(basePayload([ariaProvider()]));
+  const tokens = metricsOf(findAll(world.byId.rows, '.row')[0])[2];
+  assert.strictEqual(tokens.querySelector('.bar'), null);
+  assert.strictEqual(tokens.querySelector('.metric-value').textContent, '2.4 M');
+  assert.strictEqual(tokens.querySelectorAll('[aria-valuenow]').length, 0);
+  // Un pct que no es un numero (NaN) tampoco inventa un valuenow.
+  const raro = loadCard();
+  raro.render(basePayload([ariaProvider({ metrics: [{ label: 'x', value: '?', pct: NaN, tone: 'ok' }] })]));
+  const bar = metricsOf(findAll(raro.byId.rows, '.row')[0])[0].querySelector('.bar');
+  if (bar) assert.strictEqual(bar.getAttribute('aria-valuenow'), null, 'sin numero no hay valuenow');
+});
+
+t.check('el estado del punto no es la unica señal: el punto se oculta al lector y hay texto de estado', () => {
+  const world = loadCard();
+  world.render(
+    basePayload([
+      ariaProvider({ tone: 'critical' }),
+      { id: 'b', label: 'B', status: 'error', primary: 'error', metrics: [], error: 'HTTP 500' },
+    ])
+  );
+  const rows = findAll(world.byId.rows, '.row');
+  const dot = rows[0].querySelector('.dot');
+  assert.strictEqual(dot.getAttribute('aria-hidden'), 'true', 'el punto es decorativo');
+  assert.strictEqual(rows[0].querySelector('.sr-only').textContent, 'Estado: crítico');
+  assert.strictEqual(rows[1].querySelector('.sr-only').textContent, 'Estado: crítico');
+  const ok = loadCard();
+  ok.render(basePayload([ariaProvider()]));
+  assert.strictEqual(findAll(ok.byId.rows, '.row')[0].querySelector('.sr-only').textContent, 'Estado: correcto');
+});
+
+t.check('el pie lleva una region aria-live="polite" que solo cambia cuando cambia el texto', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'card.html'), 'utf8');
+  const footer = html.match(/<footer class="foot">([\s\S]*?)<\/footer>/)[1];
+  assert.ok(/id="status"[^>]*aria-live="polite"/.test(footer), 'region viva en el pie');
+  assert.ok(/id="hint"[^>]*aria-live="polite"/.test(footer), 'la pista (fijado / se oculta) tambien');
+
+  const world = loadCard();
+  const writes = [];
+  const status = world.byId.status;
+  let text = '';
+  Object.defineProperty(status, 'textContent', {
+    get: () => text,
+    set: (v) => {
+      text = String(v);
+      writes.push(text);
+    },
+  });
+  world.render(basePayload([]));
+  assert.strictEqual(text, 'Datos al día');
+  const after = writes.length;
+  // Los refrescos de 30 s y la cuenta atras no vuelven a escribir el mismo texto.
+  world.render(basePayload([], { updatedAt: Date.now() - 1000 }));
+  world.render(basePayload([], { refreshing: true }));
+  world.render(basePayload([]));
+  assert.strictEqual(writes.length, after, 'mismo estado: no se reescribe, el lector no habla');
+  world.render(basePayload([], { refreshFailed: true }));
+  assert.strictEqual(text, 'Datos obsoletos: el último intento falló');
+  world.render(basePayload([], { updatedAt: 0 }));
+  assert.strictEqual(text, 'Sin datos');
+  // El texto que cambia cada segundo (cuenta atras) NO esta en la region viva.
+  assert.notStrictEqual(world.byId.updated.getAttribute('aria-live'), 'polite');
+});
+
+t.check('la pista del pie solo se reescribe si cambia', () => {
+  const world = loadCard();
+  const hint = world.byId.hint;
+  let writes = 0;
+  let text = '';
+  Object.defineProperty(hint, 'textContent', {
+    get: () => text,
+    set: (v) => {
+      text = String(v);
+      writes += 1;
+    },
+  });
+  world.render(basePayload([]));
+  world.render(basePayload([]));
+  world.render(basePayload([], { refreshing: true }));
+  assert.strictEqual(writes, 1);
+  world.render(basePayload([], { pinned: true }));
+  assert.strictEqual(writes, 2);
+});
+
+t.check('los botones del pie conservan su nombre accesible y su estado', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'card.html'), 'utf8');
+  for (const id of ['refresh', 'releases', 'pin', 'gear']) {
+    assert.ok(new RegExp(`id="${id}"[^>]*aria-label="[^"]+"`).test(html), `${id} lleva aria-label`);
+  }
+  const world = loadCard();
+  world.render(basePayload([], { pinned: true, fastRefresh: true }));
+  assert.strictEqual(world.byId.pin.getAttribute('aria-pressed'), 'true');
+  assert.strictEqual(world.byId.refresh.getAttribute('aria-pressed'), 'true');
+});
+
+t.check('el CSS: foco visible por teclado en los botones y texto solo para lectores', () => {
+  const css = cssText();
+  assert.ok(/:focus-visible/.test(css), 'hay :focus-visible');
+  for (const sel of ['.gear:focus-visible', '.refresh:focus-visible', '.pin:focus-visible', '.releases:focus-visible', '.name.link:focus-visible', '.update-link:focus-visible']) {
+    assert.ok(css.includes(sel), `${sel} tiene contorno`);
+  }
+  assert.ok(/\.sr-only\s*\{[^}]*position:\s*absolute/.test(css), '.sr-only oculta sin quitar del arbol de accesibilidad');
+  assert.ok(!/\.sr-only\s*\{[^}]*display:\s*none/.test(css), 'sin display:none');
+});
+
+t.check('el renderer no usa innerHTML', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'card.js'), 'utf8');
+  assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML/.test(js));
+});
+
+/* ------------------------------------- grafica de 24 h (S3b) */
+
+t.section('grafica de 24 h (S3b):');
+
+const conSerie = (spark, tone = 'warning') => [
+  ariaProvider({ metrics: [{ label: 'ventana 5 h', value: '42% usado', pct: 0.42, tone, ...(spark ? { spark } : {}) }] }),
+];
+const sparkDe = (world) => findAll(world.byId.rows, 'svg');
+
+t.check('la ventana con serie lleva un svg con una polyline con los puntos correctos', () => {
+  const world = loadCard();
+  world.render(basePayload(conSerie([0, 50, 100, 25])));
+  const svgs = sparkDe(world);
+  assert.strictEqual(svgs.length, 1);
+  const svg = svgs[0];
+  assert.strictEqual(svg.namespaceURI, 'http://www.w3.org/2000/svg');
+  assert.ok(svg.classList.contains('spark') && svg.classList.contains('warning'), 'clase con el tono');
+  assert.strictEqual(svg.getAttribute('viewBox'), '0 0 100 14');
+  assert.strictEqual(svg.getAttribute('preserveAspectRatio'), 'none');
+  const line = svg.querySelector('polyline');
+  assert.ok(line, 'hay polyline');
+  assert.strictEqual(line.getAttribute('fill'), 'none');
+  // x reparte 0..100 entre 4 puntos; y: 0 % abajo (13), 100 % arriba (1).
+  assert.strictEqual(line.getAttribute('points'), '0,13 33.33,7 66.67,1 100,10');
+});
+
+t.check('la grafica va dentro de su metrica, despues de la barra', () => {
+  const world = loadCard();
+  world.render(basePayload(conSerie([10, 20, 30])));
+  const metric = metricsOf(findAll(world.byId.rows, '.row')[0])[0];
+  const kinds = metric.children.map((c) => c.className.split(' ')[0] || c.tagName);
+  assert.ok(kinds.indexOf('bar') >= 0 && kinds.indexOf('spark') > kinds.indexOf('bar'), kinds.join(','));
+});
+
+t.check('sin serie no hay svg (y con menos de 3 puntos tampoco)', () => {
+  const world = loadCard();
+  world.render(basePayload(conSerie(null)));
+  assert.strictEqual(sparkDe(world).length, 0);
+  world.render(basePayload(conSerie([10, 20])));
+  assert.strictEqual(sparkDe(world).length, 0);
+  world.render(basePayload(conSerie('basura')));
+  assert.strictEqual(sparkDe(world).length, 0);
+});
+
+t.check('el svg es decorativo: aria-hidden, sin foco ni role', () => {
+  const world = loadCard();
+  world.render(basePayload(conSerie([10, 20, 30])));
+  const svg = sparkDe(world)[0];
+  assert.strictEqual(svg.getAttribute('aria-hidden'), 'true');
+  assert.strictEqual(svg.getAttribute('focusable'), 'false');
+  assert.strictEqual(svg.getAttribute('role'), null);
+  // La barra sigue siendo el progressbar con su valor.
+  const bar = metricsOf(findAll(world.byId.rows, '.row')[0])[0].querySelector('.bar');
+  assert.strictEqual(bar.getAttribute('role'), 'progressbar');
+});
+
+t.check('valores fuera de 0-100 o no numericos no rompen los puntos', () => {
+  const world = loadCard();
+  world.render(basePayload(conSerie([-20, 'x', 150, 50, 50])));
+  const pts = sparkDe(world)[0].querySelector('polyline').getAttribute('points');
+  assert.ok(!/NaN|undefined/.test(pts), pts);
+  assert.strictEqual(pts.split(' ').length, 4, 'se descarta lo no numerico');
+});
+
+t.check('la grafica no se anima y respeta prefers-reduced-motion en el CSS', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'card.css'), 'utf8');
+  assert.ok(/\.spark\s*\{[^}]*height:\s*14px/.test(css), '14 px de alto');
+  assert.ok(!/\.spark[^{]*\{[^}]*(animation|transition)/.test(css), 'sin animacion en .spark');
+  assert.ok(/\.spark polyline\s*\{[^}]*fill:\s*none/.test(css) || /\.spark polyline\s*\{[^}]*stroke/.test(css));
+});
+
+t.check('settings: la casilla de la grafica existe y se manda en history.spark', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'settings.html'), 'utf8');
+  assert.ok(/id="historySpark"/.test(html));
+  assert.ok(html.includes('Mostrar gráfica de las últimas 24 h en la tarjeta'));
+  const js = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'settings.js'), 'utf8');
+  assert.ok(/historySpark/.test(js) && /spark:/.test(js));
+});
+
+/* ------------------------------------- vista compacta (S10) */
+
+t.section('vista compacta (S10):');
+
+const compactProviders = () => [
+  {
+    id: 'claude',
+    label: 'Claude · Personal',
+    url: 'https://claude.ai/settings/usage',
+    status: 'ok',
+    tone: 'warning',
+    primary: '80% usado · ventana 5 h',
+    source: 'Claude Code',
+    metrics: [
+      { label: 'ventana 5 h', window: '5h', value: '80% usado', remaining: 'queda 20%', pct: 0.8, tone: 'warning', reset: '18:30', spark: [10, 40, 80] },
+      { label: 'semanal', window: 'weekly', value: '28% usado', remaining: 'queda 72%', pct: 0.28, tone: 'ok', reset: '20/12' },
+      { label: 'tokens', window: 'daily', value: '2.4 M', pct: null, kind: 'tokens', tone: 'neutral' },
+    ],
+  },
+  {
+    id: 'deepseek',
+    label: 'DeepSeek',
+    status: 'ok',
+    tone: 'ok',
+    primary: '$33.64 · aguanta 12 meses',
+    metrics: [{ label: 'saldo', value: '$33.64', pct: 0.4, kind: 'balance', tone: 'ok' }],
+  },
+  { id: 'minimax', label: 'Minimax', status: 'unconfigured', primary: 'sin credencial', metrics: [] },
+  { id: 'otro', label: 'Otro', status: 'error', primary: 'error', metrics: [], error: 'HTTP 500' },
+];
+const compactWorld = (extra = { compact: true }) => {
+  const world = loadCard();
+  world.render(basePayload(compactProviders(), extra));
+  return world;
+};
+
+t.check('compacto: una fila por cuenta, sin una barra por ventana, con nombre, punto, valor y reinicio', () => {
+  const world = compactWorld();
+  const rows = findAll(world.byId.rows, '.row');
+  assert.strictEqual(rows.length, 4, 'una fila por cuenta');
+  assert.ok(world.card.classList.contains('compact'), 'la tarjeta lo marca para el CSS');
+  for (const row of rows) {
+    assert.ok(row.classList.contains('compact'), row.className);
+    assert.strictEqual(findAll(row, '.metric').length, 0, 'sin una fila por ventana');
+    assert.strictEqual(findAll(row, '.metric-label').length, 0);
+    assert.strictEqual(findAll(row, 'svg').length, 0, 'ni graficas');
+    assert.ok(findAll(row, '.bar').length <= 1, 'como mucho UNA barra resumen');
+  }
+  const claude = rows[0];
+  assert.strictEqual(claude.querySelector('.name').textContent.replace(/ ↗$/, ''), 'Claude · Personal');
+  assert.ok(claude.querySelector('.dot').classList.contains('warning'), 'punto con el tono');
+  assert.strictEqual(claude.querySelector('.value').textContent, '80% usado · ventana 5 h');
+  assert.strictEqual(claude.querySelector('.metric-reset').textContent, '↻ 18:30', 'el reinicio de la ventana mas gastada');
+  // La barra resumen es la de la ventana MAS gastada, con lo consumido.
+  const bar = claude.querySelector('.bar');
+  assert.strictEqual(bar.children[0].style.width, '80%');
+  assert.ok(bar.children[0].classList.contains('warning'));
+  // Sin porcentaje de cuota (saldo), sin sitio o con error: sin barra.
+  assert.strictEqual(findAll(rows[1], '.bar').length, 0, 'el saldo no es una cuota');
+  assert.strictEqual(rows[1].querySelector('.value').textContent, '$33.64 · aguanta 12 meses');
+  assert.strictEqual(findAll(rows[2], '.bar').length, 0);
+  assert.strictEqual(rows[2].querySelector('.value').textContent, 'sin credencial');
+  assert.strictEqual(rows[3].querySelector('.note').textContent, 'HTTP 500', 'el error no se pierde');
+  assert.strictEqual(rows[3].querySelector('.note').classList.contains('error'), true);
+});
+
+t.check('compacto: la barra resumen es un progressbar accesible con el valor final', () => {
+  const world = compactWorld();
+  const rows = findAll(world.byId.rows, '.row');
+  const bar = rows[0].querySelector('.bar');
+  assert.strictEqual(bar.getAttribute('role'), 'progressbar');
+  assert.strictEqual(bar.getAttribute('aria-valuemin'), '0');
+  assert.strictEqual(bar.getAttribute('aria-valuemax'), '100');
+  assert.strictEqual(bar.getAttribute('aria-valuenow'), '80');
+  assert.strictEqual(bar.getAttribute('aria-label'), 'Claude · Personal · ventana 5 h');
+  assert.strictEqual(bar.getAttribute('aria-valuetext'), '80 % usado · queda 20% · reinicia 18:30');
+  // El punto sigue siendo decorativo y el estado va en texto para lectores.
+  assert.strictEqual(rows[0].querySelector('.dot').getAttribute('aria-hidden'), 'true');
+  assert.strictEqual(rows[0].querySelector('.sr-only').textContent, 'Estado: aviso');
+});
+
+t.check('compacto: el pie sigue siendo una region viva, el max-height se aplica y el nombre sigue abriendo la pagina de uso', () => {
+  const world = compactWorld({ compact: true, maxHeight: 400 });
+  assert.strictEqual(world.byId.status.textContent, 'Datos al día');
+  assert.strictEqual(world.card.style.maxHeight, '400px');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'card.html'), 'utf8');
+  assert.ok(/id="status"[^>]*aria-live="polite"/.test(html));
+  const name = findAll(world.byId.rows, '.row')[0].querySelector('.name');
+  assert.strictEqual(name.tagName, 'button');
+  name.listeners.click({ stopPropagation() {} });
+  assert.deepStrictEqual(world.bridge.opened, ['https://claude.ai/settings/usage']);
+  assert.ok(world.bridge.sizes.length > 0, 'se reporta la medida (la tarjeta encoge)');
+});
+
+t.check('modo normal intacto: sin compact (o false) hay una fila por ventana y la tarjeta no lleva la clase', () => {
+  for (const extra of [{}, { compact: false }]) {
+    const world = loadCard();
+    world.render(basePayload(compactProviders(), extra));
+    const rows = findAll(world.byId.rows, '.row');
+    assert.ok(!world.card.classList.contains('compact'));
+    assert.ok(!rows[0].classList.contains('compact'));
+    assert.strictEqual(metricsOf(rows[0]).length, 3, 'una fila por ventana');
+    assert.strictEqual(findAll(rows[0], '.bar').length, 2);
+    assert.strictEqual(findAll(rows[0], 'svg').length, 1, 'la grafica sigue');
+  }
+});
+
+t.check('cambiar de normal a compacto y volver repinta sin dejar restos', () => {
+  const world = loadCard();
+  const t0 = Date.now() - 60000;
+  world.render(basePayload(compactProviders(), { updatedAt: t0 }));
+  assert.strictEqual(metricsOf(findAll(world.byId.rows, '.row')[0]).length, 3);
+  world.render(basePayload(compactProviders(), { updatedAt: t0, compact: true }));
+  assert.strictEqual(findAll(world.byId.rows, '.row').length, 4);
+  assert.strictEqual(findAll(world.byId.rows, '.metric').length, 0);
+  assert.ok(world.card.classList.contains('compact'));
+  world.render(basePayload(compactProviders(), { updatedAt: t0, compact: false }));
+  assert.strictEqual(metricsOf(findAll(world.byId.rows, '.row')[0]).length, 3);
+  assert.ok(!world.card.classList.contains('compact'));
+});
+
+t.check('compacto: sin innerHTML y con reglas de CSS propias', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'card.js'), 'utf8');
+  assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML/.test(js));
+  assert.ok(/compact/.test(js));
+  const css = cssText();
+  assert.ok(/\.card\.compact|\.row\.compact/.test(css), 'hay CSS compacto');
+  assert.ok(/overflow-y:\s*auto/.test(css) || /overflow:\s*auto/.test(css), 'el scroll de la tarjeta sigue');
 });
 
 t.finish('OK: el renderer pasa');

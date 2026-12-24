@@ -26,7 +26,7 @@ const dir = path.dirname(file);
 const fixture = (name) => fs.readFileSync(path.join(FIX, `${name}.json`), 'utf8');
 const v1Accounts = (name) => JSON.parse(fs.readFileSync(path.join(FIX, `${name}.cuentas.json`), 'utf8'));
 const disk = () => JSON.parse(fs.readFileSync(file, 'utf8'));
-const backups = () => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f !== 'config.json') : []);
+const backups = () => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.startsWith('config.ilegible-')) : []);
 
 /** Deja en disco la configuracion `name` de v1.0.0 (o nada) y vacia la cache. */
 function install(name) {
@@ -69,6 +69,13 @@ t.check('los ajustes nuevos salen con su valor por defecto (panel sin chincheta,
   assert.strictEqual(cfg.updateAutoDownload, true);
   assert.strictEqual(cfg.updateInstallOnQuit, true);
   assert.deepStrictEqual(cfg.migrations, {});
+});
+
+t.check('history.spark: un config de v1.0.0 (sin la clave) sale con la grafica activada', () => {
+  for (const name of CON_FICHERO) {
+    install(name);
+    assert.deepStrictEqual({ ...config.load().history }, { enabled: true, days: 60, spark: true }, name);
+  }
 });
 
 t.check('showOnHover, hoverCloseDelayMs (y hoverMode) desaparecen de la configuracion en memoria', () => {

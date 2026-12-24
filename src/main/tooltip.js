@@ -146,9 +146,10 @@ function fitTooltip(lines, max = TOOLTIP_MAX) {
  * @param {Array<{label: string, result: object, tone: string}>} providers
  * @param {string} marker texto por el que se localiza el icono
  * @param {number} max presupuesto
+ * @param {string} [alert] aviso de error (B-5): va en la primera linea y debe empezar por el marcador
  * @returns {string}
  */
-function buildTooltip(providers, marker = MARKER, max = TOOLTIP_MAX) {
+function buildTooltip(providers, marker = MARKER, max = TOOLTIP_MAX, alert = '') {
   // El ORDEN es el que llega: el de las cuentas en Configuracion (la unica
   // fuente). Aqui no se reordena por urgencia ni por nada: el usuario elige
   // que cuenta va primera, y esa es la que va en la cabecera.
@@ -169,6 +170,17 @@ function buildTooltip(providers, marker = MARKER, max = TOOLTIP_MAX) {
 
   // El presupuesto se reparte: la cabecera entra siempre, y el resto se
   // recorta quitando lineas enteras por el final.
+  if (alert) {
+    // El aviso ya lleva el marcador y va primero; detras, lo que quepa.
+    const left = max - alert.length - 1;
+    const rest2 = [head, ...rest];
+    const kept2 = [];
+    for (const line of rest2) {
+      const cost = kept2.length ? kept2.join('\n').length + 1 + line.length : line.length;
+      if (cost <= left) kept2.push(line);
+    }
+    return [alert, ...kept2].join('\n');
+  }
   const budget = Math.max(0, max - head.length - 1);
   const kept = [];
   for (const line of rest) {

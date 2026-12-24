@@ -57,6 +57,92 @@
       </section>
 
       <section class="block">
+        <h2>Avisos de cuota</h2>
+        <label class="check">
+          <input type="checkbox" id="alertsEnabled" />
+          <span>Avisarme cuando una cuota esté a punto de agotarse (y cuando se reponga)</span>
+        </label>
+        <label class="check" style="margin-top: 8px;">
+          <input type="checkbox" id="alertsWarning" />
+          <span>Avisarme también en amarillo (cuando baje de la mitad)</span>
+        </label>
+        <p class="hint">Notificación del sistema, solo en la app instalada en Windows. Una lectura aislada no avisa y el mismo aviso no se repite antes de 30 minutos.</p>
+      </section>
+
+      <section class="block">
+        <h2>Colores del icono</h2>
+        <label class="field">
+          <span>Amarillo cuando quede menos de (%)</span>
+          <input type="number" id="thresholdWarning" min="5" max="95" step="1" />
+        </label>
+        <label class="field">
+          <span>Rojo cuando quede menos de (%)</span>
+          <input type="number" id="thresholdCritical" min="5" max="95" step="1" />
+        </label>
+        <p class="hint">
+          Entre 5 y 95, con el rojo al menos 5 puntos por debajo del amarillo. Solo cambia el color
+          del icono y del punto de cada cuenta; las barras de cada ventana conservan su escala.
+        </p>
+        <div class="update-row">
+          <button class="btn tiny" id="thresholdsReset" type="button">Valores por defecto</button>
+        </div>
+      </section>
+
+      <section class="block">
+        <h2>Vista</h2>
+        <label class="check">
+          <input type="checkbox" id="compact" />
+          <span>Vista compacta (una fila por cuenta, con la ventana más gastada)</span>
+        </label>
+      </section>
+
+      <section class="block">
+        <h2>Sistema</h2>
+        <label class="check">
+          <input type="checkbox" id="launchAtLogin" />
+          <span>Iniciar Usagia al iniciar sesión en Windows</span>
+        </label>
+        <p class="hint" id="launchAtLoginHint">Arranca en la bandeja, sin abrir el panel.</p>
+      </section>
+
+      <section class="block">
+        <h2>Atajo</h2>
+        <label class="check">
+          <input type="checkbox" id="shortcutEnabled" />
+          <span>Atajo global para abrir el panel</span>
+        </label>
+        <label class="field" style="margin-top: 8px;">
+          <span>Acelerador</span>
+          <input type="text" id="shortcutAccelerator" placeholder="CommandOrControl+Alt+U" spellcheck="false" autocomplete="off" />
+        </label>
+        <p class="hint" id="shortcutStatus"></p>
+        <p class="hint">Abre y cierra el panel igual que un clic en el icono. Apagado de serie: puede chocar con otros programas. En Linux (Wayland/GNOME) puede no funcionar.</p>
+      </section>
+
+      <section class="block">
+        <h2>Historial</h2>
+        <label class="check">
+          <input type="checkbox" id="historyEnabled" />
+          <span>Guardar el historial de consumo en este equipo</span>
+        </label>
+        <label class="check">
+          <input type="checkbox" id="historySpark" />
+          <span>Mostrar gráfica de las últimas 24 h en la tarjeta</span>
+        </label>
+        <label class="field" style="margin-top: 8px;">
+          <span>Conservarlo (días)</span>
+          <input type="number" id="historyDays" min="7" max="365" step="1" />
+        </label>
+        <p class="hint">Se guarda solo en tu equipo; no se envía a ningún sitio.</p>
+        <div class="update-row">
+          <p class="hint" id="historySize"></p>
+          <button class="btn tiny" id="historyClear" type="button">Borrar historial</button>
+          <button class="btn primary tiny" id="historyClearConfirm" type="button" hidden>Sí, borrar todo</button>
+          <button class="btn tiny" id="historyClearCancel" type="button" hidden>Cancelar</button>
+        </div>
+      </section>
+
+      <section class="block">
         <h2>Actualizaciones</h2>
         <div class="update-row">
           <label class="check">

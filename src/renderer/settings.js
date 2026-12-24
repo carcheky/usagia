@@ -13,6 +13,25 @@ const updateCheckEl = document.getElementById('updateCheck');
 const updateAutoDownloadEl = document.getElementById('updateAutoDownload');
 const updateInstallOnQuitEl = document.getElementById('updateInstallOnQuit');
 const updateChannelEl = document.getElementById('updateChannel');
+const alertsEnabledEl = document.getElementById('alertsEnabled');
+const alertsWarningEl = document.getElementById('alertsWarning');
+const thresholdWarningEl = document.getElementById('thresholdWarning');
+const thresholdCriticalEl = document.getElementById('thresholdCritical');
+const thresholdsResetEl = document.getElementById('thresholdsReset');
+const compactEl = document.getElementById('compact');
+const launchAtLoginEl = document.getElementById('launchAtLogin');
+const launchAtLoginHintEl = document.getElementById('launchAtLoginHint');
+const historyEnabledEl = document.getElementById('historyEnabled');
+const historySparkEl = document.getElementById('historySpark');
+const historyDaysEl = document.getElementById('historyDays');
+const historySizeEl = document.getElementById('historySize');
+const historyClearEl = document.getElementById('historyClear');
+const historyConfirmEl = document.getElementById('historyClearConfirm');
+const historyCancelEl = document.getElementById('historyClearCancel');
+const shortcutEnabledEl = document.getElementById('shortcutEnabled');
+const shortcutAcceleratorEl = document.getElementById('shortcutAccelerator');
+const shortcutStatusEl = document.getElementById('shortcutStatus');
+const SHORTCUT_DEFAULT = 'CommandOrControl+Alt+U';
 const checkNowEl = document.getElementById('checkNow');
 const applyUpdateEl = document.getElementById('applyUpdate');
 const updateStatusEl = document.getElementById('updateStatus');
@@ -41,6 +60,96 @@ function setStatus(text, kind = '') {
   statusEl.textContent = text || '';
   statusEl.className = `status ${kind}`.trim();
 }
+
+/* ------------------------------------------------------------ historial */
+
+/** «Ocupa 1,5 KB» / «Sin datos guardados todavía». */
+function textoTamanoHistorial(bytes) {
+  const n = Number(bytes);
+  if (!Number.isFinite(n) || n <= 0) return 'Sin datos guardados todavía.';
+  if (n < 1024) return `Ocupa ${Math.round(n)} B.`;
+  if (n < 1024 * 1024) return `Ocupa ${(n / 1024).toFixed(1).replace('.', ',')} KB.`;
+  return `Ocupa ${(n / (1024 * 1024)).toFixed(1).replace('.', ',')} MB.`;
+}
+
+/** Muestra el boton de borrar o su confirmacion (nunca los dos). */
+function pedirConfirmacionHistorial(confirmando) {
+  historyClearEl.hidden = confirmando;
+  historyConfirmEl.hidden = !confirmando;
+  historyCancelEl.hidden = !confirmando;
+}
+
+historyClearEl.addEventListener('click', () => pedirConfirmacionHistorial(true));
+historyCancelEl.addEventListener('click', () => pedirConfirmacionHistorial(false));
+historyConfirmEl.addEventListener('click', async () => {
+  historyConfirmEl.disabled = true;
+  try {
+    const result = await window.usagiaSettings.clearHistory();
+    if (result && result.ok) {
+      historySizeEl.textContent = textoTamanoHistorial(result.bytes);
+      setStatus('Historial borrado', 'ok');
+      setTimeout(() => setStatus(''), 2500);
+    } else {
+      setStatus((result && result.error) || 'No se pudo borrar el historial', 'error');
+    }
+  } catch (err) {
+    setStatus(err?.message || String(err), 'error');
+  } finally {
+    historyConfirmEl.disabled = false;
+    pedirConfirmacionHistorial(false);
+  }
+});
+
+/* --------------------------------------------- colores del icono (S7) */
+
+// Los de serie y los limites (los mismos que config.js: el renderer no puede require).
+const DEFAULT_THRESHOLDS = { warning: 50, critical: 20 };
+const MIN_THRESHOLD_PCT = 5;
+const MAX_THRESHOLD_PCT = 95;
+const MIN_THRESHOLD_GAP_PCT = 5;
+
+/** Un valor de campo como numero, o null si esta vacio o no es un numero. */
+function pctOrNull(value) {
+  if (value === null || value === undefined || String(value).trim() === '') return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+/**
+ * Valida el par de umbrales (en %). Devuelve `{ok: true, value}` con fracciones
+ * (0-1) o `{ok: false, error}` con el mensaje para el usuario.
+ */
+function validateThresholds(warningValue, criticalValue) {
+  const warning = pctOrNull(warningValue);
+  const critical = pctOrNull(criticalValue);
+  if (warning === null || critical === null) {
+    return { ok: false, error: 'Escribe un número en los dos umbrales de color (no pueden quedar vacíos).' };
+  }
+  const inRange = (n) => n >= MIN_THRESHOLD_PCT && n <= MAX_THRESHOLD_PCT;
+  if (!inRange(warning) || !inRange(critical)) {
+    return { ok: false, error: `Los umbrales de color van entre ${MIN_THRESHOLD_PCT} y ${MAX_THRESHOLD_PCT} %.` };
+  }
+  if (critical >= warning) {
+    return { ok: false, error: 'El umbral rojo tiene que ser menor que el amarillo.' };
+  }
+  if (warning - critical < MIN_THRESHOLD_GAP_PCT - 1e-9) {
+    return { ok: false, error: `Tiene que haber al menos ${MIN_THRESHOLD_GAP_PCT} puntos entre el rojo y el amarillo.` };
+  }
+  return { ok: true, value: { warning: warning / 100, critical: critical / 100 } };
+}
+
+/** Pinta el par de umbrales (fracciones) como porcentajes enteros. */
+function showThresholds(thresholds) {
+  const pct = (fraction, fallback) => (Number.isFinite(fraction) ? Math.round(fraction * 1000) / 10 : fallback);
+  thresholdWarningEl.value = pct(thresholds?.warning, DEFAULT_THRESHOLDS.warning);
+  thresholdCriticalEl.value = pct(thresholds?.critical, DEFAULT_THRESHOLDS.critical);
+  for (const input of [thresholdWarningEl, thresholdCriticalEl]) input.removeAttribute?.('aria-invalid');
+}
+
+thresholdsResetEl?.addEventListener('click', () => {
+  showThresholds({ warning: DEFAULT_THRESHOLDS.warning / 100, critical: DEFAULT_THRESHOLDS.critical / 100 });
+  setStatus('');
+});
 
 /* ------------------------------------------------------ actualizaciones */
 
@@ -539,6 +648,17 @@ function numberOrNull(value) {
 }
 
 document.getElementById('save').addEventListener('click', async () => {
+  // Los umbrales se validan AQUI, antes de mandar nada: un par malo no se guarda.
+  const thresholds = validateThresholds(thresholdWarningEl.value, thresholdCriticalEl.value);
+  for (const input of [thresholdWarningEl, thresholdCriticalEl]) {
+    if (thresholds.ok) input.removeAttribute?.('aria-invalid');
+    else input.setAttribute?.('aria-invalid', 'true');
+  }
+  if (!thresholds.ok) {
+    setStatus(thresholds.error, 'error');
+    thresholdWarningEl.focus?.();
+    return;
+  }
   setStatus('Guardando…');
   try {
     const result = await window.usagiaSettings.save({
@@ -552,8 +672,18 @@ document.getElementById('save').addEventListener('click', async () => {
         updateAutoDownload: updateAutoDownloadEl.checked,
         updateInstallOnQuit: updateInstallOnQuitEl.checked,
         updateChannel: updateChannelEl.value,
+        alerts: { enabled: alertsEnabledEl.checked, warning: alertsWarningEl.checked },
+        thresholds: thresholds.value,
+        compact: compactEl.checked,
+        // Solo si se puede cambiar: fuera de Windows instalado no se manda nada.
+        ...(launchAtLoginEl && !launchAtLoginEl.disabled ? { launchAtLogin: launchAtLoginEl.checked } : {}),
+        // Dias vacios = no cambiar (null), como el refresco.
+        history: { enabled: historyEnabledEl.checked, days: numberOrNull(historyDaysEl.value), spark: historySparkEl.checked },
+        shortcut: { enabled: shortcutEnabledEl.checked, accelerator: String(shortcutAcceleratorEl.value || '').trim() },
       },
     });
+    // El estado real del registro, aunque el guardado en si haya ido bien.
+    if (result && result.shortcut) shortcutStatusEl.textContent = result.shortcut.message || '';
     if (!result.ok) {
       // Se deja el formulario tal cual: el usuario puede reintentar.
       setStatus(result.error || 'no se pudo guardar', 'error');
@@ -647,6 +777,27 @@ async function init() {
     updateAutoDownloadEl.checked = general.updateAutoDownload !== false;
     updateInstallOnQuitEl.checked = general.updateInstallOnQuit !== false;
     updateChannelEl.value = general.updateChannel || 'auto';
+    alertsEnabledEl.checked = general.alerts?.enabled !== false;
+    alertsWarningEl.checked = general.alerts?.warning === true;
+    showThresholds(general.thresholds);
+    compactEl.checked = general.compact === true;
+    // Iniciar con Windows: lo que dice el registro; fuera de Windows instalado, la casilla se deshabilita con su motivo.
+    if (launchAtLoginEl) {
+      const startup = data.startup || {};
+      launchAtLoginEl.checked = general.launchAtLogin === true;
+      launchAtLoginEl.disabled = startup.available !== true;
+      if (launchAtLoginHintEl && startup.available !== true) {
+        launchAtLoginHintEl.textContent = `No disponible: ${startup.reason || 'solo en la app instalada en Windows'}.`;
+      }
+    }
+    historyEnabledEl.checked = general.history?.enabled !== false;
+    historySparkEl.checked = general.history?.spark !== false;
+    historyDaysEl.value = general.history?.days ?? 60;
+    historySizeEl.textContent = textoTamanoHistorial(data.historyBytes);
+    pedirConfirmacionHistorial(false);
+    shortcutEnabledEl.checked = general.shortcut?.enabled === true;
+    shortcutAcceleratorEl.value = general.shortcut?.accelerator || SHORTCUT_DEFAULT;
+    shortcutStatusEl.textContent = data.shortcutStatus?.message || '';
     // El estado de la actualización: el botón de instalar solo sale si hay
     // algo listo.
     pintarUpdate(data.update, data.autoUpdate);

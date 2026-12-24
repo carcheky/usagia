@@ -23,6 +23,7 @@ const freshness = require(path.join(root, 'freshness'));
 const cardState = require(path.join(root, 'card-state'));
 const config = require(path.join(root, 'config'));
 const settings = require(path.join(root, 'settings'));
+const autostart = require(path.join(root, 'autostart'));
 const tooltip = require(path.join(root, 'tooltip'));
 const updateCheckPolicy = require(path.join(root, 'update-check-policy'));
 const { assert } = t;
@@ -313,6 +314,101 @@ t.check('los valores por defecto y la ruta del fichero', () => {
   assert.ok(config.configPath().endsWith(path.join('Usagia', 'config.json')));
 });
 
+t.check('avisos de cuota (S1): sin la clave, o con basura, valen los de serie; lo parcial se completa', () => {
+  const porDefecto = { enabled: true, warning: false };
+  assert.deepStrictEqual(config.DEFAULTS.alerts, porDefecto);
+  for (const file of [{}, { alerts: 'si' }, { alerts: [1] }, { alerts: null }, { alerts: { enabled: 'no', warning: 1 } }]) {
+    t.writeFile(config.configPath(), file);
+    config.invalidate();
+    assert.deepStrictEqual(config.load().alerts, porDefecto, JSON.stringify(file));
+  }
+  t.writeFile(config.configPath(), { alerts: { warning: true } });
+  config.invalidate();
+  assert.deepStrictEqual(config.load().alerts, { enabled: true, warning: true });
+  t.writeFile(config.configPath(), { alerts: { enabled: false } });
+  config.invalidate();
+  assert.deepStrictEqual(config.load().alerts, { enabled: false, warning: false });
+  // Y no se comparte el objeto de serie: tocar uno no cambia los defectos.
+  t.writeFile(config.configPath(), {});
+  config.invalidate();
+  config.load().alerts.enabled = false;
+  assert.strictEqual(config.DEFAULTS.alerts.enabled, true);
+});
+
+t.check('settings: generalPatch de los avisos solo deja pasar booleanos y completa con lo guardado', () => {
+  t.writeFile(config.configPath(), { alerts: { enabled: true, warning: true } });
+  config.invalidate();
+  assert.deepStrictEqual(settings.generalPatch({}), {}, 'sin alerts no se toca');
+  assert.deepStrictEqual(settings.generalPatch({ alerts: { enabled: false, warning: false } }), { alerts: { enabled: false, warning: false } });
+  assert.deepStrictEqual(settings.generalPatch({ alerts: { enabled: false } }), { alerts: { enabled: false, warning: true } }, 'lo que falta se conserva');
+  assert.deepStrictEqual(settings.generalPatch({ alerts: { enabled: 'no', warning: 0 } }), { alerts: { enabled: true, warning: true } }, 'lo que no es booleano no cuenta');
+  assert.deepStrictEqual(settings.generalPatch({ alerts: 'x' }), {});
+  assert.deepStrictEqual(settings.snapshot().general.alerts, { enabled: true, warning: true });
+});
+
+t.check('umbrales de color (S7): sin la clave o con basura valen los de serie; el invariante critical < warning', () => {
+  const porDefecto = { warning: 0.5, critical: 0.2 };
+  assert.deepStrictEqual({ ...config.DEFAULTS.thresholds }, porDefecto);
+  const leer = (file) => {
+    t.writeFile(config.configPath(), file);
+    config.invalidate();
+    return { ...config.load().thresholds };
+  };
+  for (const file of [
+    {},
+    { thresholds: 'x' },
+    { thresholds: [0.5, 0.2] },
+    { thresholds: null },
+    { thresholds: { warning: 'a', critical: 'b' } },
+    { thresholds: { warning: 0.99, critical: 0.2 } },
+    { thresholds: { warning: 0.5, critical: 0.01 } },
+    { thresholds: { warning: NaN, critical: Infinity } },
+    // Fuera del invariante: critico >= amarillo, o separados menos de 0,05.
+    { thresholds: { warning: 0.3, critical: 0.3 } },
+    { thresholds: { warning: 0.3, critical: 0.5 } },
+    { thresholds: { warning: 0.3, critical: 0.27 } },
+  ]) {
+    assert.deepStrictEqual(leer(file), porDefecto, JSON.stringify(file));
+  }
+  assert.deepStrictEqual(leer({ thresholds: { warning: 0.6, critical: 0.35 } }), { warning: 0.6, critical: 0.35 });
+  assert.deepStrictEqual(leer({ thresholds: { warning: 0.95, critical: 0.05 } }), { warning: 0.95, critical: 0.05 }, 'los extremos valen');
+  assert.deepStrictEqual(leer({ thresholds: { warning: 0.3, critical: 0.25 } }), { warning: 0.3, critical: 0.25 }, 'justo 0,05 de separacion');
+  // Lo que falta se completa con lo de serie (si el resultado cumple el invariante).
+  assert.deepStrictEqual(leer({ thresholds: { warning: 0.6 } }), { warning: 0.6, critical: 0.2 });
+  assert.deepStrictEqual(leer({ thresholds: { critical: 0.1 } }), { warning: 0.5, critical: 0.1 });
+  // Y no se comparte el objeto de serie.
+  leer({});
+  config.load().thresholds.warning = 0.9;
+  assert.strictEqual(config.DEFAULTS.thresholds.warning, 0.5);
+});
+
+t.check('umbrales de color (S7): generalPatch solo deja pasar un par valido; snapshot los lleva', () => {
+  t.writeFile(config.configPath(), { thresholds: { warning: 0.6, critical: 0.3 } });
+  config.invalidate();
+  assert.deepStrictEqual(settings.generalPatch({}), {}, 'sin thresholds no se toca');
+  assert.deepStrictEqual(settings.generalPatch({ thresholds: { warning: 0.7, critical: 0.4 } }), { thresholds: { warning: 0.7, critical: 0.4 } });
+  assert.deepStrictEqual(settings.generalPatch({ thresholds: { warning: 0.3, critical: 0.5 } }), {}, 'invariante roto: se conserva lo guardado');
+  assert.deepStrictEqual(settings.generalPatch({ thresholds: { warning: 'x', critical: null } }), {});
+  assert.deepStrictEqual(settings.generalPatch({ thresholds: 'x' }), {});
+  assert.deepStrictEqual({ ...settings.snapshot().general.thresholds }, { warning: 0.6, critical: 0.3 });
+});
+
+t.check('vista compacta (S10): `compact` es false de serie y solo acepta booleanos; generalPatch igual', () => {
+  assert.strictEqual(config.DEFAULTS.compact, false);
+  for (const file of [{}, { compact: 'si' }, { compact: 1 }, { compact: null }]) {
+    t.writeFile(config.configPath(), file);
+    config.invalidate();
+    assert.strictEqual(config.load().compact, false, JSON.stringify(file));
+  }
+  t.writeFile(config.configPath(), { compact: true });
+  config.invalidate();
+  assert.strictEqual(config.load().compact, true);
+  assert.strictEqual(settings.snapshot().general.compact, true);
+  assert.deepStrictEqual(settings.generalPatch({}), {}, 'sin compact no se toca');
+  assert.deepStrictEqual(settings.generalPatch({ compact: false }), { compact: false });
+  assert.deepStrictEqual(settings.generalPatch({ compact: 'si' }), {}, 'lo que no es booleano no cuenta');
+});
+
 t.check('un canal de actualización desconocido vuelve al automático (y updateCheck solo acepta booleanos)', () => {
   t.writeFile(config.configPath(), { updateChannel: 'nightly', updateCheck: 'si' });
   config.invalidate();
@@ -467,7 +563,7 @@ t.check('lo que manda la ventana conserva tooltipWindow (valido) y sanea el inva
     { id: 'r', provider: 'deepseek', label: 'R' },
   ]);
   assert.deepStrictEqual(out.map((a) => a.tooltipWindow), ['both', 'auto', 'auto']);
-  assert.deepStrictEqual(settings.snapshot().catalog.map((c) => c.tooltipWindows), [true, true, true, false]);
+  assert.deepStrictEqual(settings.snapshot().catalog.map((c) => c.tooltipWindows), [true, true, true, false, false, false]);
 });
 
 t.check('guardar un orden y volver a leerlo (config.json y snapshot) lo conserva; una cuenta nueva va al final', () => {
@@ -489,7 +585,7 @@ t.check('snapshot() lleva catalogo, cuentas, ajustes generales, version y la rut
   t.writeFile(config.configPath(), { refreshSeconds: 77, updateChannel: 'beta', accounts: [{ provider: 'deepseek', label: 'DS' }] });
   config.invalidate();
   const snap = settings.snapshot();
-  assert.strictEqual(snap.catalog.length, 4);
+  assert.strictEqual(snap.catalog.length, 6, 'el selector de proveedor ofrece tambien OpenRouter y Moonshot');
   assert.deepStrictEqual(
     snap.accounts.map((a) => a.label),
     ['DS']
@@ -518,6 +614,17 @@ t.check('test() prueba una credencial sin guardarla y no revienta con un proveed
   assert.ok(!JSON.stringify(config.load()).includes('sk-cp-prueba'));
 });
 
+t.check('test() de Claude no sirve el resultado cacheado de la prueba anterior ni usa la cache de cuentas', async () => {
+  const body = { five_hour: { utilization: 10, resets_at: null }, seven_day: { utilization: 20, resets_at: null } };
+  const calls = t.mockFetch(() => ({ body }));
+  const a = await settings.test({ provider: 'claude', credentials: { apiKey: 'sk-ant-oat01-aaaa' } });
+  const b = await settings.test({ provider: 'claude', credentials: { apiKey: 'sk-ant-oat01-bbbb' } });
+  assert.strictEqual(a.status, 'ok', a.error);
+  assert.strictEqual(b.status, 'ok', b.error);
+  const tokens = calls.map((c) => c.headers.Authorization);
+  assert.ok(tokens.includes('Bearer sk-ant-oat01-aaaa'), 'primera prueba: ' + tokens);
+  assert.ok(tokens.includes('Bearer sk-ant-oat01-bbbb'), 'la segunda prueba no hizo su peticion: ' + tokens);
+});
 /* ------------------------------------------- claude-cli (renovar el token) */
 
 t.section('claude-cli:');
@@ -573,13 +680,48 @@ t.check('run(): ENOENT en todos los sitios -> no-instalado', async () => {
 
 t.check('run(): sin ~/.local/bin/claude no se intenta un fichero que no existe', async () => {
   fs.rmSync(nativeClaude, { force: true });
+  // Hermetico: sin un claude.cmd real de la maquina en el PATH.
+  const realPath = process.env.PATH;
+  process.env.PATH = home;
   const calls = fakeExecFile(() => Object.assign(new Error('spawn ENOENT'), { code: 'ENOENT' }));
   const r = await claudeCli.run(['-p', '/usage']);
   cp.execFile = realExecFile;
+  process.env.PATH = realPath;
   assert.deepStrictEqual(r, { ok: false, reason: 'no-instalado' });
   assert.strictEqual(calls.length, 1);
 });
 
+t.check('run(): en Windows encuentra claude.cmd (lo que instala npm) en el PATH y lo ejecuta de verdad', async () => {
+  if (process.platform !== 'win32') return;
+  fs.rmSync(nativeClaude, { force: true });
+  const bin = path.join(home, 'npm-bin');
+  const out = path.join(home, 'args-cmd.txt');
+  t.writeFile(path.join(bin, 'claude.cmd'), '@echo off\r\necho %* > "' + out + '"\r\n');
+  const oldPath = process.env.PATH;
+  process.env.PATH = bin;
+  try {
+    const r = await claudeCli.run(['-p', '/usage']);
+    assert.deepStrictEqual(r, { ok: true });
+    assert.strictEqual(fs.readFileSync(out, 'utf8').trim(), '-p /usage');
+  } finally {
+    process.env.PATH = oldPath;
+  }
+});
+
+t.check('run(): en Windows rechaza argumentos que cmd.exe interpretaria (sin inyeccion)', async () => {
+  if (process.platform !== 'win32') return;
+  const bin = path.join(home, 'npm-bin');
+  const out = path.join(home, 'inyectado.txt');
+  const oldPath = process.env.PATH;
+  process.env.PATH = bin;
+  try {
+    const r = await claudeCli.run(['-p', '/usage & echo x > "' + out + '"']);
+    assert.strictEqual(r.ok, false);
+    assert.ok(!fs.existsSync(out), 'se ejecuto el argumento');
+  } finally {
+    process.env.PATH = oldPath;
+  }
+});
 t.check('run(): agota el tiempo -> reason tiempo (y no prueba otro binario)', async () => {
   t.writeFile(nativeClaude, '');
   const calls = fakeExecFile(() => Object.assign(new Error('timed out'), { killed: true, signal: 'SIGTERM' }));
@@ -1183,7 +1325,7 @@ function watchdogRuntime({ argv = [], platform = 'win32', packaged = true, now =
   const wd = require(path.join(root, 'watchdog'));
   const dir = fs.mkdtempSync(path.join(home, 'wd-'));
   if (state) wd.writeState(path.join(dir, 'watchdog.json'), state);
-  const did = { relaunch: [], exit: [], guardians: [], logs: [], reloads: 0 };
+  const did = { relaunch: [], exit: [], guardians: [], logs: [], reloads: 0, unrecoverable: [] };
   const rt = wd.createRuntime({
     userDataDir: dir,
     execPath: 'C:\\Program Files\\Usagia\\Usagia.exe',
@@ -1196,6 +1338,7 @@ function watchdogRuntime({ argv = [], platform = 'win32', packaged = true, now =
     spawnGuardian: (env) => did.guardians.push(env),
     relaunch: (args) => did.relaunch.push(args),
     exit: (code) => did.exit.push(code),
+    onUnrecoverable: (name) => did.unrecoverable.push(name),
   });
   return { wd, rt, did, dir };
 }
@@ -1235,6 +1378,26 @@ t.check('runtime: excepcion sin capturar -> quita el marcador, relanza con --rel
   assert.ok(did.logs.some((l) => /se rompio algo/.test(l) && /1\/3/.test(l)), did.logs.join('\n'));
 });
 
+t.check('runtime: un fallo de disco al arrancar no tira el arranque: guardian sin armar y anotado', () => {
+  const wd = require(path.join(root, 'watchdog'));
+  const did = { logs: [], guardians: 0 };
+  const fsImpl = { ...fs, writeFileSync() { throw new Error('disco lleno'); }, mkdirSync() {} };
+  const rt = wd.createRuntime({ userDataDir: path.join(home, 'wd-roto'), execPath: 'x', pid: 1, argv: ['x'], platform: 'win32', packaged: true, now: () => 0, log: (l) => did.logs.push(l), spawnGuardian: () => { did.guardians += 1; }, relaunch() {}, exit() {}, fsImpl });
+  assert.deepStrictEqual(rt.start(), { armed: false, relaunched: false });
+  assert.strictEqual(did.guardians, 0);
+  assert.ok(did.logs.some((l) => /disco lleno/.test(l)), did.logs.join('\n'));
+});
+t.check('guardian: reenvia los argumentos originales (por el entorno, citados, sin inyeccion)', () => {
+  const wd = require(path.join(root, 'watchdog'));
+  const script = wd.guardianScript();
+  assert.ok(script.includes('$env:USAGIA_WD_ARGS'), 'lee los argumentos del entorno');
+  assert.match(script, /ConvertFrom-Json/);
+  assert.match(script, /--relanzada/);
+  assert.doesNotMatch(script, /--verbose/, 'ningun argumento va dentro del texto del script');
+  const { rt, did } = watchdogRuntime({ argv: ['--verbose', '--dir=a b', '--relanzada'] });
+  rt.start();
+  assert.deepStrictEqual(JSON.parse(did.guardians[0].USAGIA_WD_ARGS), ['--verbose', '--dir=a b']);
+});
 t.check('runtime: cierre a proposito -> quita su marcador y no relanza nada', () => {
   const { rt, did, dir } = watchdogRuntime();
   rt.start();
@@ -1263,6 +1426,18 @@ t.check('runtime: el renderer del panel se cae -> recarga esa ventana; a la cuar
   assert.strictEqual(did.reloads, 3);
   assert.deepStrictEqual(did.relaunch, [['--relanzada']]);
   assert.ok(did.logs.some((l) => /panel/.test(l) && /recarga/.test(l) && /1\/3/.test(l)), did.logs.join('\n'));
+});
+
+t.check('runtime: renderer caido con recreaciones y relanzamientos agotados -> avisa (onUnrecoverable) y no sale (B-5)', () => {
+  const { rt, did } = watchdogRuntime({ argv: ['--relanzada'], state: { relaunches: [100 * MIN - 3000, 100 * MIN - 2000, 100 * MIN - 1000] } });
+  rt.start();
+  const win = { webContents: { reload: () => { did.reloads += 1; } }, isDestroyed: () => false };
+  for (let i = 0; i < 3; i += 1) rt.onRendererGone('panel', { reason: 'crashed', exitCode: 5 }, win);
+  assert.deepStrictEqual(did.unrecoverable, [], 'mientras recarga no avisa');
+  assert.strictEqual(rt.onRendererGone('panel', { reason: 'crashed', exitCode: 5 }, win), 'give-up');
+  assert.deepStrictEqual(did.unrecoverable, ['panel']);
+  assert.deepStrictEqual(did.relaunch, []);
+  assert.deepStrictEqual(did.exit, []);
 });
 
 t.check('runtime: sin empaquetar (npm start) no hace nada: ahi manda scripts/run.js', () => {
@@ -1316,6 +1491,131 @@ t.check('anade lineas y, al pasar del tope, rota a <fichero>.1 (una sola copia)'
   assert.strictEqual(logFile.DEFAULT_MAX_BYTES, 1024 * 1024);
 });
 
+/* ------------------------------------------------ iniciar con Windows (S6) */
+
+t.section('iniciar con Windows (autostart.js, puro):');
+
+/** Un `app` falso con el "registro" de arranque: guarda lo que se le pide y contesta con ello. */
+function fakeLoginApp({ packaged = true, open = false } = {}) {
+  const app = {
+    isPackaged: packaged,
+    gets: [],
+    sets: [],
+    open,
+    getLoginItemSettings(opts) { app.gets.push(opts); return { openAtLogin: app.open }; },
+    setLoginItemSettings(opts) { app.sets.push(opts); app.open = opts.openAtLogin; },
+  };
+  return app;
+}
+
+t.check('autostart: solo existe en Windows empaquetado (en desarrollo y en Linux queda no disponible, con motivo)', () => {
+  assert.strictEqual(autostart.snapshot({ app: fakeLoginApp(), platform: 'win32', env: {} }).available, true);
+  const dev = autostart.snapshot({ app: fakeLoginApp({ packaged: false }), platform: 'win32', env: {} });
+  assert.strictEqual(dev.available, false);
+  assert.ok(dev.reason.length > 0);
+  const linux = autostart.snapshot({ app: fakeLoginApp(), platform: 'linux', env: {} });
+  assert.strictEqual(linux.available, false);
+  assert.ok(linux.reason.length > 0);
+  assert.strictEqual(autostart.snapshot({ app: null, platform: 'win32', env: {} }).available, false, 'sin Electron (Node puro)');
+});
+
+t.check('autostart: no disponible nunca toca el registro, ni al leer ni al escribir', () => {
+  const app = fakeLoginApp({ packaged: false });
+  const snap = autostart.snapshot({ app, platform: 'win32', env: {} });
+  assert.strictEqual(snap.enabled, false);
+  assert.deepStrictEqual(autostart.apply({ app, platform: 'win32', env: {} }, true), { ok: false, changed: false, reason: snap.reason });
+  assert.deepStrictEqual([app.gets.length, app.sets.length], [0, 0]);
+});
+
+t.check('autostart: activar y desactivar registran con la MISMA path y args que la lectura', () => {
+  const app = fakeLoginApp();
+  const ctx = { app, platform: 'win32', env: {} };
+  assert.strictEqual(autostart.snapshot(ctx).enabled, false, 'desactivado de serie');
+  assert.strictEqual(autostart.apply(ctx, true).ok, true);
+  assert.strictEqual(autostart.snapshot(ctx).enabled, true, 'la fuente de verdad es el registro');
+  assert.strictEqual(autostart.apply(ctx, false).ok, true);
+  assert.strictEqual(autostart.snapshot(ctx).enabled, false);
+  assert.deepStrictEqual(app.sets.map((s) => s.openAtLogin), [true, false]);
+  for (const call of [...app.sets, ...app.gets]) {
+    assert.strictEqual(call.path, process.execPath);
+    assert.deepStrictEqual(call.args, autostart.ARGS);
+  }
+  assert.deepStrictEqual(autostart.ARGS, [], 'args fijos y sin datos del usuario');
+});
+
+t.check('autostart: no escribe si ya esta como se pide', () => {
+  const app = fakeLoginApp({ open: true });
+  const out = autostart.apply({ app, platform: 'win32', env: {} }, true);
+  assert.deepStrictEqual([out.ok, out.changed, app.sets.length], [true, false, 0]);
+});
+
+t.check('autostart: el portable registra PORTABLE_EXECUTABLE_FILE, no process.execPath', () => {
+  const app = fakeLoginApp();
+  const env = { PORTABLE_EXECUTABLE_DIR: 'C:\\Tools', PORTABLE_EXECUTABLE_FILE: 'C:\\Tools\\Usagia-portable.exe' };
+  autostart.apply({ app, platform: 'win32', env }, true);
+  autostart.snapshot({ app, platform: 'win32', env });
+  for (const call of [...app.sets, ...app.gets]) assert.strictEqual(call.path, 'C:\\Tools\\Usagia-portable.exe');
+  // Portable sin la ruta del exe: no hay nada seguro que registrar.
+  const sinFile = autostart.snapshot({ app: fakeLoginApp(), platform: 'win32', env: { PORTABLE_EXECUTABLE_DIR: 'C:\\Tools' } });
+  assert.strictEqual(sinFile.available, false);
+});
+
+t.check('updates.isPortable: la deteccion del portable es una sola (la usa canAutoUpdate)', () => {
+  const updates = require(path.join(root, 'updates'));
+  assert.strictEqual(updates.isPortable({ PORTABLE_EXECUTABLE_DIR: 'C:\\x' }), true);
+  assert.strictEqual(updates.isPortable({}), false);
+});
+
+t.check('settings: generalPatch ignora launchAtLogin (vive en el registro, no en config.json)', () => {
+  assert.deepStrictEqual(settings.generalPatch({ launchAtLogin: true }), {});
+  assert.strictEqual('launchAtLogin' in config.load(), false);
+});
+t.section('resumen completo (fullSummary, «Copiar resumen»):');
+
+t.check('fullSummary: una linea por cuenta con lo que queda por ventana', () => {
+  const text = summary.fullSummary([
+    { instance: { label: 'Claude (cuenta)' }, result: { status: 'ok', metrics: [{ label: '5 h', value: '75 %', pct: 0.75 }, { label: 'semanal', value: '52 %', pct: 0.52 }] } },
+    { instance: { label: 'Otra' }, result: { status: 'unconfigured' } },
+    { instance: { label: 'Saldo' }, result: { status: 'ok', metrics: [{ label: 'saldo', value: '$5', pct: null }] } },
+  ]);
+  assert.deepStrictEqual(text.split('\n'), [
+    'Claude (cuenta): 5 h 75 % usado · semanal 52 % usado',
+    'Otra: sin credencial',
+    'Saldo: saldo $5',
+  ]);
+});
+
+t.check('fullSummary: no repite «usado» si el value ya lo trae (forma real de claude/minimax)', () => {
+  const text = summary.fullSummary([
+    { instance: { label: 'Claude' }, result: { status: 'ok', metrics: [
+      { label: 'ventana 5 h', value: '70% usado', pct: 0.7 },
+      { label: 'semanal', value: '61% usado', pct: 0.61 },
+      { label: 'tokens 24 h', value: '265.7 M' },
+    ] } },
+    { instance: { label: 'Sin sufijo' }, result: { status: 'ok', metrics: [{ label: '5 h', value: '5 %', pct: 0.05 }] } },
+    { instance: { label: 'Saldo' }, result: { status: 'ok', metrics: [{ label: 'saldo', value: '$5' }] } },
+  ]);
+  assert.deepStrictEqual(text.split('\n'), [
+    'Claude: ventana 5 h 70% usado · semanal 61% usado · tokens 24 h 265.7 M',
+    'Sin sufijo: 5 h 5 % usado',
+    'Saldo: saldo $5',
+  ]);
+  assert.ok(!/usado usado/.test(text), text);
+});
+
+t.check('fullSummary: etiquetas con correo enmascaradas y todo redactado', () => {
+  const text = summary.fullSummary([
+    { instance: { label: 'carlos@ejemplo.com' }, result: { status: 'ok', metrics: [{ label: '5 h', value: '1 %', pct: 0.01 }] } },
+    { instance: { label: 'K' }, result: { status: 'ok', headline: 'tok sk-ant-oat01-SecretoSecretoSecreto123' } },
+  ]);
+  assert.ok(!text.includes('carlos@'), text);
+  assert.ok(text.includes('c***@ejemplo.com'), text);
+  assert.ok(!text.includes('SecretoSecreto'), text);
+});
+
+t.check('fullSummary: sin cuentas, texto vacio', () => {
+  assert.strictEqual(summary.fullSummary([]), '');
+});
 t.finish('OK: los modulos locales pasan', () => {
   t.restoreFetch();
   t.removeDir(home);

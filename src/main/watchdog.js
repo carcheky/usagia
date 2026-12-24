@@ -104,7 +104,13 @@ function guardianScript() {
     'if ($p) { $p.WaitForExit() }',
     'Start-Sleep -Seconds 2',
     'if ((Test-Path -LiteralPath $env:USAGIA_WD_MARKER) -and ((Get-Content -LiteralPath $env:USAGIA_WD_MARKER -Raw).Trim() -eq $env:USAGIA_WD_PID)) {',
-    `  Start-Process -FilePath $env:USAGIA_WD_EXE -ArgumentList '${RELAUNCH_FLAG}'`,
+    // Los argumentos originales (--verbose...) viajan como JSON en el entorno,
+    // nunca dentro del texto; Start-Process no cita, asi que cada uno va entre comillas.
+    '  $a = @()',
+    '  if ($env:USAGIA_WD_ARGS) { $a = @(ConvertFrom-Json $env:USAGIA_WD_ARGS) }',
+    `  $a += '${RELAUNCH_FLAG}'`,
+    '  $q = @($a | ForEach-Object { \'"\' + ([string]$_ -replace \'"\', \'\\"\') + \'"\' })',
+    '  Start-Process -FilePath $env:USAGIA_WD_EXE -ArgumentList $q',
     '}',
   ].join('\n');
 }
@@ -133,7 +139,7 @@ function spawnGuardianProcess(env, { dir, spawnImpl = require('child_process').s
  * le pasan falsos). main.js lo crea con las de Electron.
  */
 function createRuntime(deps) {
-  const { userDataDir, execPath, pid, argv = [], platform, packaged, now = Date.now, log, spawnGuardian, relaunch, exit, fsImpl = fs } = deps;
+  const { userDataDir, execPath, pid, argv = [], platform, packaged, now = Date.now, log, spawnGuardian, relaunch, exit, dropHandlers, onUnrecoverable, fsImpl = fs } = deps;
   const stateFile = path.join(userDataDir, 'watchdog.json');
   const marker = path.join(userDataDir, 'watchdog.running');
   const recreations = new Map();
@@ -181,13 +187,19 @@ function createRuntime(deps) {
       } else {
         state = emptyState();
       }
-      writeState(stateFile, state, fsImpl);
-      fsImpl.writeFileSync(marker, String(pid), 'utf8');
-      ownsMarker = true;
+      try {
+        writeState(stateFile, state, fsImpl);
+        fsImpl.writeFileSync(marker, String(pid), 'utf8');
+        ownsMarker = true;
+      } catch (err) {
+        // Un fallo de disco no debe tirar el arranque: sin marcador el guardian no sirve.
+        log(`no se pudo escribir el estado del watchdog (${(err && err.message) || err}): guardian sin armar`);
+        return { armed: false, relaunched };
+      }
       let armed = false;
       if (platform === 'win32') {
         if (shouldArm(state, t)) {
-          spawnGuardian({ USAGIA_WD_PID: String(pid), USAGIA_WD_MARKER: marker, USAGIA_WD_EXE: execPath });
+          spawnGuardian({ USAGIA_WD_PID: String(pid), USAGIA_WD_MARKER: marker, USAGIA_WD_EXE: execPath, USAGIA_WD_ARGS: JSON.stringify(args().filter((a) => a !== RELAUNCH_FLAG)) });
           armed = true;
         } else {
           log(`tope de ${MAX_RELAUNCHES} relanzamientos en 15 min alcanzado: si vuelve a caer, no se relanza`);
@@ -200,7 +212,14 @@ function createRuntime(deps) {
     onFatal(err) {
       if (!active) return false;
       const why = `el proceso principal fallo: ${(err && err.message) || err}`;
-      return doRelaunch(why, decide({ kind: 'main-fatal', state: readState(stateFile, fsImpl), now: now() }));
+      const done = doRelaunch(why, decide({ kind: 'main-fatal', state: readState(stateFile, fsImpl), now: now() }));
+      if (!done) {
+        // Sin margen para relanzar y con el estado ya no fiable: se sale en vez de seguir vivo.
+        removeMarker();
+        if (typeof dropHandlers === 'function') dropHandlers();
+        exit(1);
+      }
+      return done;
     },
 
     /** Promesa rechazada sin capturar: solo se anota. */
@@ -224,6 +243,8 @@ function createRuntime(deps) {
         return 'reload';
       }
       doRelaunch(why, decision);
+      // B-5: sin recargas ni relanzamientos, la ventana queda en blanco y la app viva: que se vea.
+      if (decision.action === 'give-up' && typeof onUnrecoverable === 'function') onUnrecoverable(name);
       return decision.action;
     },
 

@@ -32,14 +32,19 @@ const leer = (p) => fs.readFileSync(p, 'utf8').replace(/\r\n/g, '\n');
 /** Ruta relativa al repo, con barras hacia adelante. */
 const rel = (p) => path.relative(repo, p).split(path.sep).join('/');
 
-/** Secciones H2 de un fichero, con su linea. */
+/** Ficheros cuyo indice lista tambien los H3 (el titulo lleva ###  delante). */
+const CON_H3 = ['FINDINGS.md'];
+const conH3 = (fichero) => CON_H3.includes(path.basename(fichero));
+
+/** Secciones H2 (y H3 si el fichero lo pide) de un fichero, con su linea. */
 function secciones(fichero) {
   const out = [];
+  const re = conH3(fichero) ? /^(###?)\s+(.*)$/ : /^(##)\s+(.*)$/;
   leer(fichero)
     .split(/\r?\n/)
     .forEach((l, i) => {
-      const m = /^##\s+(.*)$/.exec(l);
-      if (m) out.push({ titulo: m[1].trim(), linea: i + 1 });
+      const m = re.exec(l);
+      if (m) out.push({ titulo: (m[1] === '###' ? '### ' : '') + m[2].trim(), linea: i + 1 });
     });
   return out;
 }
@@ -92,7 +97,7 @@ if (argIndex > -1 || argFix > -1) {
       const ini = texto.indexOf(MARCA_INI);
       const fin = texto.indexOf(MARCA_FIN) + MARCA_FIN.length;
       const nuevo = texto.slice(0, ini) + tabla + texto.slice(fin);
-      const nuevaTabla = tablaIndiceTemporal(nuevo);
+      const nuevaTabla = tablaIndiceTemporal(nuevo, abs);
       if (nuevaTabla === tabla) {
         texto = nuevo;
         break;
@@ -109,11 +114,12 @@ if (argIndex > -1 || argFix > -1) {
 }
 
 /** La tabla de indice que tendra un texto dado (para iterar hasta cuadrar). */
-function tablaIndiceTemporal(texto) {
+function tablaIndiceTemporal(texto, fichero) {
   const filas = [];
+  const re = conH3(fichero) ? /^(###?)\s+(.*)$/ : /^(##)\s+(.*)$/;
   texto.split(/\r?\n/).forEach((l, i) => {
-    const m = /^##\s+(.*)$/.exec(l);
-    if (m) filas.push(`| ${m[1].trim()} | ${i + 1} |`);
+    const m = re.exec(l);
+    if (m) filas.push(`| ${m[1] === '###' ? '### ' : ''}${m[2].trim()} | ${i + 1} |`);
   });
   return [MARCA_INI, '| Sección | Línea |', '|---|---|', ...filas, MARCA_FIN].join('\n');
 }
@@ -161,11 +167,11 @@ const CASOS = [
   ['retomar tras otra sesión', raiz, indice + RECETA + sec('STATUS.md', 'Sesiones activas') + sec('STATUS.md', 'Pendiente')],
   ['saber qué está publicado', raiz, indice + RECETA + sec('STATUS.md', 'Versiones')],
   ['bug de cuota/credenciales', raiz, indice + RECETA + sec('FINDINGS.md', 'Convención de semántica') + sec('FINDINGS.md', 'Endpoints y credenciales')],
-  ['añadir un proveedor', raiz, indice + RECETA + sec('README.md', 'Añadir un proveedor') + sec('FINDINGS.md', 'Endpoints y credenciales')],
-  ['tocar tarjeta/configuración', raiz, indice + RECETA + sec('README.md', 'Interacción') + sec('README.md', 'Configuración')],
-  ['empaquetado / asar', raiz, indice + RECETA + sec('README.md', 'Notas y límites')],
-  ['ramas y releases', raiz, indice + RECETA + sec('README.md', 'Releases') + sec('AGENTS.md', 'Ramas')],
-  ['actualizaciones', raiz, indice + RECETA + sec('README.md', 'Actualizaciones')],
+  ['añadir un proveedor', raiz, indice + RECETA + sec('docs/desarrollo.md', 'Añadir un proveedor') + sec('FINDINGS.md', 'Endpoints y credenciales')],
+  ['tocar tarjeta/configuración', raiz, indice + RECETA + sec('README.md', 'Uso diario') + sec('README.md', 'Ajustes')],
+  ['empaquetado / asar', raiz, indice + RECETA + sec('docs/desarrollo.md', 'Notas y límites')],
+  ['ramas y releases', raiz, indice + RECETA + sec('docs/releases.md', 'Cómo se publica') + sec('AGENTS.md', 'Ramas')],
+  ['actualizaciones', raiz, indice + RECETA + sec('docs/releases.md', 'Cómo se actualiza')],
   ['revisión transversal', raiz, indice + RECETA + sec('AGENTS.md', 'Reglas de la app') + size.ADR1.tokens],
   ['medir cuotas', raiz, indice + RECETA + sec('FINDINGS.md', 'Valores verificados')],
   ['documentar algo nuevo', raiz, indice + RECETA + sec('docs/METODOLOGIA.md', 'Dónde va cada cosa')],
@@ -191,3 +197,4 @@ console.log(`  PEOR caso: ${Math.min(...CASOS.map(([, b, c]) => ((b - c) / b) * 
 
 // ------------------------------------------------------------------ exportado
 module.exports = { secciones, tablaIndice, indiceDe, tok, MARCA_INI, MARCA_FIN };
+

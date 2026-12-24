@@ -91,8 +91,8 @@ const inArea = (box, area) =>
   box.x + box.width <= area.x + area.width &&
   box.y + box.height <= area.y + area.height;
 
-function makeElectron(userData, displays) {
-  const fake = { ipc: {}, handles: {}, rawIpc: {}, rawHandles: {}, protocols: {}, appHandlers: {}, exits: [], relaunches: [], downloads: [], opened: [], windows: [], trays: [], screenHandlers: {}, displays, cursor: { x: 300, y: 300 } };
+function makeElectron(userData, displays, { failTray = false } = {}) {
+  const fake = { ipc: {}, handles: {}, rawIpc: {}, rawHandles: {}, protocols: {}, appHandlers: {}, exits: [], relaunches: [], downloads: [], opened: [], clipboard: [], dialog: { calls: [], result: { canceled: true } }, windows: [], trays: [], notifications: [], notificationsSupported: false, login: { open: false, gets: [], sets: [] }, powerHandlers: {}, shortcuts: { registered: new Map(), busy: [], calls: [] }, screenHandlers: {}, displays, cursor: { x: 300, y: 300 } };
   const nearest = (point) =>
     fake.displays.find((d) => point.x >= d.bounds.x && point.x < d.bounds.x + d.bounds.width &&
       point.y >= d.bounds.y && point.y < d.bounds.y + d.bounds.height) || fake.displays[0];
@@ -167,16 +167,33 @@ function makeElectron(userData, displays) {
       relaunch: (opts) => fake.relaunches.push(opts),
       commandLine: { appendSwitch() {} },
       dock: null,
+      // Registro de arranque (S6): ake.login.open es lo que dice el sistema.
+      getLoginItemSettings: (opts) => { fake.login.gets.push(opts); return { openAtLogin: fake.login.open }; },
+      setLoginItemSettings: (opts) => { fake.login.sets.push(opts); fake.login.open = opts.openAtLogin; },
     },
+    // Atajo global (S8b): captura lo registrado; `fake.shortcuts.busy` = aceleradores ocupados por otra app.
+    globalShortcut: {
+      register: (acc, fn) => {
+        fake.shortcuts.calls.push(acc);
+        if (fake.shortcuts.busy.includes(acc)) return false;
+        fake.shortcuts.registered.set(acc, fn);
+        return true;
+      },
+      unregister: (acc) => { fake.shortcuts.registered.delete(acc); },
+      unregisterAll: () => { fake.shortcuts.registered.clear(); },
+    },
+    // Suspender/desbloquear (S9): h.power('resume') dispara los manejadores.
+    powerMonitor: { on: (event, fn) => { (fake.powerHandlers[event] = fake.powerHandlers[event] || []).push(fn); } },
     Tray: class {
       constructor() {
+        if (failTray) throw new Error('bandeja rota');
         this.handlers = {};
         this.tip = '';
         fake.trays.push(this);
       }
       on(event, fn) { this.handlers[event] = fn; }
       setToolTip(text) { this.tip = text; }
-      setImage() {}
+      setImage(image) { this.images = (this.images || []).concat([image && image.file]); }
       popUpContextMenu(menu) { this.lastMenu = menu; }
     },
     BrowserWindow,
@@ -189,7 +206,7 @@ function makeElectron(userData, displays) {
       getDisplayNearestPoint: (point) => nearest(point),
       on: (event, fn) => { fake.screenHandlers[event] = fn; },
     },
-    nativeImage: { createFromPath: () => ({ setTemplateImage() {} }) },
+    nativeImage: { createFromPath: (file) => ({ file: path.basename(String(file)), setTemplateImage() {} }) },
     // Desde AUD-14 cada canal mira quien lo llama (`event.senderFrame.url`).
     // Las llamadas de las pruebas van como si vinieran de la propia app; el
     // manejador crudo queda en raw* para probar la guarda con emisores ajenos.
@@ -204,6 +221,8 @@ function makeElectron(userData, displays) {
       },
     },
     shell: { openExternal: (url) => fake.opened.push(url), openPath() {}, showItemInFolder() {} },
+    clipboard: { writeText: (text) => fake.clipboard.push(text) },
+    dialog: { showSaveDialog: async (...args) => { fake.dialog.calls.push(args); return fake.dialog.result; } },
     // El manejador de `app://` se guarda para probar su guarda de rutas.
     protocol: { registerSchemesAsPrivileged() {}, handle: (scheme, fn) => { fake.protocols[scheme] = fn; } },
     // La descarga de la actualizacion: una peticion que no termina nunca (se
@@ -215,7 +234,14 @@ function makeElectron(userData, displays) {
         return { on() {}, end() {}, abort() {} };
       },
     },
-    Notification: class { static isSupported() { return false; } },
+    // Por defecto, sin soporte (como hasta ahora). Con `fake.notificationsSupported = true`
+    // captura cada aviso mostrado en `fake.notifications` (S1).
+    Notification: class {
+      static isSupported() { return fake.notificationsSupported; }
+      constructor(options) { this.options = options; this.handlers = {}; }
+      on(event, fn) { this.handlers[event] = fn; }
+      show() { fake.notifications.push(this.options); }
+    },
     // Cifrado que funciona y es reversible, como DPAPI en Windows. Desde AUD-01
     // (docs/auditoria-2026-12-07.md) la app no guarda claves en claro: sin
     // cifrado, «Guardar» falla (eso lo prueba test-crypto.js).
@@ -287,15 +313,17 @@ let userData = null;
  * Arranca main.js de cero. `config` escribe el config.json (arranque
  * limpio); `restart: true` conserva la carpeta de datos (reinicio simulado).
  */
-async function boot({ config: initial = BASE, restart = false, displays = [PRIMARY], packaged = false, fetch } = {}) {
+async function boot({ config: initial = BASE, restart = false, displays = [PRIMARY], packaged = false, fetch, failTray = false, notify = false, beforeMain } = {}) {
   timers.clear();
   for (const key of Object.keys(require.cache)) if (key.startsWith(SRC)) delete require.cache[key];
   if (!restart) {
     userData = fs.mkdtempSync(path.join(home, 'userData-'));
     fs.writeFileSync(path.join(userData, 'config.json'), JSON.stringify(initial, null, 2));
   }
-  const fake = makeElectron(userData, displays.slice());
+  const fake = makeElectron(userData, displays.slice(), { failTray });
   fake.electron.app.isPackaged = packaged;
+  fake.notificationsSupported = notify;
+  if (beforeMain) beforeMain(fake);
   require.cache.electron.exports = fake.electron;
   fake.fetchCalls = [];
   global.fetch = async (url, options) => {
@@ -340,6 +368,7 @@ async function boot({ config: initial = BASE, restart = false, displays = [PRIMA
   const panelLogic = require(path.join(root, 'panel-logic'));
   const h = {
     ...fake,
+    userData,
     card,
     config,
     panelLogic,
@@ -350,6 +379,7 @@ async function boot({ config: initial = BASE, restart = false, displays = [PRIMA
     tray: () => fake.trays[0],
     visible: () => card.isVisible(),
     setCursor: (point) => { fake.cursor = { ...point }; },
+    power: (event) => (fake.powerHandlers[event] || []).forEach((fn) => fn()),
     disk: () => JSON.parse(fs.readFileSync(path.join(userData, 'config.json'), 'utf8')),
     lastState: () => {
       const states = fake.windows[0].sent.filter(([channel]) => channel === 'state');
@@ -957,6 +987,22 @@ t.check('menu "Colocar junto al icono": borra la posicion guardada y vuelve al a
 
 t.section('menu del icono:');
 
+t.check('menu "Copiar informe de errores": copia al portapapeles un texto redactado y sin la configuracion', async () => {
+  const CLAVE = 'sk-ant-oat01-ClaveDelMenuNoSale0123456789';
+  const h = await boot({ config: { updateCheck: false, accounts: [{ id: 'mm', provider: 'minimax', label: 'MM', enabled: true, credentials: { apiKey: CLAVE } }] }, fetch: async () => { throw new Error('sin red: ' + CLAVE); } });
+  await flush();
+  const item = h.menuItem(/^Copiar informe de errores$/);
+  assert.ok(item, 'el menu tiene la entrada');
+  require('fs').writeFileSync(require('path').join(h.userData, 'crash.log'), `fallo Bearer abc.DEF-123_xyz== en C:\\Users\\carch\\x ${CLAVE}\n`);
+  item.click();
+  assert.strictEqual(h.clipboard.length, 1, 'escribe una vez en el portapapeles');
+  const text = h.clipboard[0];
+  assert.ok(text.includes('MM') && text.includes('minimax'), 'lleva las cuentas');
+  assert.ok(!text.includes(CLAVE) && !text.includes('ClaveDelMenuNoSale'), 'sin la credencial');
+  assert.ok(!text.includes('abc.DEF'), 'ni el Bearer del log');
+  assert.ok(!text.includes('carch'), 'ni el nombre de usuario');
+  assert.ok(text.includes('[redactado]'), 'y se ve que se redacto');
+});
 t.check('sin entradas duplicadas: un solo "Refrescar ahora" y ningun "Actualizar datos"', async () => {
   const h = await boot();
   const labels = h.menu().map((item) => item.label).filter(Boolean);
@@ -965,6 +1011,72 @@ t.check('sin entradas duplicadas: un solo "Refrescar ahora" y ningun "Actualizar
   assert.strictEqual(new Set(labels).size, labels.length, `repetidas: ${labels.join(' | ')}`);
 });
 
+t.section('Copiar resumen y exportar historial (S5):');
+
+t.check('menu "Copiar resumen": copia una linea por cuenta, con el correo enmascarado', async () => {
+  const h = await boot({ config: AVISOS({ accounts: [{ id: 'a', provider: 'minimax', label: 'carlos@ejemplo.com', credentials: { apiKey: 'ka' } }] }), fetch: quotaFetch({ left: 90 }) });
+  await flush();
+  const item = h.menuItem(/^Copiar resumen$/);
+  assert.ok(item, 'el menu tiene la entrada');
+  item.click();
+  assert.strictEqual(h.clipboard.length, 1);
+  const text = h.clipboard[0];
+  assert.ok(text.includes('c***@ejemplo.com: '), text);
+  assert.ok(!text.includes('carlos@') && !text.includes('ka\n'), text);
+  assert.ok(/10 ?% usado/.test(text), text);
+});
+
+t.check('menu "Exportar historial...": cancelar el dialogo no escribe nada', async () => {
+  const h = await boot({ config: AVISOS(), fetch: quotaFetch({ left: 90 }) });
+  await flush();
+  h.dialog.result = { canceled: true };
+  const item = h.menuItem(/^Exportar historial/);
+  assert.ok(item && item.enabled !== false, 'hay historial: entrada activa');
+  await item.click();
+  await flush();
+  assert.strictEqual(h.dialog.calls.length, 1);
+  assert.deepStrictEqual(fs.readdirSync(h.userData).filter((n) => /\.(csv|json)$/.test(n) && n !== 'config.json'), []);
+});
+
+t.check('menu "Exportar historial...": con ruta .csv escribe las filas; con .json, un array', async () => {
+  const h = await boot({ config: AVISOS(), fetch: quotaFetch({ left: 90 }) });
+  await flush();
+  const csvPath = path.join(h.userData, 'sal.csv');
+  h.dialog.result = { canceled: false, filePath: csvPath };
+  await h.menuItem(/^Exportar historial/).click();
+  await flush();
+  const csv = fs.readFileSync(csvPath, 'utf8').split('\n').filter(Boolean);
+  assert.strictEqual(csv[0], 't_iso,id,window,pct,value,unit');
+  assert.strictEqual(csv.length, 1 + historyRows().length);
+  assert.ok(csv.every((l) => !l.includes('Aaa')), 'sin etiquetas');
+  const jsonPath = path.join(h.userData, 'sal.json');
+  h.dialog.result = { canceled: false, filePath: jsonPath };
+  await h.menuItem(/^Exportar historial/).click();
+  await flush();
+  const json = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
+  assert.deepStrictEqual(json.map((r) => [r.id, r.window, r.pct]).sort(), [['a', '5h', 10], ['a', 'weekly', 10]]);
+});
+
+t.check('menu "Exportar historial...": sin historial o desactivado, entrada inactiva y sin dialogo', async () => {
+  const h = await boot({ config: AVISOS({ history: { enabled: false, days: 60 } }), fetch: quotaFetch({ left: 90 }) });
+  await flush();
+  const item = h.menuItem(/^Exportar historial/);
+  assert.ok(item, 'la entrada sigue en el menu');
+  assert.strictEqual(item.enabled, false);
+  assert.ok(/sin datos/.test(item.label), item.label);
+  await item.click();
+  assert.strictEqual(h.dialog.calls.length, 0);
+});
+
+t.check('exportar: un fallo de escritura no rompe la app', async () => {
+  const h = await boot({ config: AVISOS(), fetch: quotaFetch({ left: 90 }) });
+  await flush();
+  h.dialog.result = { canceled: false, filePath: path.join(h.userData, 'no-existe', 'x', 'a.csv') };
+  fs.writeFileSync(path.join(h.userData, 'no-existe'), 'es un fichero');
+  await h.menuItem(/^Exportar historial/).click();
+  await flush();
+  assert.ok(h.menu().length > 0, 'el menu sigue funcionando');
+});
 /* -------------------------------------------------- actualizaciones */
 
 t.section('actualizaciones (menu y ventana de ajustes):');
@@ -1786,6 +1898,610 @@ t.check('en desarrollo (sin empaquetar) el watchdog no hace nada: manda scripts/
   } finally {
     sinManejadoresDeProceso();
   }
+});
+
+t.check('instalada: con el tope de relanzamientos alcanzado, una excepcion anota, quita los manejadores y sale con 1 (B-3)', async () => {
+  try {
+    const h = await boot({ packaged: true });
+    const ts = Array.from({ length: 3 }, (_, i) => now - i * 1000);
+    fs.writeFileSync(path.join(userData, 'watchdog.json'), JSON.stringify({ relaunches: ts }));
+    process.emit('uncaughtException', new Error('otra vez'));
+    assert.deepStrictEqual(h.relaunches, []);
+    assert.deepStrictEqual(h.exits, [1]);
+    assert.match(crashText(), /tope de 3 relanzamientos/);
+    assert.strictEqual(process.listenerCount('uncaughtException'), 0, 'ya no queda el manejador');
+  } finally {
+    sinManejadoresDeProceso();
+  }
+});
+t.check('instalada: con los renderers caidos y el tope de recreaciones agotado, la bandeja avisa y ofrece Reiniciar y Salir (B-5)', async () => {
+  try {
+    const h = await boot({ packaged: true });
+    const panel = h.windows[0];
+    const gone = panel.wcHandlers['render-process-gone'][0];
+    const tray = h.trays[0];
+    const ts = Array.from({ length: 3 }, (_, i) => now - i * 1000);
+    fs.writeFileSync(path.join(userData, 'watchdog.json'), JSON.stringify({ relaunches: ts }));
+    for (let i = 0; i < 3; i += 1) gone({}, { reason: 'crashed', exitCode: 3 });
+    assert.ok(!/no puede mostrar el panel/.test(tray.tip), 'mientras se recarga no hay aviso');
+    gone({}, { reason: 'crashed', exitCode: 3 });
+    assert.deepStrictEqual(h.relaunches, []);
+    assert.ok(tray.tip.startsWith('Usagia'), 'el tooltip sigue empezando por el marcador: ' + tray.tip);
+    assert.match(tray.tip.split('\n')[0], /no puede mostrar el panel.*Rein/);
+    assert.ok(tray.tip.length <= 127, 'cabe en el presupuesto de Windows');
+    tray.handlers['right-click']();
+    const labels = tray.lastMenu.map((i) => i.label);
+    assert.ok(labels.includes('Reiniciar Usagia') && labels.includes('Salir'), labels.join(' | '));
+    // Volver a pintar el panel limpia el aviso.
+    for (const fn of panel.wcHandlers['did-finish-load'] || []) fn();
+    assert.ok(!/no puede mostrar el panel/.test(tray.tip), 'aviso limpiado: ' + tray.tip);
+    tray.handlers['right-click']();
+    assert.ok(!tray.lastMenu.some((i) => i.label === 'Reiniciar Usagia'));
+  } finally {
+    sinManejadoresDeProceso();
+  }
+});
+t.section('refresco: guardar mientras hay uno en curso (M-1):');
+
+t.check('guardar con un refresco en vuelo lanza otro despues, con la config nueva', async () => {
+  const g = gatedFetch();
+  const un = { updateCheck: false, accounts: [{ id: 'a', provider: 'minimax', label: 'Aaa', credentials: { apiKey: 'ka' } }] };
+  const h = await boot({ config: un, fetch: g.fetch });
+  assert.deepStrictEqual(g.pending(), ['ka'], 'el refresco inicial esta en vuelo');
+  await h.handles['settings:save']({}, {
+    accounts: [
+      { id: 'a', provider: 'minimax', label: 'Aaa', credentials: { apiKey: 'ka' } },
+      { id: 'z', provider: 'minimax', label: 'Zzz', credentials: { apiKey: 'kz' } },
+    ],
+    general: {},
+  });
+  await flush();
+  await g.release('ka');
+  await flush();
+  assert.ok(g.pending().includes('kz'), `la cuenta nueva se consulta en el segundo refresco (pendientes: ${g.pending()})`);
+  await g.release('kz', 'ka');
+});
+t.section('arranque: un fallo no deja el proceso invisible (M-3):');
+
+t.check('si createTray lanza: se anota en crash.log y se sale con 1', async () => {
+  const h = await boot({ failTray: true });
+  assert.deepStrictEqual(h.exits, [1]);
+  assert.match(crashText(), /bandeja rota/);
+});
+t.section('IPC y arrastre: un mal dato o un manejador roto no tumban la app (B-4):');
+
+t.check('arrastre: un punto no finito no inicia el arrastre', async () => {
+  const h = await boot();
+  await click(h);
+  h.ipc['card:drag-start']({}, { x: 'a', y: NaN });
+  assert.strictEqual(h.card.isDragging(), false);
+});
+
+t.check('un manejador IPC que lanza se anota en crash.log y no sube', async () => {
+  const h = await boot();
+  h.card.startDrag = () => { throw new Error('manejador roto'); };
+  assert.doesNotThrow(() => h.ipc['card:drag-start']({}, { x: 1, y: 1 }));
+  assert.match(crashText(), /manejador roto/);
+});
+
+t.check('un clic en la bandeja que lanza se anota y no sube', async () => {
+  const h = await boot();
+  h.card.isVisible = () => { throw new Error('clic roto'); };
+  assert.doesNotThrow(() => h.tray().handlers.click());
+  assert.match(crashText(), /clic roto/);
+});
+
+/* ------------------------------------------------ avisos de cuota (S1) */
+
+t.section('avisos de cuota (S1): notificacion nativa, solo Windows empaquetado:');
+
+/** Una cuenta Minimax; `quota.left` es el % que queda en las dos ventanas y se puede cambiar entre refrescos. */
+function quotaFetch(quota) {
+  return async () => ({
+    ok: true,
+    status: 200,
+    text: async () => JSON.stringify({
+      model_remains: [{ model_name: 'general', current_interval_remaining_percent: quota.left, current_weekly_remaining_percent: quota.left, remains_time: 3600000, weekly_remains_time: 86400000 }],
+    }),
+  });
+}
+const AVISOS = (extra = {}) => ({ updateCheck: false, accounts: [{ id: 'a', provider: 'minimax', label: 'Aaa', credentials: { apiKey: 'ka' } }], ...extra });
+
+/** Arranca con la cuota al 90 %, la baja al 10 % y deja pasar tres refrescos (uno basta con 2 lecturas). */
+async function bajarLaCuota({ packaged = true, platform = 'win32', config } = {}) {
+  const quota = { left: 90 };
+  const h = await boot({ config: config || AVISOS(), packaged, fetch: quotaFetch(quota), notify: true });
+  Object.defineProperty(process, 'platform', { value: platform });
+  try {
+    quota.left = 10;
+    await advance(120000);
+    await advance(120000);
+    await advance(120000);
+  } finally {
+    Object.defineProperty(process, 'platform', { value: 'linux' });
+  }
+  return h;
+}
+
+t.check('instalada en Windows: al entrar en critico sale UNA notificacion con el nombre de la cuenta', async () => {
+  const h = await bajarLaCuota();
+  assert.strictEqual(h.notifications.length, 1, JSON.stringify(h.notifications));
+  assert.ok(h.notifications[0].title.includes('Aaa'), h.notifications[0].title);
+  assert.ok(h.notifications[0].body.length > 0);
+});
+
+t.check('en desarrollo (sin empaquetar) o en Linux no hay avisos de cuota', async () => {
+  assert.deepStrictEqual((await bajarLaCuota({ packaged: false })).notifications, [], 'sin empaquetar');
+  assert.deepStrictEqual((await bajarLaCuota({ platform: 'linux' })).notifications, [], 'Linux');
+});
+
+t.check('alerts.enabled=false en config.json: no hay notificacion', async () => {
+  const h = await bajarLaCuota({ config: AVISOS({ alerts: { enabled: false, warning: false } }) });
+  assert.deepStrictEqual(h.notifications, []);
+});
+
+/* ------------------------------------- iniciar con Windows (S6) */
+
+t.section('iniciar con Windows (S6): el registro del sistema es la fuente de verdad:');
+
+/** Ejecuta `fn` como si fuera Windows (y con `env` extra), y lo deja como estaba. */
+async function enWindows(fn, env = {}) {
+  const before = {};
+  for (const key of Object.keys(env)) { before[key] = process.env[key]; process.env[key] = env[key]; }
+  Object.defineProperty(process, 'platform', { value: 'win32' });
+  try {
+    return await fn();
+  } finally {
+    Object.defineProperty(process, 'platform', { value: 'linux' });
+    for (const key of Object.keys(env)) { if (before[key] === undefined) delete process.env[key]; else process.env[key] = before[key]; }
+  }
+}
+const GENERAL_VACIO = (extra) => ({ accounts: BASE.accounts, general: extra });
+
+t.check('inicio: la casilla refleja el registro del sistema (apagada de serie) y no abre el panel solo', async () => {
+  await enWindows(async () => {
+    const h = await boot({ packaged: true });
+    const snap = await h.handles['settings:get']({});
+    assert.strictEqual(snap.general.launchAtLogin, false, 'desactivado por defecto');
+    assert.strictEqual(snap.startup.available, true);
+    assert.strictEqual(h.visible(), false, 'arrancar no abre el panel');
+    h.login.open = true;
+    assert.strictEqual((await h.handles['settings:get']({})).general.launchAtLogin, true, 'lo que diga el registro');
+    assert.ok(h.login.gets.length > 0);
+    for (const call of h.login.gets) assert.deepStrictEqual({ path: call.path, args: call.args }, { path: process.execPath, args: [] });
+  });
+});
+
+t.check('inicio: guardar activa y desactiva con la misma path y args, y no escribe si no cambia', async () => {
+  await enWindows(async () => {
+    const h = await boot({ packaged: true });
+    assert.strictEqual((await h.handles['settings:save']({}, GENERAL_VACIO({ launchAtLogin: true }))).ok, true);
+    assert.deepStrictEqual(h.login.sets, [{ openAtLogin: true, path: process.execPath, args: [] }]);
+    assert.strictEqual((await h.handles['settings:get']({})).general.launchAtLogin, true);
+    await h.handles['settings:save']({}, GENERAL_VACIO({ launchAtLogin: true }));
+    await h.handles['settings:save']({}, GENERAL_VACIO({ debug: false }));
+    assert.strictEqual(h.login.sets.length, 1, 'sin cambio o sin la clave, no se toca el registro');
+    await h.handles['settings:save']({}, GENERAL_VACIO({ launchAtLogin: false }));
+    assert.deepStrictEqual(h.login.sets[1], { openAtLogin: false, path: process.execPath, args: [] });
+    assert.strictEqual('launchAtLogin' in h.disk(), false, 'no se guarda en config.json');
+  });
+});
+
+t.check('inicio: el portable registra PORTABLE_EXECUTABLE_FILE al leer y al escribir', async () => {
+  const env = { PORTABLE_EXECUTABLE_DIR: 'C:\\Tools', PORTABLE_EXECUTABLE_FILE: 'C:\\Tools\\Usagia.exe' };
+  await enWindows(async () => {
+    const h = await boot({ packaged: true });
+    await h.handles['settings:get']({});
+    await h.handles['settings:save']({}, GENERAL_VACIO({ launchAtLogin: true }));
+    assert.ok(h.login.gets.length > 0 && h.login.sets.length === 1);
+    for (const call of [...h.login.gets, ...h.login.sets]) assert.strictEqual(call.path, 'C:\\Tools\\Usagia.exe');
+  }, env);
+});
+
+t.check('inicio: sin empaquetar o fuera de Windows no se llama nunca al registro y la casilla queda no disponible', async () => {
+  await enWindows(async () => {
+    const h = await boot({ packaged: false });
+    const snap = await h.handles['settings:get']({});
+    assert.strictEqual(snap.startup.available, false);
+    assert.strictEqual(snap.general.launchAtLogin, false);
+    await h.handles['settings:save']({}, GENERAL_VACIO({ launchAtLogin: true }));
+    assert.deepStrictEqual([h.login.gets.length, h.login.sets.length], [0, 0], 'desarrollo');
+  });
+  const linux = await boot({ packaged: true });
+  const snap = await linux.handles['settings:get']({});
+  assert.strictEqual(snap.startup.available, false);
+  await linux.handles['settings:save']({}, GENERAL_VACIO({ launchAtLogin: true }));
+  assert.deepStrictEqual([linux.login.gets.length, linux.login.sets.length], [0, 0], 'Linux');
+});
+
+/* ---------------------------------- refrescar tras suspender (S9) */
+
+t.section('refrescar tras suspender o desbloquear (S9): un refresco retrasado, una vez por evento:');
+
+/** Una cuenta Minimax cuyo fetch se cuenta y se puede romper o retener. */
+function conteoFetch() {
+  const probe = { calls: 0, fail: false, hold: null };
+  probe.fetch = async () => {
+    probe.calls += 1;
+    if (probe.hold) await probe.hold;
+    if (probe.fail) throw new Error('sin red');
+    return { ok: true, status: 200, text: async () => JSON.stringify({ model_remains: [{ model_name: 'general', current_interval_remaining_percent: 90, current_weekly_remaining_percent: 90, remains_time: 3600000, weekly_remains_time: 86400000 }] }) };
+  };
+  return probe;
+}
+
+t.check('resume: un solo refresco a los ~5 s, no antes', async () => {
+  const probe = conteoFetch();
+  const h = await boot({ config: AVISOS(), fetch: probe.fetch });
+  await advance(60000);
+  const base = probe.calls;
+  h.power('resume');
+  await advance(4500);
+  assert.strictEqual(probe.calls, base, 'la red tarda en volver: espera');
+  await advance(1000);
+  assert.strictEqual(probe.calls, base + 1);
+  await advance(30000);
+  assert.strictEqual(probe.calls, base + 1, 'y no se repite');
+});
+
+t.check('resume y unlock-screen seguidos: un solo refresco', async () => {
+  const probe = conteoFetch();
+  const h = await boot({ config: AVISOS(), fetch: probe.fetch });
+  await advance(60000);
+  const base = probe.calls;
+  h.power('resume');
+  await advance(1500);
+  h.power('unlock-screen');
+  await advance(8000);
+  assert.strictEqual(probe.calls, base + 1);
+  h.power('unlock-screen');
+  await advance(6000);
+  assert.strictEqual(probe.calls, base + 2, 'un evento posterior (ya servido el anterior) vuelve a refrescar');
+});
+
+t.check('resume con un refresco en curso: no se duplica ni se encola otro', async () => {
+  const probe = conteoFetch();
+  const h = await boot({ config: AVISOS(), fetch: probe.fetch });
+  await advance(60000);
+  let release;
+  probe.hold = new Promise((resolve) => { release = resolve; });
+  h.ipc['card:refresh']({});
+  await flush();
+  const enCurso = probe.calls;
+  h.power('resume');
+  await advance(6000);
+  assert.strictEqual(probe.calls, enCurso, 'el que esta en marcha basta');
+  release();
+  probe.hold = null;
+  await advance(1000);
+  assert.strictEqual(probe.calls, enCurso, 'tampoco se encola uno despues');
+});
+
+t.check('resume con la red caida: la fila queda en error, sin reintentos en bucle, y el siguiente tic la recupera', async () => {
+  const probe = conteoFetch();
+  const h = await boot({ config: AVISOS(), fetch: probe.fetch });
+  await click(h); // con el panel oculto el renderer no recibe estado
+  await advance(60000);
+  probe.fail = true;
+  const base = probe.calls;
+  h.power('resume');
+  await advance(6000);
+  assert.strictEqual(probe.calls, base + 1);
+  assert.strictEqual(h.lastState().providers[0].status, 'error');
+  await advance(50000);
+  assert.strictEqual(probe.calls, base + 1, 'no reintenta en bucle');
+  probe.fail = false;
+  await advance(120000);
+  assert.strictEqual(h.lastState().providers[0].status, 'ok', 'el tic normal la recupera');
+});
+
+/* ----------------------------------------------- historial de consumo (S3) */
+
+t.section('historial de consumo (S3): se escribe en cada refresco, se poda al arrancar y se puede borrar:');
+
+const historyFile = () => path.join(userData, 'history.jsonl');
+const historyRows = () => (fs.existsSync(historyFile()) ? fs.readFileSync(historyFile(), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+
+t.check('el refresco guarda una muestra por ventana con el id de la cuenta y sin etiquetas', async () => {
+  await boot({ config: AVISOS(), fetch: quotaFetch({ left: 90 }) });
+  const rows = historyRows();
+  assert.deepStrictEqual(rows.map((r) => [r.id, r.w, r.pct]).sort(), [['a', '5h', 10], ['a', 'weekly', 10]]);
+  const text = fs.readFileSync(historyFile(), 'utf8');
+  assert.ok(!text.includes('Aaa') && !/en \d/.test(text), 'ni la etiqueta de la cuenta ni el texto de reset');
+});
+
+t.check('refrescos con el mismo valor no anaden lineas; un cambio, si', async () => {
+  const quota = { left: 90 };
+  await boot({ config: AVISOS(), fetch: quotaFetch(quota) });
+  await advance(120000);
+  await advance(120000);
+  assert.strictEqual(historyRows().length, 2, 'mismo valor a los 2 y 4 min: nada nuevo');
+  quota.left = 50;
+  await advance(120000);
+  assert.strictEqual(historyRows().length, 4, 'cambia: una linea por ventana');
+});
+
+t.check('history.enabled=false en config.json: no se escribe nada', async () => {
+  await boot({ config: AVISOS({ history: { enabled: false, days: 60 } }), fetch: quotaFetch({ left: 90 }) });
+  await advance(120000);
+  assert.ok(!fs.existsSync(historyFile()));
+});
+
+t.check('al arrancar se poda lo anterior a `days`', async () => {
+  await boot({ config: AVISOS({ history: { enabled: true, days: 7 } }), fetch: quotaFetch({ left: 90 }) });
+  fs.writeFileSync(historyFile(), [
+    JSON.stringify({ t: now - 8 * 86400000, id: 'a', w: '5h', pct: 1 }),
+    JSON.stringify({ t: now - 86400000, id: 'a', w: '5h', pct: 2 }),
+  ].join('\n') + '\n');
+  await boot({ restart: true, config: AVISOS(), fetch: quotaFetch({ left: 90 }) });
+  assert.deepStrictEqual(historyRows().map((r) => r.pct).filter((p) => p < 10), [2]);
+});
+
+t.check('«Borrar historial» (IPC de ajustes) vacia el fichero, y los ajustes dicen cuanto ocupa', async () => {
+  const h = await boot({ config: AVISOS(), fetch: quotaFetch({ left: 90 }) });
+  const snap = await h.handles['settings:get']({});
+  assert.ok(snap.historyBytes > 0, 'tamano actual');
+  assert.deepStrictEqual({ ...snap.general.history }, { enabled: true, days: 60, spark: true });
+  const res = await h.handles['settings:clearHistory']({});
+  assert.strictEqual(res.ok, true);
+  assert.ok(!fs.existsSync(historyFile()));
+  assert.strictEqual((await h.handles['settings:get']({})).historyBytes, 0);
+});
+
+t.check('el IPC de borrar solo atiende a paginas de la app', async () => {
+  const h = await boot({ config: AVISOS(), fetch: quotaFetch({ left: 90 }) });
+  const res = await h.rawHandles['settings:clearHistory']({ senderFrame: { url: 'https://evil.example/' } });
+  assert.strictEqual(res.ok, false);
+  assert.ok(fs.existsSync(historyFile()), 'no se borro');
+});
+
+t.check('guardar los ajustes con history apagado lo guarda y deja de escribir', async () => {
+  const h = await boot({ config: AVISOS(), fetch: quotaFetch({ left: 90 }) });
+  await h.handles['settings:clearHistory']({});
+  const res = await h.handles['settings:save']({}, { accounts: AVISOS().accounts, general: { history: { enabled: false, days: 30 } } });
+  assert.strictEqual(res.ok, true);
+  assert.deepStrictEqual({ ...h.disk().history }, { enabled: false, days: 30, spark: true });
+  await advance(120000);
+  assert.ok(!fs.existsSync(historyFile()));
+});
+
+/* ----------------------------------------- grafica de 24 h en la tarjeta (S3b) */
+
+t.section('grafica de 24 h (S3b): el estado de la tarjeta lleva la serie del historial:');
+
+/** Arranca, abre el panel y siembra tres muestras antiguas de la ventana 5h de la cuenta `a`. */
+async function bootConSerie(history) {
+  const h = await boot({ config: AVISOS(history ? { history } : {}), fetch: quotaFetch({ left: 90 }) });
+  await click(h);
+  const rows = [[3, 5], [2, 6], [1, 7]].map(([hoursAgo, pct]) => JSON.stringify({ t: now - hoursAgo * 3600000, id: 'a', w: '5h', pct }));
+  fs.appendFileSync(historyFile(), rows.join('\n') + '\n');
+  await advance(120000);
+  return h;
+}
+const metricDe = (h, w) => h.lastState().providers[0].metrics.find((m) => m.window === w);
+
+t.check('con el historial y spark activos, la ventana con datos lleva su serie (y la de un solo punto, no)', async () => {
+  const h = await bootConSerie();
+  assert.deepStrictEqual(metricDe(h, '5h').spark, [5, 6, 7, 10]);
+  assert.strictEqual(metricDe(h, 'weekly').spark, undefined, 'un solo punto: sin serie');
+});
+
+t.check('history.spark=false: el estado no lleva ninguna serie', async () => {
+  const h = await bootConSerie({ enabled: true, days: 60, spark: false });
+  assert.strictEqual(metricDe(h, '5h').spark, undefined);
+});
+
+t.check('history.enabled=false: sin serie y sin error', async () => {
+  const h = await bootConSerie({ enabled: false, days: 60, spark: true });
+  assert.ok(h.lastState(), 'la tarjeta recibe estado');
+  assert.strictEqual(metricDe(h, '5h').spark, undefined);
+});
+
+t.check('un historial ilegible no tumba el estado', async () => {
+  const h = await boot({ config: AVISOS(), fetch: quotaFetch({ left: 90 }) });
+  await click(h);
+  fs.writeFileSync(historyFile(), 'basura\n{no json\n');
+  await advance(120000);
+  assert.strictEqual(metricDe(h, '5h').spark, undefined);
+  assert.strictEqual(h.lastState().providers[0].status, 'ok');
+});
+
+t.check('«Borrar historial» quita la serie en el siguiente estado', async () => {
+  const h = await bootConSerie();
+  assert.ok(metricDe(h, '5h').spark);
+  await h.handles['settings:clearHistory']({});
+  await advance(120000);
+  assert.strictEqual(metricDe(h, '5h').spark, undefined);
+});
+
+t.check('los ajustes llevan history.spark y guardarlo lo persiste', async () => {
+  const h = await boot({ config: AVISOS(), fetch: quotaFetch({ left: 90 }) });
+  assert.strictEqual((await h.handles['settings:get']({})).general.history.spark, true);
+  const res = await h.handles['settings:save']({}, { accounts: AVISOS().accounts, general: { history: { enabled: true, days: 60, spark: false } } });
+  assert.strictEqual(res.ok, true);
+  assert.strictEqual(h.disk().history.spark, false);
+});
+
+/* ------------------------------------------------- atajo global (S8b) */
+
+t.section('atajo global (S8b): abre y cierra el panel como el clic del icono:');
+
+const ATAJO = (shortcut = {}) => ({ ...BASE, shortcut: { enabled: true, accelerator: 'CommandOrControl+Alt+U', ...shortcut } });
+/** Pulsa el atajo (fuera del filtro de repeticion de 400 ms). */
+async function pulsar(h, acc = 'CommandOrControl+Alt+U') {
+  h.setCursor(AWAY);
+  await advance(450);
+  h.shortcuts.registered.get(acc)();
+  await flush();
+  await advance(150);
+}
+
+t.check('por defecto (sin la clave) no registra ningun atajo', async () => {
+  const h = await boot();
+  assert.strictEqual(h.shortcuts.calls.length, 0);
+  assert.strictEqual(h.shortcuts.registered.size, 0);
+});
+
+t.check('enabled=false: no registra', async () => {
+  const h = await boot({ config: ATAJO({ enabled: false }) });
+  assert.strictEqual(h.shortcuts.calls.length, 0);
+});
+
+t.check('enabled=true: registra el acelerador al arrancar y el atajo abre y cierra el panel igual que el clic', async () => {
+  const h = await boot({ config: ATAJO() });
+  assert.deepStrictEqual([...h.shortcuts.registered.keys()], ['CommandOrControl+Alt+U']);
+  assert.strictEqual(h.visible(), false);
+  await pulsar(h);
+  assert.strictEqual(h.visible(), true, 'el atajo abre');
+  await pulsar(h);
+  assert.strictEqual(h.visible(), false, 'el atajo cierra');
+  // La misma secuencia que el clic: tras abrir con el atajo, el clic del icono cierra.
+  await pulsar(h);
+  assert.strictEqual(h.visible(), true);
+  await click(h);
+  assert.strictEqual(h.visible(), false, 'el clic cierra lo abierto con el atajo');
+});
+
+t.check('el atajo con el panel tapado lo sube (misma accion que el clic)', async () => {
+  const h = await boot({ config: ATAJO() });
+  await pulsar(h);
+  assert.strictEqual(h.visible(), true);
+  h.cover.covered = true;
+  const calls = await callsDuring(h, () => pulsar(h));
+  assert.strictEqual(h.visible(), true, 'sigue abierto');
+  assert.ok(!calls.includes('hide'), `no se oculta: ${JSON.stringify(calls)}`);
+  assert.strictEqual(h.cover.calls, 1, 'se pregunto al detector, como con el clic');
+});
+
+t.check('will-quit libera el atajo', async () => {
+  const h = await boot({ config: ATAJO() });
+  for (const fn of h.appHandlers['will-quit'] || []) fn();
+  assert.strictEqual(h.shortcuts.registered.size, 0);
+});
+
+t.check('atajo ocupado: no revienta, no se repite y la app arranca', async () => {
+  const fake = { busy: ['CommandOrControl+Alt+U'] };
+  const h = await boot({ config: ATAJO(), beforeMain: (f) => { f.shortcuts.busy.push(...fake.busy); } });
+  assert.strictEqual(h.shortcuts.calls.length, 1);
+  assert.strictEqual(h.shortcuts.registered.size, 0);
+  assert.deepStrictEqual(h.exits, []);
+  await advance(60000);
+  assert.strictEqual(h.shortcuts.calls.length, 1, 'sin reintentos en bucle');
+  const snap = await h.handles['settings:get']({});
+  assert.strictEqual(snap.shortcutStatus.reason, 'ocupado');
+});
+
+t.check('guardar los ajustes aplica el atajo y devuelve el estado real del registro', async () => {
+  const h = await boot();
+  const acc = 'CommandOrControl+Alt+U';
+  let res = await h.handles['settings:save']({}, { accounts: BASE.accounts, general: { shortcut: { enabled: true, accelerator: acc } } });
+  assert.strictEqual(res.ok, true);
+  assert.strictEqual(res.shortcut.ok, true);
+  assert.strictEqual(res.shortcut.message, 'Registrado');
+  assert.ok(h.shortcuts.registered.has(acc));
+  assert.deepStrictEqual({ ...h.disk().shortcut }, { enabled: true, accelerator: acc });
+  // Otro acelerador: se suelta el anterior.
+  res = await h.handles['settings:save']({}, { accounts: BASE.accounts, general: { shortcut: { enabled: true, accelerator: 'Ctrl+Alt+K' } } });
+  assert.deepStrictEqual([...h.shortcuts.registered.keys()], ['Ctrl+Alt+K']);
+  // Ocupado.
+  h.shortcuts.busy.push('Ctrl+Alt+J');
+  res = await h.handles['settings:save']({}, { accounts: BASE.accounts, general: { shortcut: { enabled: true, accelerator: 'Ctrl+Alt+J' } } });
+  assert.strictEqual(res.ok, true, 'guardar no falla');
+  assert.strictEqual(res.shortcut.ok, false);
+  assert.strictEqual(res.shortcut.message, 'Ese atajo está ocupado por otra aplicación');
+  // Formato no valido: se conserva el guardado y se avisa.
+  res = await h.handles['settings:save']({}, { accounts: BASE.accounts, general: { shortcut: { enabled: true, accelerator: 'basura' } } });
+  assert.strictEqual(res.shortcut.ok, false);
+  assert.strictEqual(res.shortcut.message, 'Formato no válido');
+  // Desactivar: se suelta.
+  res = await h.handles['settings:save']({}, { accounts: BASE.accounts, general: { shortcut: { enabled: false, accelerator: 'Ctrl+Alt+K' } } });
+  assert.strictEqual(res.shortcut.ok, true);
+  assert.strictEqual(h.shortcuts.registered.size, 0);
+});
+
+/* ------------------------------------- umbrales de color y vista compacta (S7, S10) */
+
+t.section('umbrales de color (S7): se leen de la configuracion y guardar los aplica y repinta:');
+
+const lastIcon = (h) => h.tray().images[h.tray().images.length - 1];
+
+t.check('con la cuota al 30 %: de serie el icono y el punto son amarillos', async () => {
+  const h = await boot({ config: AVISOS(), fetch: quotaFetch({ left: 30 }) });
+  await click(h);
+  assert.strictEqual(h.lastState().providers[0].tone, 'warning');
+  assert.strictEqual(lastIcon(h), 'tray-warn.png');
+});
+
+t.check('thresholds en config.json cambian el icono y el punto de la tarjeta', async () => {
+  const h = await boot({ config: AVISOS({ thresholds: { warning: 0.25, critical: 0.1 } }), fetch: quotaFetch({ left: 30 }) });
+  await click(h);
+  assert.strictEqual(h.lastState().providers[0].tone, 'ok');
+  assert.strictEqual(lastIcon(h), 'tray-ok.png');
+  const rojo = await boot({ config: AVISOS({ thresholds: { warning: 0.6, critical: 0.35 } }), fetch: quotaFetch({ left: 30 }) });
+  await click(rojo);
+  assert.strictEqual(rojo.lastState().providers[0].tone, 'critical');
+  assert.strictEqual(lastIcon(rojo), 'tray-crit.png');
+});
+
+t.check('guardar los ajustes con otros umbrales aplica y repinta icono y tarjeta sin esperar', async () => {
+  const h = await boot({ config: AVISOS(), fetch: quotaFetch({ left: 30 }) });
+  await click(h);
+  assert.strictEqual(h.lastState().providers[0].tone, 'warning');
+  const snap = await h.handles['settings:get']({});
+  assert.deepStrictEqual({ ...snap.general.thresholds }, { warning: 0.5, critical: 0.2 });
+  const res = await h.handles['settings:save']({}, { accounts: AVISOS().accounts, general: { thresholds: { warning: 0.25, critical: 0.1 } } });
+  assert.strictEqual(res.ok, true);
+  assert.deepStrictEqual({ ...h.disk().thresholds }, { warning: 0.25, critical: 0.1 });
+  assert.strictEqual(h.lastState().providers[0].tone, 'ok');
+  assert.strictEqual(lastIcon(h), 'tray-ok.png');
+});
+
+t.check('guardar umbrales invalidos no cambia lo guardado', async () => {
+  const h = await boot({ config: AVISOS({ thresholds: { warning: 0.6, critical: 0.3 } }), fetch: quotaFetch({ left: 30 }) });
+  const res = await h.handles['settings:save']({}, { accounts: AVISOS().accounts, general: { thresholds: { warning: 0.2, critical: 0.5 } } });
+  assert.strictEqual(res.ok, true);
+  assert.deepStrictEqual({ ...h.disk().thresholds }, { warning: 0.6, critical: 0.3 });
+});
+
+t.check('los avisos de cuota usan los umbrales configurados (35 % critico: avisa con 30 %)', async () => {
+  const quota = { left: 90 };
+  const h = await boot({ config: AVISOS({ thresholds: { warning: 0.6, critical: 0.35 } }), packaged: true, fetch: quotaFetch(quota), notify: true });
+  Object.defineProperty(process, 'platform', { value: 'win32' });
+  try {
+    quota.left = 30;
+    await advance(120000);
+    await advance(120000);
+    await advance(120000);
+  } finally {
+    Object.defineProperty(process, 'platform', { value: 'linux' });
+  }
+  assert.strictEqual(h.notifications.length, 1, JSON.stringify(h.notifications));
+});
+
+t.section('vista compacta (S10): el estado lleva `compact`:');
+
+t.check('de serie el estado lleva compact=false', async () => {
+  const h = await boot({ config: AVISOS(), fetch: quotaFetch({ left: 90 }) });
+  await click(h);
+  assert.strictEqual(h.lastState().compact, false);
+  assert.strictEqual((await h.handles['settings:get']({})).general.compact, false);
+});
+
+t.check('compact=true en config.json llega al estado de la tarjeta', async () => {
+  const h = await boot({ config: AVISOS({ compact: true }), fetch: quotaFetch({ left: 90 }) });
+  await click(h);
+  assert.strictEqual(h.lastState().compact, true);
+});
+
+t.check('guardar compact en los ajustes se persiste y se manda al momento a la tarjeta', async () => {
+  const h = await boot({ config: AVISOS(), fetch: quotaFetch({ left: 90 }) });
+  await click(h);
+  const res = await h.handles['settings:save']({}, { accounts: AVISOS().accounts, general: { compact: true } });
+  assert.strictEqual(res.ok, true);
+  assert.strictEqual(h.disk().compact, true);
+  assert.strictEqual(h.lastState().compact, true);
+  await h.handles['settings:save']({}, { accounts: AVISOS().accounts, general: { compact: false } });
+  assert.strictEqual(h.lastState().compact, false);
 });
 
 t.finish('OK: el proceso principal hace lo que promete el panel', () => t.removeDir(home));

@@ -88,7 +88,13 @@ function used(remaining) {
   return Math.max(0, Math.min(1, 1 - remaining));
 }
 
-/** Semáforo de color a partir de un porcentaje de cuota restante. */
+/**
+ * Semáforo de color a partir de un porcentaje de cuota restante.
+ *
+ * Es la escala del punto de cada FILA de metrica (10 % / 30 %) y NO es la de
+ * los umbrales configurables (S7, availability.THRESHOLDS: 20 % / 50 %), que
+ * solo gobiernan el icono de la bandeja y el punto de cada cuenta.
+ */
 function tone(p) {
   if (p === null || p === undefined) return 'neutral';
   if (p <= 0.1) return 'critical';
@@ -157,6 +163,19 @@ function sortMetrics(metrics) {
     .map((entry) => entry.metric);
 }
 
+/**
+ * Quita una credencial de un texto (mensajes de error del servidor o de la red,
+ * que a veces repiten la cabecera Authorization). Nunca debe salir una clave
+ * en un resultado ni en un log.
+ */
+function scrub(text, ...secrets) {
+  let out = String(text ?? '');
+  for (const secret of secrets) {
+    if (secret && String(secret).length >= 4) out = out.split(String(secret)).join('***');
+  }
+  return out;
+}
+
 function fmtPercent(p) {
   if (p === null || p === undefined) return '—';
   return `${Math.round(p * 100)}%`;
@@ -184,4 +203,4 @@ function formatTokens(n) {
   return String(n);
 }
 
-module.exports = { fetchJson, pct100, used, tone, fmtPercent, fmtPercent1, fmtDuration, sortMetrics, formatTokens, WINDOW_ORDER };
+module.exports = { fetchJson, scrub, pct100, used, tone, fmtPercent, fmtPercent1, fmtDuration, sortMetrics, formatTokens, WINDOW_ORDER };

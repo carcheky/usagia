@@ -11,5 +11,6 @@ contextBridge.exposeInMainWorld('usagiaSettings', {
   // El canal del desplegable (aunque aun no se haya guardado).
   checkUpdates: (channel) => ipcRenderer.invoke('settings:checkUpdates', channel),
   applyUpdate: () => ipcRenderer.invoke('settings:applyUpdate'),
+  clearHistory: () => ipcRenderer.invoke('settings:clearHistory'),
   close: () => ipcRenderer.send('settings:close'),
 });

@@ -3,6 +3,7 @@
 const rowsEl = document.getElementById('rows');
 const updatedEl = document.getElementById('updated');
 const hintEl = document.getElementById('hint');
+const statusEl = document.getElementById('status');
 const gearEl = document.getElementById('gear');
 const refreshEl = document.getElementById('refresh');
 const releasesEl = document.getElementById('releases');
@@ -612,6 +613,56 @@ function deltaBadge(rate) {
   return badge;
 }
 
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const SPARK_H = 14;
+
+/**
+ * Grafica de las ultimas 24 h de una ventana (serie 0-100 que manda main desde
+ * el historial). Decorativa: el valor ya lo lee la barra, asi que va con
+ * aria-hidden. Sin serie util (menos de 3 puntos numericos) no hay nada.
+ * El trazo toma el color del tono por CSS (`.spark.<tono>`); no se anima.
+ */
+function sparkline(series, tone) {
+  if (!Array.isArray(series) || typeof document.createElementNS !== 'function') return null;
+  const values = series.filter((v) => typeof v === 'number' && Number.isFinite(v)).map((v) => Math.min(100, Math.max(0, v)));
+  if (values.length < 3) return null;
+  const round = (n) => String(Math.round(n * 100) / 100);
+  const points = values
+    .map((v, i) => `${round((i * 100) / (values.length - 1))},${round(SPARK_H - 1 - (v / 100) * (SPARK_H - 2))}`)
+    .join(' ');
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  // classList y no className: en un SVG real className es de solo lectura.
+  svg.classList.add('spark');
+  svg.classList.add(tone);
+  svg.setAttribute('viewBox', `0 0 100 ${SPARK_H}`);
+  svg.setAttribute('preserveAspectRatio', 'none');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  const line = document.createElementNS(SVG_NS, 'polyline');
+  line.setAttribute('points', points);
+  line.setAttribute('fill', 'none');
+  line.setAttribute('vector-effect', 'non-scaling-stroke');
+  svg.appendChild(line);
+  return svg;
+}
+
+/** Escribe el texto solo si cambia: en una region aria-live, reescribir lo mismo hace hablar al lector. */
+function setTextIfChanged(node, text) {
+  if (node && node.textContent !== text) node.textContent = text;
+}
+
+const TONE_NAMES = { ok: 'correcto', warning: 'aviso', critical: 'crítico', neutral: 'sin estado' };
+
+/** Estado de los datos para la region viva del pie; NO lleva la cuenta atras (cambia cada segundo). */
+function dataStatusText(state) {
+  if (!Number(state.updatedAt)) return 'Sin datos';
+  const updatedAt = Number(state.updatedAt);
+  const staleMs = Math.max(MIN_STALE_MS, 2000 * (Number(state.refreshEverySeconds) || 0));
+  if (state.refreshFailed) return 'Datos obsoletos: el último intento falló';
+  if (Date.now() - updatedAt > staleMs) return 'Datos obsoletos';
+  return 'Datos al día';
+}
+
 /**
  * Franja de la actualización. Texto y botón según la fase que manda el
  * proceso principal (`updateState.phase`):
@@ -671,6 +722,84 @@ function renderUpdateBanner(payload) {
   }
 }
 
+/** Una barra de cuota como progressbar accesible, con el valor FINAL. Sin numero no hay valuenow. */
+function applyBarAria(bar, provider, metric) {
+  if (!Number.isFinite(metric.pct)) return;
+  const now = Math.round(metric.pct * 100);
+  bar.setAttribute('role', 'progressbar');
+  bar.setAttribute('aria-valuemin', '0');
+  bar.setAttribute('aria-valuemax', '100');
+  bar.setAttribute('aria-valuenow', String(now));
+  bar.setAttribute('aria-label', `${provider.label} · ${metric.fullLabel || metric.label}`);
+  bar.setAttribute(
+    'aria-valuetext',
+    metric.kind === 'balance'
+      ? `saldo: ${now} % del total puesto`
+      : [`${now} % usado`, metric.remaining, metric.reset ? `reinicia ${metric.reset}` : ''].filter(Boolean).join(' · ')
+  );
+}
+
+/**
+ * La ventana de cuota MAS gastada de una cuenta: la que resume la fila en la
+ * vista compacta (la misma que la cabecera, `summary.primarySummary`). Solo
+ * cuentan las cuotas con porcentaje (no el saldo) y las ventanas sin ambito:
+ * el extra de un modelo solo cuenta si es lo unico que hay.
+ */
+function worstQuotaMetric(provider) {
+  const quotas = (provider.metrics || []).filter((m) => typeof m.pct === 'number' && Number.isFinite(m.pct) && m.kind !== 'balance');
+  const general = quotas.filter((m) => m.window !== 'weekly_scoped');
+  const pool = general.length ? general : quotas;
+  if (!pool.length) return null;
+  return pool.reduce((a, b) => (b.pct > a.pct ? b : a));
+}
+
+/**
+ * Fila de la vista compacta (S10): UNA por cuenta, con el punto de tono, el
+ * nombre, el reinicio de la ventana mas gastada y la cabecera (`primary`), y
+ * debajo UNA barra resumen de esa ventana. Sin una fila por ventana, sin
+ * graficas ni animacion; el error de la cuenta se conserva.
+ */
+function renderCompactRow(provider) {
+  const row = el('div', `row compact ${provider.status}`);
+  const head = el('div', 'row-head');
+  const tone = providerTone(provider);
+  const dot = el('span', `dot ${tone}`);
+  dot.setAttribute('aria-hidden', 'true');
+  head.appendChild(dot);
+  head.appendChild(el('span', 'sr-only', `Estado: ${TONE_NAMES[tone] || TONE_NAMES.neutral}`));
+  if (provider.url) {
+    const name = el('button', 'name link', provider.label);
+    name.type = 'button';
+    name.title = `Abrir la página de uso de ${provider.label}`;
+    name.addEventListener('click', (event) => {
+      event.stopPropagation();
+      window.usagia?.open(provider.url);
+    });
+    head.appendChild(name);
+  } else {
+    head.appendChild(el('span', 'name', provider.label));
+  }
+
+  const worst = provider.status === 'ok' ? worstQuotaMetric(provider) : null;
+  if (worst && worst.reset) head.appendChild(el('span', 'metric-reset', `↻ ${worst.reset}`));
+  const value = el('span', 'value', headText(provider));
+  value.title = provider.summary || provider.primary || '';
+  head.appendChild(value);
+  row.appendChild(head);
+
+  if (worst) {
+    const bar = el('span', 'bar');
+    const fill = el('i', worst.tone || 'neutral');
+    fill.style.width = `${Math.max(2, Math.min(1, worst.pct) * 100)}%`;
+    bar.title = `${worst.fullLabel || worst.label}: ${Math.round(worst.pct * 100)}% usado`;
+    applyBarAria(bar, provider, worst);
+    bar.appendChild(fill);
+    row.appendChild(bar);
+  }
+  if (provider.error) row.appendChild(el('div', 'note error', provider.error));
+  return row;
+}
+
 function render(payload, previous) {
   // Solo hay animacion cuando llegan datos NUEVOS: el aviso de "refrescando"
   // (mismo updatedAt) repinta la tarjeta y no debe volver a contar.
@@ -683,10 +812,19 @@ function render(payload, previous) {
   rowsEl.textContent = '';
 
   for (const provider of payload.providers || []) {
+    if (payload.compact) {
+      rowsEl.appendChild(renderCompactRow(provider));
+      continue;
+    }
     const row = el('div', `row ${provider.status}`);
 
     const head = el('div', 'row-head');
-    head.appendChild(el('span', `dot ${providerTone(provider)}`));
+    const tone = providerTone(provider);
+    const dot = el('span', `dot ${tone}`);
+    // El color no es la unica señal: el punto es decorativo y el estado va en texto solo para lectores.
+    dot.setAttribute('aria-hidden', 'true');
+    head.appendChild(dot);
+    head.appendChild(el('span', 'sr-only', `Estado: ${TONE_NAMES[tone] || TONE_NAMES.neutral}`));
     // El nombre es el boton que lleva a la pagina de uso del proveedor en su
     // web.
     if (provider.url) {
@@ -759,8 +897,13 @@ function render(payload, previous) {
             if (metric.reset) parts.push(`reinicia ${metric.reset}`);
             bar.title = `${metric.fullLabel || metric.label}: ${parts.join(' · ')}`;
           }
+          // Accesibilidad: la barra es un progressbar con el valor FINAL (la
+          // animacion solo mueve el relleno visible).
+          applyBarAria(bar, provider, metric);
           bar.appendChild(fill);
           item.appendChild(bar);
+          const spark = sparkline(metric.spark, metric.tone || 'neutral');
+          if (spark) item.appendChild(spark);
         } else {
           item.classList.add('plain');
         }
@@ -843,6 +986,8 @@ function renderChrome(payload) {
   // sale si de verdad no cabe. Con un tope fijo mas bajo salia una barra
   // por 3 o 4 pixeles.
   const cardEl = document.querySelector('.card');
+  // Vista compacta (S10): el CSS afloja el relleno de las filas.
+  if (cardEl) cardEl.classList.toggle('compact', Boolean(payload.compact));
   if (cardEl && payload.maxHeight) {
     const max = `${payload.maxHeight}px`;
     if (cardEl.style.maxHeight !== max) cardEl.style.maxHeight = max;
@@ -876,10 +1021,12 @@ function renderChrome(payload) {
     // Sin chincheta el panel se oculta solo a los N s sin el raton encima;
     // con ella solo lo cierra un clic en el icono.
     const autoHide = Number(payload.autoHideSeconds) || 10;
-    hintEl.textContent = payload.pinned
+    setTextIfChanged(hintEl, payload.pinned
       ? 'Fijado · siempre encima · clic en el icono para cerrar'
-      : `Se oculta solo a los ${autoHide} s · 📌 para fijarlo`;
+      : `Se oculta solo a los ${autoHide} s · 📌 para fijarlo`);
   }
+  // Region viva: solo cambia (y el lector solo habla) cuando cambia el estado de los datos.
+  setTextIfChanged(statusEl, dataStatusText(payload));
   if (pinEl) {
     const on = Boolean(payload.pinned);
     const autoHide = Number(payload.autoHideSeconds) || 10;

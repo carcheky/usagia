@@ -20,7 +20,8 @@
       </div>
       <div class="rows" id="rows"></div>
       <footer class="foot">
-        <span id="hint">Actualización automática · clic derecho en el icono para más opciones</span>
+        <span id="hint" aria-live="polite">Actualización automática · clic derecho en el icono para más opciones</span>
+        <span class="sr-only" id="status" role="status" aria-live="polite"></span>
         <button class="refresh" id="refresh" type="button" title="Actualizar ahora" aria-label="Actualizar ahora">↻</button>
         <button class="releases" id="releases" type="button" title="Releases" aria-label="Releases">⬇</button>
         <button class="pin" id="pin" type="button" title="Fijar: siempre encima y sin ocultarse solo a los 10 s" aria-label="Fijar" aria-pressed="false">📌</button>

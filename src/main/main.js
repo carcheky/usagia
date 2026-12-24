@@ -2,11 +2,12 @@
 
 const fs = require('fs');
 const path = require('path');
-const { app, Tray, Menu, screen, nativeImage, ipcMain, shell, protocol } = require('electron');
+const { app, Tray, Menu, screen, nativeImage, ipcMain, shell, protocol, clipboard, dialog, globalShortcut } = require('electron');
 
 const config = require('./config');
 const logFile = require('./log-file');
 const crashLog = require('./crash-log');
+const report = require('./report');
 const watchdog = require('./watchdog');
 // IPC solo de paginas de la app (AUD-14).
 const guard = require('./ipc-guard');
@@ -19,6 +20,9 @@ const { createPanelTrace } = require('./panel-trace');
 const instances = require('./instances');
 const settings = require('./settings');
 const availability = require('./availability');
+const { createAlerts } = require('./alerts');
+const { createHistory, windowIds } = require('./history');
+const { sparkMap } = require('./spark');
 const freshness = require('./freshness');
 const tooltip = require('./tooltip');
 const updates = require('./updates');
@@ -30,7 +34,9 @@ const install = require('./update-install');
 const manifest = require('./update-manifest');
 // La cabecera de la fila y la linea del menu: funciones puras, probadas en
 // scripts/test-local.js.
-const { shortSummary, primarySummary } = require('./summary');
+const { shortSummary, primarySummary, fullSummary } = require('./summary');
+const historyExport = require('./export');
+const shortcutModule = require('./shortcut');
 const { byId } = require('./providers');
 
 const MARKER = 'Usagia';
@@ -169,12 +175,18 @@ async function collect() {
 }
 
 let refreshInFlight = null;
+let refreshQueued = false;
 
 async function refresh() {
   // Un refresco en curso se reutiliza: dos collect() a la vez solo duplican
   // peticiones, y el que terminaba primero ponia refreshing=false con el
   // otro aun en marcha.
-  if (refreshInFlight) return refreshInFlight;
+  // Si algo (guardar la configuracion) pide otro mientras tanto, se anota: ese
+  // refresco leyo la config vieja, asi que se repite al terminar.
+  if (refreshInFlight) {
+    refreshQueued = true;
+    return refreshInFlight;
+  }
 
   refreshInFlight = (async () => {
     state.refreshing = true;
@@ -184,6 +196,8 @@ async function refresh() {
       state.updatedAt = Date.now();
       state.failed = false;
       writeDebugLog(state.results);
+      recordHistory();
+      notifyQuota();
     } catch (err) {
       state.failed = true;
       console.error('[usagia] fallo el refresco:', err?.message || err);
@@ -196,8 +210,30 @@ async function refresh() {
     updateTrayIcon();
     updateTooltip();
     broadcast();
+    if (refreshQueued) {
+      refreshQueued = false;
+      return refresh();
+    }
   })();
   return refreshInFlight;
+}
+
+/**
+ * Tras suspender o desbloquear (S9): un refresco ~5 s despues (la red tarda en
+ * volver). Un solo temporizador pendiente por evento (`resume` y
+ * `unlock-screen` suelen llegar juntos). Si ya hay un refresco en marcha no se
+ * pide otro (`refresh()` lo encolaria y lo repetiria). Si falla, la fila queda
+ * en error y el siguiente tic normal la recupera: sin reintentos propios.
+ */
+const POWER_REFRESH_DELAY_MS = 5000;
+let powerRefreshTimer = null;
+
+function refreshAfterPower() {
+  if (powerRefreshTimer) return;
+  powerRefreshTimer = setTimeout(() => {
+    powerRefreshTimer = null;
+    if (!refreshInFlight) refresh();
+  }, POWER_REFRESH_DELAY_MS);
 }
 
 /**
@@ -223,7 +259,7 @@ function globalTone() {
   const results = orderedResults()
     .map(({ result }) => result)
     .filter(Boolean);
-  return availability.computeAvailability(results).tone;
+  return availability.computeAvailability(results, config.load().thresholds).tone;
 }
 
 /* ---------------------------------------------------------- actualizaciones */
@@ -637,6 +673,110 @@ function notifyUpdate(info) {
   }
 }
 
+// Avisos de cuota (S1): el estado vive en memoria, en main (el renderer no
+// recibe nada con el panel oculto). Los ajustes se leen en cada lectura.
+const quotaAlerts = createAlerts({
+  enabled: () => config.load().alerts.enabled,
+  warning: () => config.load().alerts.warning,
+  // Los umbrales de color (S7), leidos en cada lectura.
+  thresholds: () => config.load().thresholds,
+});
+
+// Historial local de consumo (S3): history.jsonl en la carpeta de datos. El
+// estado (ultima muestra por cuenta+ventana) vive aqui, en main; los ajustes
+// se leen en cada llamada.
+const usageHistory = createHistory({
+  dir: () => config.userDataDir(),
+  enabled: () => config.load().history.enabled,
+  days: () => config.load().history.days,
+});
+
+/** Guarda lo que haya cambiado tras un refresco. Recorre orderedResults(); un fallo no tumba el refresco. */
+function recordHistory() {
+  sparkCache = null;
+  // Las vistas previas no escriben en el historial de verdad.
+  if (isPreviewMode()) return;
+  try {
+    usageHistory.append(orderedResults().map(({ instance, result }) => ({ id: instance.id, result })));
+  } catch (err) {
+    console.log(`[usagia] no se pudo guardar el historial: ${err.message}`);
+  }
+}
+
+// Grafica de 24 h de la tarjeta (S3b): las series salen del historial y se
+// calculan UNA vez por refresco (no en cada broadcast, que son varios por
+// segundo con el panel abierto). Se invalida al escribir o borrar historial.
+const SPARK_HOURS = 24;
+let sparkCache = null;
+
+/** `Map` clave `${id}|${ventana}` -> serie, o null si no toca mostrar grafica (historial o `spark` apagados). */
+function sparkSeriesMap() {
+  const settings = config.load().history;
+  if (!settings.enabled || !settings.spark) return null;
+  if (sparkCache) return sparkCache;
+  try {
+    const t = Date.now();
+    sparkCache = sparkMap(usageHistory.read({ sinceMs: t - SPARK_HOURS * 3600000 }), { now: t, hours: SPARK_HOURS });
+  } catch (err) {
+    console.log(`[usagia] no se pudo leer el historial para la grafica: ${err.message}`);
+    sparkCache = new Map();
+  }
+  return sparkCache;
+}
+
+/** Las metricas del resultado, y a las que tienen serie se les anade `spark` (copia: no se toca el resultado). */
+function withSparks(id, result, sparks) {
+  const metrics = result?.metrics || [];
+  if (!sparks || !sparks.size || result?.status !== 'ok') return metrics;
+  const ids = windowIds(metrics);
+  return metrics.map((metric, i) => {
+    const series = ids[i] === null ? undefined : sparks.get(`${id}|${ids[i]}`);
+    return series ? { ...metric, spark: series } : metric;
+  });
+}
+
+const HISTORY_PRUNE_EVERY_MS = 24 * 60 * 60 * 1000;
+let historyPruneTimer = null;
+
+/** Poda al arrancar y una vez al dia (la app vive meses en la bandeja). */
+function scheduleHistoryPrune() {
+  if (historyPruneTimer) clearInterval(historyPruneTimer);
+  usageHistory.prune();
+  historyPruneTimer = setInterval(() => usageHistory.prune(), HISTORY_PRUNE_EVERY_MS);
+}
+
+/**
+ * Notificación nativa de cuota a punto de agotarse / repuesta.
+ *
+ * Como notifyUpdate: solo en la app empaquetada y en Windows/macOS (en
+ * desarrollo, `!app.isPackaged`, no hay avisos: cada arranque de pruebas
+ * dispararia notificaciones reales). Se llama tras cada refresco y recorre
+ * orderedResults() (el orden de Configuracion), nunca state.results. Un fallo
+ * aqui no puede tumbar el refresco.
+ */
+function notifyQuota() {
+  try {
+    const entries = orderedResults().map(({ instance, result }) => ({
+      id: instance.id,
+      label: instance.label,
+      result,
+    }));
+    // Se observa SIEMPRE (aunque no se pueda mostrar): el estado no debe
+    // quedarse atras y avisar de golpe al activarse.
+    const found = quotaAlerts.observe(entries);
+    if (!found.length || !app.isPackaged) return;
+    if (process.platform !== 'win32' && process.platform !== 'darwin') return;
+    const { Notification } = require('electron');
+    if (!Notification.isSupported()) return;
+    for (const alert of found) {
+      const notification = new Notification({ title: alert.title, body: alert.body, silent: alert.kind !== 'critical' });
+      notification.show();
+    }
+  } catch (err) {
+    console.log('[usagia] no se pudo mostrar el aviso de cuota:', err.message);
+  }
+}
+
 /**
  * Programa la comprobación periódica de actualizaciones.
  * Se comprueba una vez al arrancar (con un pequeño retraso, para no bloquear)
@@ -685,6 +825,17 @@ function updateTrayIcon() {
   tray.setImage(iconFor(globalTone()));
 }
 
+// B-5: el watchdog se rindio con un renderer caido; el panel puede estar en blanco.
+// Mientras dura, el tooltip y el menu lo dicen. Se limpia al volver a cargar el panel.
+let panelBroken = false;
+const PANEL_BROKEN_TEXT = 'Usagia no puede mostrar el panel (se cay\u00f3 varias veces). Rein\u00edciala desde el men\u00fa.';
+
+function setPanelBroken(value) {
+  if (panelBroken === value) return;
+  panelBroken = value;
+  updateTooltip();
+}
+
 function updateTooltip() {
   if (!tray) return;
   // El tooltip lleva una linea por cuenta, EN EL ORDEN de Configuracion, y
@@ -699,16 +850,72 @@ function updateTooltip() {
       tooltipWindow: instance.tooltipWindow,
     })),
     MARKER,
-    TOOLTIP_MAX
+    TOOLTIP_MAX,
+    panelBroken ? PANEL_BROKEN_TEXT : ''
   );
 
   // Con la tarjeta a la vista el tooltip nativo va VACIO: Windows lo pinta
   // encima de la tarjeta y le tapa sus botones (spec "Tooltip nativo y
   // panel"). Al cerrarse vuelve con los datos actuales.
-  const visible = tooltip.visibleText(text, card.isVisible());
+  const visible = tooltip.visibleText(text, card.isVisible() && !panelBroken);
   tray.setToolTip(visible);
   if (process.argv.includes('--verbose')) {
     console.log(`[usagia] tooltip (${visible.length} car.): ${JSON.stringify(visible)}`);
+  }
+}
+
+/** Copia al portapapeles el informe de errores (redactado entero; nunca la configuracion). */
+function copyErrorReport() {
+  const dir = config.userDataDir();
+  const logs = {};
+  for (const name of ['crash.log', 'debug.log', path.join('updater', 'update.log')]) {
+    try {
+      logs[name.replace(/\\/g, '/')] = fs.readFileSync(path.join(dir, name), 'utf8');
+    } catch {
+      logs[name.replace(/\\/g, '/')] = '';
+    }
+  }
+  const text = report.buildReport({
+    version: currentVersion(),
+    versions: process.versions,
+    platform: process.platform,
+    logs,
+    accounts: orderedResults().map(({ instance, result }) => ({
+      label: instance.label,
+      provider: instance.provider,
+      status: result?.status || 'pending',
+      error: result?.error || '',
+      note: result?.note || '',
+    })),
+  });
+  clipboard.writeText(text);
+}
+
+/** Copia al portapapeles el resumen de cuotas (etiquetas enmascaradas, texto redactado). */
+function copySummary() {
+  clipboard.writeText(fullSummary(orderedResults()));
+}
+
+/**
+ * Guarda el historial en CSV o JSON (segun la extension elegida). Cancelar no
+ * hace nada; un fallo de escritura se anota sin romper la app.
+ */
+async function exportHistory() {
+  const rows = usageHistory.read();
+  if (!rows.length) return;
+  const stamp = new Date().toISOString().slice(0, 10);
+  const { canceled, filePath } = (await dialog.showSaveDialog({
+    title: 'Exportar historial',
+    defaultPath: `usagia-historial-${stamp}.csv`,
+    filters: [{ name: 'CSV', extensions: ['csv'] }, { name: 'JSON', extensions: ['json'] }],
+  })) || {};
+  if (canceled || !filePath) return;
+  try {
+    const text = path.extname(filePath).toLowerCase() === '.json' ? historyExport.toJson(rows) : historyExport.toCsv(rows);
+    fs.writeFileSync(filePath, text, 'utf8');
+  } catch (err) {
+    console.error(`[usagia] no se pudo exportar el historial: ${err.message}`);
+    crashLog.note(`exportar historial: ${err.message}`);
   }
 }
 
@@ -743,6 +950,22 @@ function buildMenu() {
     label: 'Abrir archivo de configuración',
     click: () => shell.openPath(config.configPath()),
   });
+  items.push({
+    label: 'Copiar informe de errores',
+    click: () => guard.safely('copiar informe', () => copyErrorReport()),
+  });
+  items.push({
+    label: 'Copiar resumen',
+    click: () => guard.safely('copiar resumen', () => copySummary()),
+  });
+  // Sin historial (vacio o desactivado) no hay nada que guardar: la entrada
+  // se ve apagada en vez de abrir un dialogo para un fichero vacio.
+  const hasHistory = usageHistory.read().length > 0;
+  items.push({
+    label: hasHistory ? 'Exportar historial…' : 'Exportar historial (sin datos)',
+    enabled: hasHistory,
+    click: () => guard.safely('exportar historial', () => exportHistory()),
+  });
 
   // Mostrar la versión actual y, si hay actualización, lo que toca hacer:
   // instalarla (ya descargada), descargarla, o abrir la release si este
@@ -772,6 +995,15 @@ function buildMenu() {
   items.push({ label: `Versión ${version}`, enabled: false });
 
   items.push({ type: 'separator' });
+  if (panelBroken) {
+    items.push({
+      label: 'Reiniciar Usagia',
+      click: () => {
+        app.relaunch();
+        app.quit();
+      },
+    });
+  }
   items.push({ label: 'Salir', click: () => app.quit() });
   return Menu.buildFromTemplate(items);
 }
@@ -948,6 +1180,9 @@ function cardMaxHeight() {
  * hacia que la captura saliera con "actualizando..." en vez de los datos.
  */
 function broadcast(force = false) {
+  const sparks = sparkSeriesMap();
+  // Umbrales de color del punto de cada cuenta (S7): los de config.json.
+  const thresholds = config.load().thresholds;
   const payload = {
     updatedAt: state.updatedAt,
     refreshing: state.refreshing,
@@ -963,6 +1198,8 @@ function broadcast(force = false) {
     fastRefreshSeconds: config.load().fastRefreshSeconds,
     // Chincheta: siempre encima y sin ocultarse solo (persistente).
     pinned: Boolean(config.load().pinned),
+    // Vista compacta (S10): una fila por cuenta, sin una barra por ventana.
+    compact: Boolean(config.load().compact),
     // El tope de la tarjeta: lo aplica el renderer como max-height, para
     // que la tarjeta CREZCA sola hasta ese limite (y solo entonces
     // aparezca el scroll).
@@ -986,8 +1223,8 @@ function broadcast(force = false) {
       // El punto refleja la CUOTA de ese proveedor, no el estado de la
       // consulta: una ventana larga agotada tiene que salir en rojo, y una
       // de 5 h (que se repone en un rato) en amarillo.
-      tone: result?.status === 'ok' ? availability.providerTone(result) : 'neutral',
-      metrics: result?.metrics || [],
+      tone: result?.status === 'ok' ? availability.providerTone(result, thresholds) : 'neutral',
+      metrics: withSparks(instance.id, result, sparks),
       note: result?.note || '',
       error: result?.error || '',
       source: result?.source || '',
@@ -1063,40 +1300,62 @@ function clickAction({ covered: tapado, por, ms, error }) {
   });
 }
 
+let lastClickAt = 0;
+// Consulta de «tapado» en marcha: un clic que llega mientras tanto no
+// cuenta (si no, podria cerrar el panel que la consulta va a subir).
+let evaluating = false;
+
+/**
+ * Lo que hace un clic en el icono de la bandeja y tambien el atajo global
+ * (S8b): una sola secuencia para abrir/cerrar/subir el panel.
+ */
+function onIconClick() {
+  // Un doble clic genera dos eventos: se ignora el segundo para que la
+  // tarjeta no se fije y se suelte a la vez.
+  const now = Date.now();
+  if (now - lastClickAt < 400) return;
+  lastClickAt = now;
+  if (evaluating) {
+    panelTrace('clic-icono-ignorado', { motivo: 'consultando si esta tapado' });
+    return;
+  }
+
+  // Clic: abre o cierra el panel; si esta abierto pero otra ventana lo ha
+  // tapado (con chincheta, solo una «siempre encima» puede), lo sube al
+  // frente. A la vista, cierra tambien un panel fijado: es la forma
+  // explicita de quitarlo sin desfijarlo. La consulta lanza un PowerShell
+  // por clic (~0,5 s) que sale solo: no se deja ninguno vivo.
+  if (!panelLogic.debeConsultarTapado({ visible: card.isVisible() })) {
+    clickAction({ covered: null, por: '', ms: 0 });
+    return;
+  }
+  evaluating = true;
+  const started = Date.now();
+  detectCovered().then((res) => {
+    evaluating = false;
+    clickAction({ covered: res.covered, por: res.by || '', ms: Date.now() - started, error: res.error });
+  });
+}
+
+/**
+ * Registra (o suelta) el atajo global segun la configuracion. Nunca lanza:
+ * devuelve el resultado para que los ajustes lo enseñen.
+ */
+function applyShortcut() {
+  const cfg = config.load().shortcut;
+  return shortcutModule.apply({
+    globalShortcut,
+    enabled: cfg.enabled,
+    accelerator: cfg.accelerator,
+    onTrigger: () => guard.safely('atajo global', onIconClick),
+    note: (text) => crashLog.note(text),
+  });
+}
+
 function createTray() {
   tray = new Tray(iconFor('neutral'));
-  let lastClickAt = 0;
-  // Consulta de «tapado» en marcha: un clic que llega mientras tanto no
-  // cuenta (si no, podria cerrar el panel que la consulta va a subir).
-  let evaluating = false;
-  tray.on('click', () => {
-    // Un doble clic genera dos eventos: se ignora el segundo para que la
-    // tarjeta no se fije y se suelte a la vez.
-    const now = Date.now();
-    if (now - lastClickAt < 400) return;
-    lastClickAt = now;
-    if (evaluating) {
-      panelTrace('clic-icono-ignorado', { motivo: 'consultando si esta tapado' });
-      return;
-    }
-
-    // Clic: abre o cierra el panel; si esta abierto pero otra ventana lo ha
-    // tapado (con chincheta, solo una «siempre encima» puede), lo sube al
-    // frente. A la vista, cierra tambien un panel fijado: es la forma
-    // explicita de quitarlo sin desfijarlo. La consulta lanza un PowerShell
-    // por clic (~0,5 s) que sale solo: no se deja ninguno vivo.
-    if (!panelLogic.debeConsultarTapado({ visible: card.isVisible() })) {
-      clickAction({ covered: null, por: '', ms: 0 });
-      return;
-    }
-    evaluating = true;
-    const started = Date.now();
-    detectCovered().then((res) => {
-      evaluating = false;
-      clickAction({ covered: res.covered, por: res.by || '', ms: Date.now() - started, error: res.error });
-    });
-  });
-  tray.on('right-click', () => tray.popUpContextMenu(buildMenu()));
+  tray.on('click', () => guard.safely('clic en la bandeja', onIconClick));
+  tray.on('right-click', () => guard.safely('menu de la bandeja', () => tray.popUpContextMenu(buildMenu())));
   updateTooltip();
 }
 
@@ -1108,6 +1367,7 @@ function createCard() {
   card.setPinned(cfg.pinned);
   card.setSavedPosition(cfg.panelPosition);
   card.onTrace(panelTrace);
+  card.onLoaded(() => setPanelBroken(false));
   // Un arrastre deja el panel en otro sitio: se guarda para reabrirlo ahi
   // (tambien tras reiniciar), con chincheta o sin ella.
   card.onMoved((pos) => {
@@ -1197,11 +1457,21 @@ function watchDisplayChanges() {
 }
 
 function startTimers() {
+  scheduleHistoryPrune();
   scheduleRefresh();
   scheduleUpdateCheck();
   anchorTimer = setInterval(() => refreshAnchor(), 10000);
   pollTimer = setInterval(handlePointer, 150);
   watchDisplayChanges();
+  watchPower();
+}
+
+/** Suspender y desbloquear (S9): ver `refreshAfterPower`. `powerMonitor` solo existe con la app lista. */
+function watchPower() {
+  const monitor = require('electron').powerMonitor;
+  if (!monitor || typeof monitor.on !== 'function') return;
+  monitor.on('resume', refreshAfterPower);
+  monitor.on('unlock-screen', refreshAfterPower);
 }
 
 function singleInstance() {
@@ -1311,6 +1581,11 @@ app.whenReady().then(async () => {
   // asincrona de safeStorage (la sincrona desaparece en Electron 46). Un fallo
   // aqui no tumba el arranque: esas claves salen como no legibles.
   try {
+    await config.encryptLegacyPlaintext();
+  } catch (err) {
+    console.error('[usagia] no se pudieron cifrar las claves heredadas:', err?.message || err);
+  }
+  try {
     await config.unlock();
   } catch (err) {
     console.error('[usagia] no se pudieron descifrar las claves guardadas:', err?.message || err);
@@ -1415,6 +1690,8 @@ app.whenReady().then(async () => {
       // los datos que hay: el tooltip y la tarjeta se rehacen sin esperar al
       // refresco (que puede tardar, o ya estar en marcha y no repintar).
       updateTooltip();
+      // Los umbrales de color (S7) se aplican ya, sin esperar al refresco.
+      updateTrayIcon();
       broadcast();
       refresh();
     },
@@ -1433,6 +1710,13 @@ app.whenReady().then(async () => {
     checkUpdates: (channel) => checkForUpdates({ manual: true, channel }),
     // Cambiar de canal al guardar: baja la ultima de ese canal.
     switchChannel: (channel) => switchUpdateChannel(channel),
+    // Historial de consumo: tamano y «Borrar historial».
+    historySize: () => usageHistory.size(),
+    applyShortcut,
+    historyClear: () => {
+      sparkCache = null;
+      return usageHistory.clear();
+    },
   });
 
   // Modo vista previa: abre la tarjeta con datos reales, fija en pantalla.
@@ -1545,11 +1829,19 @@ app.whenReady().then(async () => {
 
   // Watchdog de la app instalada (solo en modo normal y tras la instancia
   // unica: una segunda instancia que se cierra no toca nada). Ver watchdog.js.
-  startWatchdog();
-
-  createCard();
-  createTray();
-  startTimers();
+  // Un fallo aqui dejaria el proceso vivo, invisible y con el bloqueo de
+  // instancia unica (volver a abrir no hace nada): se anota y se sale.
+  try {
+    startWatchdog();
+    createCard();
+    createTray();
+    startTimers();
+    applyShortcut();
+  } catch (err) {
+    crashLog.note(`el arranque fallo: ${(err && err.stack) || err}`);
+    app.exit(1);
+    return;
+  }
 
   await refresh();
   await refreshAnchor();
@@ -1559,6 +1851,15 @@ app.whenReady().then(async () => {
 
 let watchdogRuntime = null;
 const PROCESS_HANDLERS = Symbol.for('usagia.watchdog.process');
+
+/** Quita los manejadores de proceso del watchdog (al recargar main.js y al rendirse). */
+function removeProcessHandlers() {
+  const previous = process[PROCESS_HANDLERS];
+  if (!previous) return;
+  process.removeListener('uncaughtException', previous.fatal);
+  process.removeListener('unhandledRejection', previous.rejection);
+  process[PROCESS_HANDLERS] = null;
+}
 
 /**
  * Arranca el watchdog (AUD-07, decision del usuario): relanza la app si el
@@ -1578,17 +1879,15 @@ function startWatchdog() {
     spawnGuardian: (env) => watchdog.spawnGuardianProcess(env, { dir: app.getPath('userData') }),
     relaunch: (args) => app.relaunch({ args }),
     exit: (code) => app.exit(code),
+    dropHandlers: removeProcessHandlers,
+    onUnrecoverable: () => setPanelBroken(true),
   });
   const { armed, relaunched } = watchdogRuntime.start();
   if (!app.isPackaged) return;
   console.log(`[usagia] watchdog: guardian ${armed ? 'armado' : 'sin armar'}${relaunched ? ' (arranque tras una caida)' : ''}`);
   crashLog.onGone((name, details, win) => watchdogRuntime.onRendererGone(name, details, win));
   // Un solo par de manejadores por proceso (si se vuelve a cargar main.js, se cambian).
-  const previous = process[PROCESS_HANDLERS];
-  if (previous) {
-    process.removeListener('uncaughtException', previous.fatal);
-    process.removeListener('unhandledRejection', previous.rejection);
-  }
+  removeProcessHandlers();
   const handlers = {
     fatal: (err) => watchdogRuntime.onFatal(err),
     rejection: (reason) => watchdogRuntime.onRejection(reason),
@@ -1632,6 +1931,7 @@ app.on('before-quit', () => {
 });
 
 app.on('will-quit', () => {
+  shortcutModule.release({ globalShortcut, note: (text) => crashLog.note(text) });
   clearInterval(refreshTimer);
   clearInterval(anchorTimer);
   clearInterval(pollTimer);

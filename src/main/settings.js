@@ -13,6 +13,8 @@ const crashLog = require('./crash-log');
 // IPC solo de paginas de la app; la ventana no navega ni abre otras (AUD-14).
 const guard = require('./ipc-guard');
 const instances = require('./instances');
+const autostart = require('./autostart');
+const shortcut = require('./shortcut');
 const updates = require('./updates');
 const { byId } = require('./providers');
 
@@ -56,6 +58,21 @@ function updatePayload(state) {
  */
 function setUpdateStateHook(fn) {
   updateStateHook = typeof fn === 'function' ? fn : null;
+}
+
+/**
+ * Del historial de consumo (S3) la ventana solo necesita saber cuanto ocupa y
+ * poder borrarlo. Lo pone `register({ historySize, historyClear })` con los del
+ * proceso principal (que es quien lleva el estado del historial).
+ */
+let historyHooks = { size: () => 0, clear: () => false };
+
+/** Se exporta para probarlo sin Electron. `null` deja los ganchos de serie. */
+function setHistoryHooks(hooks) {
+  historyHooks = {
+    size: hooks && typeof hooks.size === 'function' ? hooks.size : () => 0,
+    clear: hooks && typeof hooks.clear === 'function' ? hooks.clear : () => false,
+  };
 }
 
 function preloadPath() {
@@ -122,11 +139,18 @@ function electronApp() {
   }
 }
 
+/** Lo que `autostart` necesita del entorno (se lee al momento: las pruebas cambian la plataforma). */
+function startupContext(appRef) {
+  return { app: appRef, platform: process.platform, env: process.env };
+}
+
 /** Datos que necesita el renderer para pintar el formulario. */
 function snapshot() {
   const cfg = config.load();
   const appRef = electronApp();
   const currentVersion = (appRef && appRef.getVersion()) || '0.0.0';
+  // Iniciar con Windows: lo dice el registro del sistema, no config.json (S6).
+  const startup = autostart.snapshot(startupContext(appRef));
   return {
     catalog: instances.catalog(),
     accounts: instances.list().map((acc) =>
@@ -142,7 +166,18 @@ function snapshot() {
       updateChannel: cfg.updateChannel,
       updateAutoDownload: cfg.updateAutoDownload,
       updateInstallOnQuit: cfg.updateInstallOnQuit,
+      alerts: { ...cfg.alerts },
+      launchAtLogin: startup.enabled,
+      history: { ...cfg.history },
+      shortcut: { ...cfg.shortcut },
+      thresholds: { ...cfg.thresholds },
+      compact: cfg.compact,
     },
+    // Resultado del ultimo registro del atajo global (la ventana lo pinta al abrirse).
+    shortcutStatus: shortcut.status(),
+    startup: { available: startup.available, reason: startup.reason },
+    // Lo que ocupa history.jsonl (el boton «Borrar historial» lo deja a 0).
+    historyBytes: Number(historyHooks.size()) || 0,
     currentVersion,
     // La ventana necesita saber si este binario se puede actualizar solo.
     autoUpdate: updates.canAutoUpdate({
@@ -232,6 +267,43 @@ function generalPatch(raw) {
   if (typeof general.updateInstallOnQuit === 'boolean') {
     patch.updateInstallOnQuit = general.updateInstallOnQuit;
   }
+  // Avisos de cuota: solo booleanos; lo que falte o no lo sea conserva lo guardado.
+  if (general.alerts && typeof general.alerts === 'object' && !Array.isArray(general.alerts)) {
+    const current = config.load().alerts;
+    patch.alerts = {
+      enabled: typeof general.alerts.enabled === 'boolean' ? general.alerts.enabled : current.enabled,
+      warning: typeof general.alerts.warning === 'boolean' ? general.alerts.warning : current.warning,
+    };
+  }
+  // Historial de consumo: casilla booleana y dias (7..365); lo que falte o no
+  // valga conserva lo guardado.
+  if (general.history && typeof general.history === 'object' && !Array.isArray(general.history)) {
+    const current = config.load().history;
+    const days = positiveNumber(general.history.days);
+    patch.history = config.normalizeHistory({
+      enabled: typeof general.history.enabled === 'boolean' ? general.history.enabled : current.enabled,
+      days: days !== null ? days : current.days,
+      spark: typeof general.history.spark === 'boolean' ? general.history.spark : current.spark,
+    });
+  }
+  // Atajo global: un acelerador no valido no se guarda (se conserva el que habia);
+  // «Formato no valido» se lo dice `settings:save` a la ventana.
+  if (general.shortcut && typeof general.shortcut === 'object' && !Array.isArray(general.shortcut)) {
+    const current = config.load().shortcut;
+    patch.shortcut = {
+      enabled: typeof general.shortcut.enabled === 'boolean' ? general.shortcut.enabled : current.enabled,
+      accelerator: shortcut.validate(general.shortcut.accelerator) ? general.shortcut.accelerator.trim() : current.accelerator,
+    };
+  }
+  // Umbrales de color (S7): solo un par valido entra (rango e invariante
+  // critical < warning); si no, se conserva lo guardado. La ventana ya avisa.
+  const thr = general.thresholds;
+  if (thr && typeof thr === 'object' && !Array.isArray(thr)) {
+    const normalized = config.normalizeThresholds(thr);
+    if (normalized.warning === thr.warning && normalized.critical === thr.critical) patch.thresholds = normalized;
+  }
+  // Vista compacta (S10): solo booleanos.
+  if (typeof general.compact === 'boolean') patch.compact = general.compact;
   return patch;
 }
 
@@ -254,7 +326,7 @@ async function test(payload) {
   };
 
   try {
-    const result = await provider.fetchUsage({ config: config.load(), instance });
+    const result = await provider.fetchUsage({ config: config.load(), instance, noCache: true });
     return {
       status: result.status || 'error',
       summary: result.summary || '',
@@ -280,6 +352,9 @@ function register(hooks = {}) {
   const checkUpdates = typeof hooks.checkUpdates === 'function' ? hooks.checkUpdates : null;
   // El estado de la actualizacion (lo lleva el proceso principal).
   setUpdateStateHook(hooks.updateState);
+  setHistoryHooks({ size: hooks.historySize, clear: hooks.historyClear });
+  // Registrar el atajo global (lo hace el proceso principal, que tiene globalShortcut).
+  const applyShortcut = typeof hooks.applyShortcut === 'function' ? hooks.applyShortcut : null;
   // Cambiar de canal: descarga la ultima version de ese canal (proceso principal).
   const switchChannel = typeof hooks.switchChannel === 'function' ? hooks.switchChannel : null;
 
@@ -289,6 +364,14 @@ function register(hooks = {}) {
     const accounts = keepUnreadable(sanitizeAccounts(payload?.accounts));
     const patch = { accounts, ...generalPatch(payload?.general) };
     const previousChannel = config.load().updateChannel;
+    // Iniciar con Windows va al registro del sistema, no a config.json. Solo se
+    // toca si llega un booleano (no en cada guardado) y si se puede.
+    if (typeof payload?.general?.launchAtLogin === 'boolean') {
+      const done = autostart.apply(startupContext(electronApp()), payload.general.launchAtLogin);
+      if (!done.ok && done.reason && !/^solo en/.test(done.reason)) {
+        console.error('[usagia] no se pudo cambiar el inicio con Windows:', done.reason);
+      }
+    }
     try {
       // Las claves se cifran con la API asincrona de safeStorage (la sincrona
       // desaparece en Electron 46). Si el cifrado no esta disponible, NO se
@@ -301,6 +384,14 @@ function register(hooks = {}) {
     }
     onSaved();
     const result = { ok: true, accounts };
+    // Atajo global: se aplica ya y la ventana recibe el estado real del registro.
+    if (payload?.general?.shortcut && typeof payload.general.shortcut === 'object') {
+      const typed = payload.general.shortcut.accelerator;
+      const badFormat = typed !== undefined && !shortcut.validate(typed);
+      const applied = (applyShortcut && applyShortcut()) || shortcut.status();
+      const final = badFormat ? { ok: false, reason: 'formato' } : applied;
+      result.shortcut = { ok: final.ok, reason: final.reason, message: shortcut.message(final) };
+    }
     // Solo si el canal CAMBIA de verdad (no en cada guardado) y es uno
     // explicito: `auto` no instala nada, sigue la regla del mismo tipo.
     const channel = patch.updateChannel;
@@ -350,6 +441,12 @@ function register(hooks = {}) {
     return updates.checkForUpdates(currentVersion, wanted || cfg.updateChannel);
   });
 
+  // «Borrar historial»: la confirmacion ya la pidio la ventana.
+  guard.handle(ipcMain, 'settings:clearHistory', () => {
+    const ok = historyHooks.clear() === true;
+    return ok ? { ok: true, bytes: Number(historyHooks.size()) || 0 } : { ok: false, error: 'no se pudo borrar el historial' };
+  });
+
   // Instalar la actualización ya, desde la ventana de configuración.
   guard.handle(ipcMain, 'settings:applyUpdate', () => ({ ok: Boolean(applyUpdate()) }));
 }
@@ -364,4 +461,5 @@ module.exports = {
   generalPatch,
   updatePayload,
   setUpdateStateHook,
+  setHistoryHooks,
 };

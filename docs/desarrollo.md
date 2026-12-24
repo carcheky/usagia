@@ -1,8 +1,8 @@
 # Desarrollo de Usagia
 
 > **Para quién:** quien va a tocar el código: arrancarlo desde el repo, añadir un proveedor, cambiar la configuración guardada o el empaquetado.
-> **Responde a:** comandos, de dónde saca cada proveedor su credencial, el esquema de `config.json`, el contrato de un proveedor, la estructura de carpetas (los detalles finos del panel están en [panel.md](panel.md)).
-> **Verificado:** 2026-12-06 · contenido movido del README principal sin cambios de fondo; el clic que sube el panel tapado (con y sin chincheta, un PowerShell por clic), probado en Windows real con `panel-covered.ps1`.
+> **Responde a:** comandos, de dónde saca cada proveedor su credencial, el puntero al esquema de `config.json` ([configuracion.md](configuracion.md)), el contrato de un proveedor, la estructura de carpetas (los detalles finos del panel están en [panel.md](panel.md)).
+> **Verificado:** 2026-12-14 · esquema de `config.json` movido a [configuracion.md](configuracion.md); módulos de la segunda tanda contrastados con el código (sin ver en la app real). Del 2026-12-06: el clic que sube el panel tapado (con y sin chincheta, un PowerShell por clic), probado en Windows real con `panel-covered.ps1`.
 > **No cubre:** releases y actualizaciones ([releases.md](releases.md)), reglas de trabajo ([AGENTS.md](../AGENTS.md)) ni la semántica de cada endpoint ([FINDINGS.md](../FINDINGS.md)).
 
 ## Arrancar desde el código
@@ -37,6 +37,13 @@ Las suites de `npm test` y qué fija cada una están en [AGENTS.md](../AGENTS.md
 | **Claude** | % libre de la ventana de 5 h y de la semanal | `api.anthropic.com/api/oauth/usage` |
 | **Antigravity** | % restante por grupo de modelos (Gemini, Claude/GPT) y por ventana | `cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary` |
 | **DeepSeek** | saldo, bonus, gasto del mes y tokens consumidos | `platform.deepseek.com/api/v0/...` |
+| **OpenRouter** (`optIn`) | límite y uso de la clave | `openrouter.ai/api/v1/key` |
+| **Moonshot / Kimi** (`optIn`) | saldo | `api.moonshot.ai/v1/users/me/balance` (solo el sitio internacional) |
+
+Los proveedores `optIn` (OpenRouter y Moonshot) no salen en la autodetección: se
+añaden desde la configuración con su clave o con `OPENROUTER_API_KEY` /
+`MOONSHOT_API_KEY`. Están hechos solo según la documentación oficial, **sin medir con
+una clave real** (ver [FINDINGS.md](../FINDINGS.md)).
 
 Los endpoints, el formato real de cada respuesta y la convención de
 porcentajes (importante: Minimax y Antigravity devuelven lo que **queda**, y
@@ -74,74 +81,7 @@ Linux): en `config.json` aparecen como `enc:v1:<base64>`, no en texto plano.
 
 ## La configuración guardada
 
-Todo se guarda en `%APPDATA%\Usagia\config.json` (ruta exacta en
-`app.getPath('userData')`):
-
-```json
-{
-  "refreshSeconds": 120,
-  "fastRefresh": false,
-  "fastRefreshSeconds": 30,
-  "pinned": false,
-  "panelPosition": null,
-  "updateCheck": true,
-  "updateChannel": "auto",
-  "updateAutoDownload": true,
-  "updateInstallOnQuit": true,
-  "accounts": [
-    {
-      "id": "a1b2c3",
-      "provider": "minimax",
-      "label": "Trabajo",
-      "enabled": true,
-      "credentials": { "apiKey": "sk-cp-..." }
-    },
-    {
-      "id": "a4d5e6",
-      "provider": "minimax",
-      "label": "Personal",
-      "enabled": true,
-      "credentials": {}
-    }
-  ]
-}
-```
-
-- **El orden del array `accounts` es el orden de las cuentas**, y es la ÚNICA
-  fuente: la ventana de configuración lo cambia con ▲ ▼ (`moveItem` en
-  `renderer/settings.js`; el orden de las filas es el que viaja en `settings:save`),
-  y `instances.list()` lo devuelve tal cual. Todo lo que muestra cuentas recorre
-  `orderedResults()` (`main.js`: filtra las activas sin reordenar) y NUNCA
-  `state.results`, cuyo orden de claves es el de llegada de las respuestas. La
-  tarjeta pinta `providers` en el orden recibido (la base vieja de la animación
-  se reordena por `id`, `inOrderOf` en `renderer/card.js`), y `buildTooltip`
-  conserva el orden recibido (antes ordenaba por urgencia). Los ids no cambian al
-  reordenar. Al guardar, `onSaved` rehace el tooltip y la tarjeta al momento.
-  Sin campo de orden aparte: una config sin él sigue valiendo.
-- `tooltipWindow` (por cuenta, `auto` | `5h` | `weekly` | `both`): qué ventana
-  enseña el tooltip nativo de esa cuenta. Sus valores reutilizan los del campo
-  `window` de las métricas (`5h`, `weekly`) y es una clave de la cuenta (no
-  global) porque la elige cada cuenta. `instances.normalizeAccount` la sanea
-  (ausente o inválida = `auto`, que es el comportamiento de siempre) y viaja con
-  la cuenta, así que reordenar o guardar no la pierde. Solo la lee
-  `tooltip.tooltipLine(result, mode)` (la selección es pura; si falta la ventana
-  elegida sale «— 5 h» y lo que haya). El catálogo marca `tooltipWindows: true`
-  en los proveedores con ventanas de 5 h y semanal (Claude, Minimax,
-  Antigravity): solo ellos muestran el selector. Ni la tarjeta ni el menú
-  (`summary.js`) la usan.
-- `accounts` vacío = **autodetección**: una cuenta por proveedor, con las
-  credenciales que ya haya en el sistema.
-- `credentials` dentro de una cuenta es **opcional**: si está vacío, esa cuenta
-  usa la cascada habitual (variable de entorno → harness DSH → almacén
-  nativo).
-- Los dos campos antiguos (`providers` y `credentials` globales) siguen
-  funcionando: son la última fuente antes de las variables de entorno.
-- `pinned` es la chincheta; `panelPosition` es donde se dejó el panel al
-  arrastrarlo (`null` = junto al icono); `fastRefresh` y `fastRefreshSeconds`
-  son el refresco rápido (30 s por defecto, mínimo 15). Un campo vacío en la
-  ventana de configuración no cambia el valor guardado.
-- El modo debug (`debug`) escribe `debug.log` en la misma carpeta, y el
-  actualizador su registro en `updater\update.log`.
+El esquema de `config.json` (cuentas, refrescos, avisos, historial, umbrales, vista compacta y atajo) está en [configuracion.md](configuracion.md).
 
 ## Añadir un proveedor nuevo
 
@@ -215,6 +155,27 @@ Recordatorio: si tu API devuelve lo que **queda**, invierte tú el valor
 (`pct = 1 - restante`) para que la barra se llene como en los paneles del
 proveedor. Está explicado en detalle en [FINDINGS.md](../FINDINGS.md).
 
+## Módulos de las features recientes
+
+`alerts.js` e `history.js` enganchan en el refresco de `main.js`, tras cada lectura
+(`recordHistory()` y `quotaAlerts.observe(...)`), y trabajan sobre `orderedResults()`.
+
+| Módulo | Qué hace | Dónde engancha |
+|---|---|---|
+| `alerts.js` | Avisos de umbral (rojo, con histéresis 20 → 25 %) y de reposición. Puro: estado por `instance.id`, 2 lecturas seguidas iguales, enfriamiento de 30 min, la primera lectura no avisa y solo cuenta `status: 'ok'`. La notificación nativa solo sale en Windows empaquetado | `quotaAlerts` en `main.js` |
+| `history.js` | `history.jsonl` en la carpeta de datos: solo muestras `ok`, una por cambio o cada 10 min; poda por días y tope de 5 MB | `usageHistory`; poda al arrancar y cada 24 h (`scheduleHistoryPrune`); `historySize` / `historyClear` en los IPC de ajustes |
+| `autostart.js` | `app.setLoginItemSettings` / `getLoginItemSettings` con la ruta correcta (el portable usa `PORTABLE_EXECUTABLE_FILE`) | IPC de ajustes (casilla de «Sistema») |
+| `report.js` | `buildReport`: versión + últimas ~40 líneas de `crash.log`, `debug.log` y `update.log`, con `redact` de credenciales y `maskLabel` de correos | `copyErrorReport()`, menú de la bandeja |
+| `refreshAfterPower` (`main.js`) | Refresco a los 5 s de `resume` y `unlock-screen` (un solo temporizador) | `powerMonitor` |
+| `export.js` | Puro: CSV y JSON del historial, ordenado por fecha; columnas `t_iso,id,window,pct,value,unit`, sin etiquetas ni correos | `exportHistory()`, menú de la bandeja (*Exportar historial…*) |
+| `spark.js` | Puro: reduce las muestras de las últimas 24 h a ≤ 48 puntos 0-100 por cuenta (cajones de 30 min; menos de 3 puntos, sin gráfica) | La tarjeta, si `history.spark` y el historial están activos |
+| `shortcut.js` | `validate` del acelerador y registro del atajo global (recibe `globalShortcut` por parámetro); avisa si está ocupado o es inválido | `main.js` y bloque «Atajo» de los ajustes |
+| `providers/openrouter.js`, `providers/moonshot.js` | Proveedores `optIn` de saldo; cachean por `ctx.instance.id` y no entran en la autodetección | `providers/index.js` |
+| `copySummary()` (`main.js`) | Copia el resumen de `summary.js` al portapapeles | Menú de la bandeja (*Copiar resumen*) |
+
+La migración de claves heredadas de la 1.0.0 (`config.js`) borra la copia
+`config.pre-cifrado-<fecha>.json` si se descifra igual; si no, la conserva y lo anota.
+
 ## Estructura
 
 ```
@@ -255,3 +216,23 @@ scripts/             scripts de PowerShell/Node auxiliares
   `src/main/local/script-path.js`. Sin eso, la app instalada arranca pero no
   localiza el icono (el panel no se coloca junto a él). Lo comprueba
   `npm run test:package`, que corre en el job `verify` del pipeline.
+- **Watchdogs** (que la app no muera en silencio): en desarrollo, `scripts/run.js`
+  (el lanzador de `npm start`, que no se empaqueta); en la app instalada,
+  `src/main/watchdog.js`. Si se cae el renderer de una ventana, la recargan; si el
+  proceso principal falla o muere, relanzan la app (un guardián de PowerShell oculto
+  cubre la muerte de golpe). Como mucho **3 relanzamientos en 15 min**, contados en
+  `watchdog.json`. Cerrar a propósito no relanza nada. Todo queda en `crash.log`
+  con el motivo y el intento. Semántica fina: [FINDINGS.md](../FINDINGS.md); origen: AUD-07
+  de [auditoria-2026-12-07.md](auditoria-2026-12-07.md).
+
+## Hallazgos de la configuración guardada
+
+> Movido desde `FINDINGS.md` §5.
+
+### `config.json` ilegible se respalda antes de escribir (2026-12-06)
+
+- Si el `config.json` de disco no se puede leer (JSON cortado a media escritura, o algo que no es un
+  objeto), la app arranca con los valores por defecto y, **antes de escribir encima**, lo copia a
+  `config.ilegible-<fecha>.json` (con sufijo `-2`, `-3`… si ya existe). Un fichero vacío o
+  inexistente no se copia. Antes de esto, la chincheta y el arrastre (que ahora guardan) podían
+  pisar un fichero roto con las cuentas y sus credenciales sin aviso.

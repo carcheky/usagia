@@ -11,6 +11,22 @@ Estado del repo al actualizarlo: rama `beta` en `de3d34f`, `v1.0.0-beta.4`
 publicada (Windows + Linux), `main` sin versión estable todavía, y
 `npm test` = `test-accounts.js` + `test-parsers.js`.
 
+<!-- índice-de-secciones: generado con `node scripts/docs-metrics.js --index <fichero>` -->
+| Sección | Línea |
+|---|---|
+| 0. Lo primero: hoy no hay nada que compilar para Android | 32 |
+| 1. Decisión técnica: qué hay dentro del APK | 51 |
+| 2. Arquitectura del código (refactor mínimo, sin romper el escritorio) | 104 |
+| 3. Proyecto Android (Capacitor) | 186 |
+| 4. Firma: una clave, para siempre, para beta y estable | 274 |
+| 5. Cambios en `.github/workflows/release.yml` | 313 |
+| 6. Pruebas que sostienen el pipeline (sin GUI, Node puro) | 476 |
+| 7. Orden de ejecución (commits, ramas y qué publica cada paso) | 503 |
+| 8. Riesgos y cómo quedan cubiertos | 544 |
+| 9. Fuera del alcance (fase posterior, no bloquea el pipeline) | 564 |
+| 10. Criterios de "hecho" | 576 |
+<!-- fin-índice -->
+
 ---
 
 ## 0. Lo primero: hoy no hay nada que compilar para Android

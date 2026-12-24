@@ -118,7 +118,7 @@ function installScript(opts) {
   lines.push('if errorlevel 1 goto fallo');
   if (log) lines.push(`echo [%DATE% %TIME%] instalado>>"${log}"`);
   if (relaunch && exe) lines.push(`start "" "${exe}"`);
-  lines.push('exit /b 0');
+  lines.push('del "%~f0" >nul 2>&1 & exit /b 0');
   lines.push(':fallo');
   if (log) lines.push(`echo [%DATE% %TIME%] el instalador FALLO (errorlevel %ERRORLEVEL%)>>"${log}"`);
   if (failMarker) lines.push(`echo ${version || 'desconocida'}>"${failMarker}"`);
@@ -126,7 +126,7 @@ function installScript(opts) {
   // instalador falle: si no, se queda sin bandeja y sin saber por qué. Si era
   // la instalación al salir, no se relanza (el usuario está cerrando).
   if (relaunch && exe) lines.push(`start "" "${exe}"`);
-  lines.push('exit /b 1');
+  lines.push('del "%~f0" >nul 2>&1 & exit /b 1');
   return `${lines.join('\r\n')}\r\n`;
 }
 
@@ -139,10 +139,17 @@ function failMarkerPath(userDataDir, version) {
 }
 
 /** ¿Falló ya la instalación de esta versión? */
+const FAIL_MARKER_TTL_MS = 24 * 60 * 60 * 1000; // cuanto vive el marcador antes de otro intento
 function hasFailed(userDataDir, version, opts = {}) {
-  const { fsImpl = fs } = opts;
+  const { fsImpl = fs, now = Date.now(), maxAgeMs = FAIL_MARKER_TTL_MS } = opts;
   try {
-    return fsImpl.existsSync(failMarkerPath(userDataDir, version));
+    const marker = failMarkerPath(userDataDir, version);
+    if (!fsImpl.existsSync(marker)) return false;
+    // Un fallo suelto (p. ej. la carrera con el .exe aun abierto, codigo 2) no
+    // puede vetar la version para siempre: el marcador caduca y se reintenta
+    // como mucho una vez cada TTL, asi que tampoco hay bucle.
+    const age = now - fsImpl.statSync(marker).mtimeMs;
+    return !(age > maxAgeMs);
   } catch {
     return false;
   }
@@ -194,7 +201,7 @@ function runDetached(file, _args = [], spawnImpl = spawn) {
  * @returns {Promise<{file: string, bytes: number}>}
  */
 function download(url, dest, opts = {}) {
-  const { onProgress, expectedSize = 0, fsImpl = fs } = opts;
+  const { onProgress, expectedSize = 0, fsImpl = fs, idleTimeoutMs = 60000, timers = { setTimeout, clearTimeout } } = opts;
   // SHA-256 que publica GitHub para el asset (AUD-02). Si se da y no cuadra,
   // la descarga se rechaza y el .part se borra: no se instala nada.
   const expectedSha256 = String(opts.expectedSha256 || '').toLowerCase();
@@ -210,10 +217,35 @@ function download(url, dest, opts = {}) {
     let received = 0;
     let total = expectedSize > 0 ? expectedSize : 0;
     let settled = false;
+    let request = null;
+    let idle = null;
+
+    // Temporizador de inactividad: si la conexion se cuelga sin `error` ni
+    // `end`, la promesa no terminaria nunca y el actualizador quedaria bloqueado
+    // hasta reiniciar la app (M-4). Cada evento de red lo rearma.
+    const clearIdle = () => {
+      if (idle) timers.clearTimeout(idle);
+      idle = null;
+    };
+    const armIdle = () => {
+      clearIdle();
+      if (settled || !(idleTimeoutMs > 0)) return;
+      idle = timers.setTimeout(() => {
+        idle = null;
+        try {
+          if (request && typeof request.abort === 'function') request.abort();
+        } catch {
+          /* ya estaba cerrada */
+        }
+        fail(new Error('la descarga se estanco: sin recibir datos durante ' + Math.round(idleTimeoutMs / 1000) + ' s'));
+      }, idleTimeoutMs);
+      if (idle && typeof idle.unref === 'function') idle.unref();
+    };
 
     const fail = (err) => {
       if (settled) return;
       settled = true;
+      clearIdle();
       try {
         out.destroy();
       } catch {
@@ -232,9 +264,10 @@ function download(url, dest, opts = {}) {
     // la prueba contra un instalador de verdad, no la suite.
     out.on('error', fail);
 
-    const request = electronNet.request({ url, redirect: 'follow' });
+    request = electronNet.request({ url, redirect: 'follow' });
     request.on('error', fail);
     request.on('response', (response) => {
+      armIdle();
       const status = Number(response.statusCode) || 0;
       if (status !== 200) {
         fail(new Error(`la descarga respondio HTTP ${status}`));
@@ -243,6 +276,7 @@ function download(url, dest, opts = {}) {
       if (!total) total = Number(response.headers['content-length']) || 0;
 
       response.on('data', (chunk) => {
+        armIdle();
         received += chunk.length;
         hash.update(chunk);
         // Contrapresión: si el disco no da abasto, se para de leer hasta que
@@ -258,6 +292,7 @@ function download(url, dest, opts = {}) {
       });
       response.on('error', fail);
       response.on('end', () => {
+        clearIdle();
         out.end(() => {
           if (settled) return;
           // Integridad barata: el tamaño que anuncia GitHub tiene que cuadrar.
@@ -287,10 +322,12 @@ function download(url, dest, opts = {}) {
             return;
           }
           settled = true;
+          clearIdle();
           resolve({ file: dest, bytes: received, sha256 });
         });
       });
     });
+    armIdle();
     request.end();
   });
 }
@@ -387,12 +424,26 @@ function installWindows(opts) {
  * @returns {{ok: boolean, file: string}}
  */
 function installAppImage(opts) {
-  const { downloaded, current } = opts || {};
-  fs.chmodSync(downloaded, 0o755);
-  fs.renameSync(downloaded, current);
+  const { downloaded, current, fsImpl = fs } = opts || {};
+  const updaterRoot = opts && opts.updaterRoot ? opts.updaterRoot : path.dirname(String(downloaded || ''));
+  fsImpl.chmodSync(downloaded, 0o755);
+  try {
+    fsImpl.renameSync(downloaded, current);
+  } catch (err) {
+    if (!err || err.code !== 'EXDEV') throw err;
+    // La carpeta de datos y el AppImage estan en sistemas de ficheros
+    // distintos: `rename` no puede cruzarlos. Se copia al lado del destino
+    // (mismo sistema de ficheros) y se renombra, que es atomico.
+    const staging = `${current}.new`;
+    fsImpl.copyFileSync(downloaded, staging);
+    fsImpl.chmodSync(staging, 0o755);
+    fsImpl.renameSync(staging, current);
+    // Solo se borra la descarga, y solo si esta dentro de la carpeta del actualizador.
+    const inside = downloaded && updaterRoot && path.resolve(path.dirname(downloaded)) === path.resolve(updaterRoot);
+    if (inside) fsImpl.unlinkSync(downloaded);
+  }
   return { ok: true, file: current };
 }
-
 /** Relanza la app (un binario nuevo) sin esperar a que termine. */
 function relaunch(exePath, args = []) {
   const child = spawn(exePath, args, { detached: true, stdio: 'ignore', windowsHide: true });

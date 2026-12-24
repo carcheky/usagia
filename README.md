@@ -2,7 +2,7 @@
 
 **Usagia te dice, de un vistazo, cuánto te queda de tus IAs.** Es una pequeña
 app para el escritorio pensada para quien usa a diario Claude, Minimax,
-DeepSeek o Antigravity y no quiere llevarse la sorpresa de quedarse sin cuota a
+DeepSeek, Antigravity (y, si los añades, OpenRouter o Moonshot) y no quiere llevarse la sorpresa de quedarse sin cuota a
 mitad de trabajo.
 
 ![El panel de Usagia](preview-card.png)
@@ -22,7 +22,8 @@ Funciona en **Windows** y **Linux**.
 2. Descarga el instalador de tu sistema:
    - **Windows**: el que se llama `Usagia-Setup-…-win-x64.exe`. Hay también una
      versión *portable* que no se instala, pero esa no se actualiza sola.
-   - **Linux**: el `.AppImage` (se actualiza solo) o el `.deb`.
+   - **Linux**: sin binario publicado (decisión del 2026-12-06); el soporte sigue en
+     el código y se puede compilar desde las fuentes.
 3. Ábrelo. La primera vez la app aparece directamente en la bandeja.
 
 **¿Estable o beta?** Las versiones marcadas como *Pre-release* son betas: traen
@@ -47,7 +48,7 @@ justo encima.
 | Haces doble clic en ↻ | Activa el **refresco rápido**: los datos se actualizan cada 30 segundos y el botón queda marcado. Otro doble clic lo apaga |
 | Pulsas el nombre de una IA | Abre su página de uso en el navegador |
 | Pulsas ⚙ | Abre la configuración |
-| Haces clic derecho en el icono | Menú con el resumen, *Refrescar ahora*, *Buscar actualizaciones*, *Colocar junto al icono* (devuelve el panel a su sitio), configuración y salir |
+| Haces clic derecho en el icono | Menú con el resumen, *Refrescar ahora*, *Buscar actualizaciones*, *Colocar junto al icono* (devuelve el panel a su sitio), *Copiar informe de errores*, *Copiar resumen*, *Exportar historial…*, configuración y salir |
 
 Cuando llegan datos nuevos, las barras y los números se mueven desde el valor
 anterior para que veas qué ha cambiado. Al lado de cada porcentaje que sube
@@ -68,7 +69,10 @@ herramientas en tu equipo, Usagia encuentra sola tu sesión.
 | **Antigravity** | Usa la sesión que dejó Antigravity al entrar con tu cuenta de Google. No hace falta tenerlo abierto |
 | **Minimax** | Necesita la clave de tu plan (empieza por `sk-cp-`) |
 | **DeepSeek** | Necesita una clave de la API (empieza por `sk-`) |
+| **OpenRouter** | Necesita tu clave de OpenRouter. Muestra el límite y el uso de esa clave. **No sale solo**: se añade a mano |
+| **Moonshot (Kimi)** | Necesita tu clave de `platform.kimi.ai` (solo la cuenta internacional, `api.moonshot.ai`). Muestra el saldo. **No sale solo**: se añade a mano |
 
+OpenRouter y Moonshot no aparecen en el panel hasta que añades su cuenta en ⚙ (**+ Añadir cuenta**) con su clave, o defines `OPENROUTER_API_KEY` / `MOONSHOT_API_KEY` antes de añadirla. Están hechos según la documentación oficial y todavía **sin probar con una clave real**: si las cifras no coinciden con las de su web, cuéntalo.
 Para añadir o cambiar una cuenta, abre la configuración (⚙):
 
 - **+ Añadir cuenta** y elegir de qué IA es. Puedes tener **varias cuentas
@@ -99,6 +103,9 @@ pista de qué hacer.
   sistema; nunca en texto plano.
 - Usagia lee las sesiones de otras herramientas, pero no escribe en ellas. Si
   la de Claude Code ha caducado, le pide a Claude Code que la renueve.
+- El **historial de consumo** (ver [Historial](#historial-local-de-consumo)) se
+  queda en un fichero de tu carpeta de datos: no se envía a ningún sitio, se
+  puede desactivar y se puede borrar entero desde la configuración.
 
 ## Ajustes
 
@@ -115,13 +122,88 @@ En la ventana de configuración (⚙):
 | Bajarla en cuanto haya una | Descarga la versión nueva sin preguntar |
 | Instalarla sola al cerrar la app | Instala lo descargado cuando cierras Usagia |
 | Canal de actualización | Automático (el mismo tipo que tu versión), solo estables o solo betas |
+| Avisos de cuota | Notificación cuando una cuota está a punto de agotarse y cuando se repone (ver [Avisos](#avisos-de-cuota)). Un segundo interruptor añade el aviso «en amarillo» |
+| Iniciar con Windows | Arranca Usagia al iniciar sesión, en la bandeja y sin abrir el panel. Desactivado de serie |
+| Historial | Guardar el consumo en tu equipo, cuántos días conservarlo, la gráfica de 24 h y el botón *Borrar historial* (ver [Historial](#historial-local-de-consumo)) |
+| Colores del icono | A cuánto de cuota restante el icono pasa a amarillo y a rojo (50 % y 20 % de serie) (ver [Colores del icono](#colores-del-icono)) |
+| Vista compacta | Una fila por cuenta en vez de una barra por ventana (ver [Vista compacta](#vista-compacta)) |
+| Atajo | Una combinación de teclas para abrir y cerrar el panel desde cualquier programa. Apagado de serie (ver [Atajo de teclado](#atajo-de-teclado)) |
 
 Si dejas un campo vacío, se queda el valor que tenía.
 
+### Avisos de cuota
+
+Usagia puede avisarte con una notificación de Windows cuando una cuenta entra en
+rojo (le queda menos del 20 %) y cuando **se repone**. Está activado de serie; la
+casilla de *Avisos de cuota* también permite avisar en amarillo (menos de la mitad).
+
+- Solo en la app **instalada en Windows**: con el portable, desde las fuentes o en
+  Linux no sale ninguna notificación.
+- No avisa al arrancar con la cuota ya baja, ni por una lectura aislada rara, ni
+  por un fallo de red. El mismo aviso de la misma cuenta no se repite antes de
+  30 minutos.
+
+### Historial local de consumo
+
+Usagia apunta cuánto llevas gastado de cada cuenta para poder verlo después.
+**Todo se queda en tu equipo** (`history.jsonl` en la carpeta de datos): no se
+envía a ningún sitio. Solo guarda lecturas correctas, una por cada cambio o cada
+10 minutos, y borra lo que pasa de los días elegidos (60 de serie) o de 5 MB.
+
+Se desactiva con la casilla *Guardar el historial…* y *Borrar historial* lo vacía
+(pide confirmación).
+
+- **Gráfica de 24 h.** Con el historial activo, cada cuenta puede enseñar en el panel
+  una línea pequeña con su consumo de las últimas 24 horas. Sale cuando hay datos
+  suficientes (tras unas horas de uso) y se oculta con la casilla *Mostrar gráfica de
+  las últimas 24 h en la tarjeta*, sin dejar de guardar el historial.
+- **Exportar.** *Exportar historial…* (menú del clic derecho) guarda lo acumulado en un
+  fichero **CSV** (se abre en Excel) o **JSON**, con las columnas
+  `t_iso,id,window,pct,value,unit`. Solo lleva fecha, el id interno de la cuenta, la
+  ventana y el consumo: ni claves ni correos. Sin datos, la entrada sale apagada.
+
+### Copiar resumen
+
+*Copiar resumen* (menú del clic derecho) deja en el portapapeles el mismo resumen que ves
+en el menú, una línea por cuenta y en el orden del panel, para pegarlo donde quieras.
+
+### Colores del icono
+
+En *Colores del icono* eliges a cuánta cuota **restante** el icono (y el punto de cada
+cuenta) pasa a amarillo (50 % de serie) y a rojo (20 %). Valen números entre 5 y 95, con
+el rojo al menos 5 puntos por debajo del amarillo; *Valores por defecto* los restaura.
+Solo cambia el color del icono y del punto: las barras de cada ventana conservan su escala.
+
+### Vista compacta
+
+Con *Vista compacta*, el panel enseña **una fila por cuenta**, con su ventana más gastada,
+en vez de una barra por ventana: cabe más en menos espacio. Es opcional y está apagada de
+serie. No hay forma de ocultar cuentas del panel (usa el interruptor de cada cuenta).
+
+### Atajo de teclado
+
+Con *Atajo global para abrir el panel* puedes abrir y cerrar el panel desde cualquier
+programa, como con un clic en el icono. Está **apagado de serie** (la combinación de serie es
+`Ctrl+Alt+U`; se puede cambiar). Si otro programa ya usa la combinación, o está mal escrita,
+la ventana de ajustes lo avisa. En Linux (Wayland/GNOME) puede no funcionar.
+
+### Informe de errores
+
+*Copiar informe de errores* (menú del clic derecho) deja en el portapapeles la
+versión y las últimas líneas de los registros, para pegarlo en una incidencia.
+Las claves y credenciales salen tachadas y los correos, enmascarados; aun así,
+**léelo antes de pegarlo**.
+
+### Accesibilidad
+
+La tarjeta se puede leer con un lector de pantalla (cada barra anuncia su cuenta y
+su porcentaje, y el pie anuncia los cambios) y recorrer con el teclado: Tab pasa
+por ⚙, ↻ y 📌, con un contorno visible en el que está activo.
+
 ## Actualizaciones
 
-Con el instalador de Windows o el AppImage de Linux, **Usagia se actualiza
-sola**: baja la versión nueva en segundo plano y la instala al cerrarla. Si no
+Con el instalador de Windows (o el AppImage de Linux, hoy sin binario publicado:
+decisión del 2026-12-06), **Usagia se actualiza sola**: baja la versión nueva en segundo plano y la instala al cerrarla. Si no
 quieres esperar, el aviso del panel tiene un botón para instalarla ya.
 
 - **Betas solo avisan de betas; estables solo de estables.** En *Automático*,
@@ -160,7 +242,11 @@ sitio, usa *Colocar junto al icono* en el menú del clic derecho.
 **Usagia se cerró sola y volvió a abrirse.** Es el watchdog: si la app falla, se
 relanza sola (como mucho 3 veces en 15 minutos, para no entrar en bucle). Si se
 cae solo el panel o la configuración, se recarga esa ventana. El motivo queda en
-`%APPDATA%\Usagia\crash.log`. Cerrarla con *Salir* no la relanza.
+`%APPDATA%\Usagia\crash.log`. Cerrarla con *Salir* no la relanza. Si el panel no
+se recupera, el tooltip del icono lo avisa y el menú ofrece *Reiniciar Usagia*.
+
+**Al volver de suspender el equipo** (o desbloquearlo), Usagia refresca sola a los
+5 segundos, para no enseñarte datos viejos.
 
 **El panel se cierra solo.** Es normal sin la chincheta: se oculta a los 10
 segundos sin el ratón encima. Pulsa 📌 para dejarlo fijo.
@@ -184,8 +270,8 @@ envía el archivo `debug.log` de la carpeta de Usagia al abrir una incidencia.
 ## Para desarrolladores
 
 - [Desarrollo](docs/desarrollo.md): arrancar desde el código, de dónde saca
-  cada proveedor su credencial, la configuración guardada, cómo añadir un
-  proveedor y la estructura del código.
+  cada proveedor su credencial, cómo añadir un proveedor y la estructura del código.
+- [La configuración guardada](docs/configuracion.md): el esquema de `config.json`.
 - [Releases y actualizaciones](docs/releases.md): cómo se publican las
   versiones y cómo funciona el actualizador.
 - [Hallazgos de cada proveedor](FINDINGS.md), [reglas de trabajo](AGENTS.md) e

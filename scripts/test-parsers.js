@@ -578,6 +578,46 @@ check('el punto de la fila usa el mismo criterio que el icono', () => {
   );
 });
 
+/* ------------------------------------------ umbrales configurables (S7) */
+
+check('umbrales: sin pasarlos (o los de serie) el comportamiento es el de siempre', () => {
+  const defaults = { warning: 0.5, critical: 0.2 };
+  assert.deepStrictEqual({ ...availability.THRESHOLDS }, { critical: 0.2, warning: 0.5 });
+  const cases = [
+    [prov([['weekly', 0.95], ['monthly', 0.95]])],
+    [prov([['weekly', 0.7], ['monthly', 0.7]])],
+    [prov([['weekly', 0.1], ['monthly', 0.1]])],
+  ];
+  for (const results of cases) {
+    assert.deepStrictEqual(availability.computeAvailability(results), availability.computeAvailability(results, defaults));
+    assert.strictEqual(availability.providerTone(results[0]), availability.providerTone(results[0], defaults));
+  }
+  // Un objeto incompleto o roto no revienta: lo que falta vale lo de serie.
+  assert.strictEqual(availability.providerTone(cases[1][0], {}), 'warning');
+  assert.strictEqual(availability.providerTone(cases[1][0], { warning: 'x', critical: null }), 'warning');
+});
+
+check('umbrales: con otros valores cambia el tono del icono y el del punto de la fila', () => {
+  // Queda el 30 %: con los de serie es amarillo.
+  const results = [prov([['weekly', 0.7], ['monthly', 0.7]])];
+  assert.strictEqual(availability.computeAvailability(results).tone, 'warning');
+  // Con el amarillo en el 25 %, el 30 % ya es verde...
+  assert.strictEqual(availability.computeAvailability(results, { warning: 0.25, critical: 0.1 }).tone, 'ok');
+  assert.strictEqual(availability.providerTone(results[0], { warning: 0.25, critical: 0.1 }), 'ok');
+  // ...y con el rojo en el 35 %, ya es rojo.
+  assert.strictEqual(availability.computeAvailability(results, { warning: 0.6, critical: 0.35 }).tone, 'critical');
+  assert.strictEqual(availability.providerTone(results[0], { warning: 0.6, critical: 0.35 }), 'critical');
+  // Las ventanas agotadas siguen mandando con cualquier umbral.
+  assert.strictEqual(availability.providerTone(prov([['5h', 0.1], ['weekly', 1]]), { warning: 0.25, critical: 0.1 }), 'critical');
+});
+
+check('umbrales: el tono de http.tone() (10 %/30 %) es otra escala y no se toca', () => {
+  const { tone } = require('../src/main/http');
+  assert.strictEqual(tone(0.05), 'critical');
+  assert.strictEqual(tone(0.2), 'warning');
+  assert.strictEqual(tone(0.5), 'ok');
+});
+
 check('una ventana larga agotada pero otra con cuota es amarillo, no rojo', () => {
   // Una ventana larga (semanal) agotada, con la mensual todavia con cuota:
   // es un aviso (amarillo), no un problema serio (rojo).
@@ -896,6 +936,14 @@ check('buildTooltip usa la ventana de cada cuenta y «ambos» no rompe el presup
   );
   assert.ok(muchos.startsWith(tooltip.MARKER) && muchos.length <= 127, `${muchos.length}: ${muchos}`);
   for (const linea of muchos.split('\n').slice(1)) assert.ok(/ 5 h · \d+% sem$/.test(linea), `linea partida: ${linea}`);
+});
+
+check('tooltip: con un aviso, su linea va primero, empieza por el marcador y cabe en el presupuesto (B-5)', () => {
+  const aviso = 'Usagia no puede mostrar el panel (se cay\u00f3 varias veces). Rein\u00edciala desde el men\u00fa.';
+  const prov = [{ label: 'Aaa', result: { status: 'ok', metrics: [{ label: 'semanal', pct: 0.5 }] }, tone: 'ok' }];
+  const texto = tooltip.buildTooltip(prov, tooltip.MARKER, 127, aviso);
+  assert.strictEqual(texto.split('\n')[0], aviso);
+  assert.ok(texto.length <= 127, String(texto.length));
 });
 
 console.log(failures ? `\nFALLO: ${failures} prueba(s) fallida(s)` : '\nOK: todos los parsers pasan');

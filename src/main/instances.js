@@ -159,7 +159,10 @@ function list() {
   }
 
   // Autodetección: una cuenta por proveedor, con la activación heredada.
-  return providers.map((p) => ({
+  // Los proveedores optIn (OpenRouter, Moonshot) NO se autodetectan: solo
+  // existen si el usuario anade una cuenta con su clave (una variable de
+  // entorno suelta no los enciende; no hay nada que consultar sin ella).
+  return providers.filter((p) => !p.optIn).map((p) => ({
     id: p.id,
     provider: p.id,
     label: p.label,
