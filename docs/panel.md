@@ -2,7 +2,7 @@
 
 > **Para quién:** quien va a tocar el comportamiento del panel (abrir, cerrar, subir, animar, recolocar).
 > **Responde a:** qué hace exactamente el panel al pasar el ratón, al hacer clic, con y sin chincheta, cuando otra ventana lo tapa y cuando cambia la pantalla.
-> **Verificado:** 2026-12-07 · ventana normal: fallo y arreglo medidos en Windows real (ver «Por qué»); con chincheta tras quitar `moveTop()`, solo con `scripts/test-main.js`. 2026-12-06: el clic que sube el panel tapado, con `panel-covered.ps1`.
+> **Verificado:** 2026-12-30 · ventana invisible (alfa 0) ignorada por el detector, con ventanas reales en `test-local.js`. 2026-12-07 · ventana normal: fallo y arreglo medidos en Windows real (ver «Por qué»); con chincheta tras quitar `moveTop()`, solo con `scripts/test-main.js`. 2026-12-06: el clic que sube el panel tapado, con `panel-covered.ps1`.
 > **No cubre:** arrancar, proveedores, configuración guardada ni estructura ([desarrollo.md](desarrollo.md)).
 
 - Al pasar el ratón por el icono, si los datos tienen más de 30 s, se
@@ -55,8 +55,12 @@
   decide `panelLogic.accionAlClicar`; el «tapado» lo mide
   `scripts/panel-covered.ps1` (vía `covered.js`): recorre el z-order desde
   arriba hasta el HWND del panel y suma lo que tapan las ventanas visibles, no
-  minimizadas, no *cloaked*, sin `WS_EX_TOOLWINDOW`/`TRANSPARENT`, que no son de
-  Usagia ni del shell; tapado = ≥ 10 % del panel. Se lanza **un PowerShell por
+  minimizadas, no *cloaked*, sin `WS_EX_TOOLWINDOW`/`TRANSPARENT`, no *layered*
+  con opacidad 0, que no son de Usagia ni del shell; tapado = ≥ 10 % del panel.
+  Lo de la opacidad 0 viene de HASS.Agent (2026-12-29): deja una ventana
+  invisible «siempre encima» sobre la esquina de la bandeja, y el segundo clic
+  subía el panel en vez de cerrarlo (traza: `accion:"subir"`, `por:"Vista
+  general - Home Assistant"`). Lo fija `test-local.js` con ventanas reales. Se lanza **un PowerShell por
   clic** que responde y sale (400–450 ms medidos): no queda ninguno vivo (decisión
   del usuario). Pasado 1,5 s se mata el proceso y el clic cierra como siempre;
   igual si falla. Traza: `clic-icono` `{accion, covered, por, ms}`. En

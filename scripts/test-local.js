@@ -1066,6 +1066,53 @@ t.check('sin PowerShell residente: covered.js no tiene servidor (warm/release/st
   assert.ok(!/ReadLine/.test(ps1), 'ni bucle leyendo stdin');
 });
 
+/**
+ * Ventanas REALES (solo Windows): un «panel» y otra ventana de OTRO proceso
+ * encima (scripts/fixtures/covered-window.ps1), y panel-covered.ps1 de verdad.
+ * Devuelve la respuesta del detector, o null si no se pudieron abrir ventanas.
+ */
+async function coveredWithRealWindows({ opacity }) {
+  const cp = require('child_process');
+  const fixture = path.join(__dirname, 'fixtures', 'covered-window.ps1');
+  const ps = (args) => cp.spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', ...args], { windowsHide: false });
+  const firstLine = (child) => new Promise((resolve) => {
+    let buf = '';
+    const timer = setTimeout(() => resolve(null), 15000);
+    child.stdout.on('data', (d) => {
+      buf += d;
+      const m = /^(\d+)\s*$/m.exec(buf);
+      if (m) { clearTimeout(timer); resolve(m[1]); }
+    });
+    child.on('exit', () => { clearTimeout(timer); resolve(null); });
+  });
+  const kids = [];
+  try {
+    // El «panel» tambien es «siempre encima» (como con chincheta): asi las
+    // ventanas normales de la maquina no lo tapan y solo cuenta la de prueba.
+    const panel = ps([fixture, '-X', '200', '-Y', '200', '-W', '300', '-H', '300', '-TopMost']);
+    kids.push(panel);
+    const panelHwnd = await firstLine(panel);
+    if (!panelHwnd) return null;
+    const cover = ps([fixture, '-X', '150', '-Y', '150', '-W', '400', '-H', '400', '-TopMost', '-Opacity', String(opacity)]);
+    kids.push(cover);
+    if (!(await firstLine(cover))) return null;
+    const out = cp.execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'panel-covered.ps1'), '-Hwnd', panelHwnd], { encoding: 'utf8' });
+    return JSON.parse(out.trim());
+  } finally {
+    for (const k of kids) { try { k.kill(); } catch { /* ya salio */ } }
+  }
+}
+
+t.check('panel-covered.ps1 (ventanas reales): una ventana opaca encima tapa; una «siempre encima» con alfa 0 (HASS.Agent) NO tapa', async () => {
+  if (process.platform !== 'win32') return console.log('    (omitida: solo Windows)');
+  const opaque = await coveredWithRealWindows({ opacity: 1 });
+  if (!opaque || !opaque.ok) return console.log(`    (omitida: no se pudieron abrir ventanas: ${JSON.stringify(opaque)})`);
+  assert.strictEqual(opaque.covered, true, `control opaco: ${JSON.stringify(opaque)}`);
+  const invisible = await coveredWithRealWindows({ opacity: 0 });
+  assert.ok(invisible && invisible.ok, JSON.stringify(invisible));
+  assert.strictEqual(invisible.covered, false, `ventana invisible contada como tapando: ${JSON.stringify(invisible)}`);
+});
+
 t.section('trazas del panel (panel-trace):');
 
 const { createPanelTrace } = require(path.join(root, 'panel-trace'));

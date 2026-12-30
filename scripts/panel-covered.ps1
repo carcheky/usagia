@@ -11,7 +11,7 @@
   mira cuanto de su rectangulo tapan las que estan por encima. Solo cuentan
   las ventanas visibles, no minimizadas, no "cloaked" por DWM (otros
   escritorios virtuales, apps UWP suspendidas), sin WS_EX_TOOLWINDOW ni
-  WS_EX_TRANSPARENT, que no son de la propia Usagia (mismo proceso) ni del
+  WS_EX_TRANSPARENT, no "layered" con opacidad 0 (invisibles), que no son de la propia Usagia (mismo proceso) ni del
   shell (barra de tareas, escritorio, desbordamiento de la bandeja...).
 
   La superficie tapada se mide en una rejilla de GRID x GRID puntos del
@@ -58,11 +58,14 @@ public class UsagiaCovered
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr hWnd, StringBuilder s, int n);
     [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr hWnd, int attr, out int value, int size);
     [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr ctx);
+    [DllImport("user32.dll")] static extern bool GetLayeredWindowAttributes(IntPtr hWnd, out uint key, out byte alpha, out uint flags);
 
     const uint GW_HWNDNEXT = 2;
     const int GWL_EXSTYLE = -20;
     const long WS_EX_TRANSPARENT = 0x20;
     const long WS_EX_TOOLWINDOW = 0x80;
+    const long WS_EX_LAYERED = 0x80000;
+    const uint LWA_ALPHA = 0x2;
     const int DWMWA_CLOAKED = 14;
     public const int GRID = 24;
 
@@ -82,6 +85,16 @@ public class UsagiaCovered
     {
         int v;
         return DwmGetWindowAttribute(h, DWMWA_CLOAKED, out v, 4) == 0 && v != 0;
+    }
+
+    // Ventana "layered" con opacidad 0: visible para Windows pero no se ve.
+    // HASS.Agent deja una asi, "siempre encima", sobre la esquina de la
+    // bandeja, y contaba como si tapara el panel (el clic lo subia en vez
+    // de cerrarlo).
+    static bool Invisible(IntPtr h)
+    {
+        uint key, flags; byte alpha;
+        return GetLayeredWindowAttributes(h, out key, out alpha, out flags) && (flags & LWA_ALPHA) != 0 && alpha == 0;
     }
 
     static string Esc(string s)
@@ -125,6 +138,7 @@ public class UsagiaCovered
             if (pid == ownPid) continue;
             long ex = GetWindowLongPtr(h, GWL_EXSTYLE).ToInt64();
             if ((ex & WS_EX_TOOLWINDOW) != 0 || (ex & WS_EX_TRANSPARENT) != 0) continue;
+            if ((ex & WS_EX_LAYERED) != 0 && Invisible(h)) continue;
             string cls = Cls(h);
             if (ShellClasses.Contains(cls)) continue;
             RECT r;
